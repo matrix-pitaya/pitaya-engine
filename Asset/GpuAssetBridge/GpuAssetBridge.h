@@ -282,7 +282,7 @@ namespace Pitaya::Asset
                 return;
             }
 
-            if (entry->State.HasBits(Pitaya::Core::AssetState::Unload))
+            if (!entry->IsLoadGeneration(generation) || entry->State.HasBits(Pitaya::Core::AssetState::Unload))
             {
                 if (!Pitaya::GPU::DestroyTexture2D(handle))
                 {

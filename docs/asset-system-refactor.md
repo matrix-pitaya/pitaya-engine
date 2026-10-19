@@ -178,6 +178,8 @@ Release 运行时只读取 Manifest 和 Cook Artifact，不扫描源文件，也
 
 请求卸载也会使当前 generation 失效，因此卸载和重载之间排队的旧 CPU/GPU 操作不会重新写入资源状态。
 
+卸载会同时清除 `GPULoading/GPULoaded` 标志。后续再次 `LoadAsset` 时，Entry 无条件进入 `PrepareReload()` 和新的 generation，不能把已经清空 GPU 句柄的 Data 当作仍然可用的已加载资源。
+
 引擎关闭顺序现在先停止任务调度器和渲染线程，再释放 RenderPipeline、AssetHub，最后释放 RHIDevice；任务调度器在停止态拒绝新的作业，避免退出阶段又提交资产导入任务。渲染线程退出时仍然拥有有效的 OpenGL context，可以完成 GPU 资源清理。
 
 资产提交现在通过 Render FuncTable 调用 `Renderer::WakeupAssetUpload`，由 Renderer 在自身 mutex 下记录上传唤醒请求，再调用 `cond.notify_one()`；AssetHub 和 GpuAssetBridge 不直接访问 Renderer 的 mutex/condition_variable。这样即使后台没有新的 RenderPacket，异步资产提交也能可靠唤醒渲染线程。

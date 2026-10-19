@@ -85,6 +85,8 @@ namespace Pitaya::Core
             inline void RequestUnload() noexcept
             {
                 State.SetBits(AssetState::Unload);
+                State.ClearBits(AssetState::GPULoading);
+                State.ClearBits(AssetState::GPULoaded);
                 LoadGeneration.fetch_add(1, std::memory_order_acq_rel);
             }
             inline void PrepareReload() noexcept
