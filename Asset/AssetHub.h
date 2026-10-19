@@ -124,8 +124,11 @@ namespace Pitaya::Asset
             }
 
             bool success = false;
+            bool hasGpuUnload = false;
+            Pitaya::Asset::AssetOperate unloadOperation;
             GetAssetEntryMap<T>().FindOperateKV(guid,
-                [this, &success, guid](Pitaya::Core::GUID, typename Pitaya::Core::AssetRef<T>::AssetEntry* entry)
+                [this, &success, &hasGpuUnload, &unloadOperation, guid](Pitaya::Core::GUID,
+                    typename Pitaya::Core::AssetRef<T>::AssetEntry* entry)
                 {
                     if (!entry)
                     {
@@ -153,13 +156,16 @@ namespace Pitaya::Asset
                     // 在 map 写锁内完成检查和状态切换，避免 LoadAsset 在中间插入引用
                     // 或开始另一轮 generation。句柄快照随后交给 RenderThread 销毁。
                     entry->RequestUnload();
-                    QueueGpuUnload<T>(entry);
+                    hasGpuUnload = BuildGpuUnload<T>(entry, unloadOperation);
                     success = true;
                 },
                 [guid](Pitaya::Core::GUID)
                 {
                     Pitaya::Log::Error("can't find asset entry GUID:" + guid.ToString());
                 });
+            // 不能在 map 写锁内唤醒 Renderer：RenderThread 的顺序是 Renderer mutex
+            // -> Asset map，卸载线程反向调用会形成锁顺序死锁。
+            if (hasGpuUnload) { gpuAssetBridge.EnqueueUnload(std::move(unloadOperation)); }
             if (success) { Pitaya::Log::Info("asset unload requested GUID:" + guid.ToString()); }
             return success;
         }
@@ -328,13 +334,13 @@ namespace Pitaya::Asset
         }
 
         template<AssetType T>
-        inline void QueueGpuUnload(typename Pitaya::Core::AssetRef<T>::AssetEntry* entry)
+        inline bool BuildGpuUnload(typename Pitaya::Core::AssetRef<T>::AssetEntry* entry,
+            Pitaya::Asset::AssetOperate& operation)
         {
-            if (!entry) { return; }
+            if (!entry) { return false; }
             T* data = entry->Data.load(std::memory_order_acquire);
-            if (!data) { return; }
+            if (!data) { return false; }
 
-            Pitaya::Asset::AssetOperate operation;
             bool hasGpuHandle = false;
             if constexpr (std::is_same_v<T, Pitaya::Asset::Texture>)
             {
@@ -409,7 +415,7 @@ namespace Pitaya::Asset
                 }
             }
 
-            if (hasGpuHandle) { gpuAssetBridge.EnqueueUnload(std::move(operation)); }
+            return hasGpuHandle;
         }
 
     public:
