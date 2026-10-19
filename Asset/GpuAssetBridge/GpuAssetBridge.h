@@ -398,17 +398,12 @@ namespace Pitaya::Asset
 
         inline void DestroyMeshBuffers(Pitaya::Asset::Mesh& mesh)
         {
-            const auto vao = mesh.VertexArrayHandle;
-            if (!vao) { return; }
-
-            Pitaya::GPU::VertexArray vertexArray;
-            if (Pitaya::GPU::GetVertexArray(vao, vertexArray))
-            {
-                if (vertexArray.VertexBufferHandle) { Pitaya::GPU::DestroyVertexBuffer(vertexArray.VertexBufferHandle); }
-                if (vertexArray.IndexBufferHandle) { Pitaya::GPU::DestroyIndexBuffer(vertexArray.IndexBufferHandle); }
-            }
-            Pitaya::GPU::DestroyVertexArray(vao);
+            if (mesh.VertexArrayHandle) { Pitaya::GPU::DestroyVertexArray(mesh.VertexArrayHandle); }
+            if (mesh.VertexBufferHandle) { Pitaya::GPU::DestroyVertexBuffer(mesh.VertexBufferHandle); }
+            if (mesh.IndexBufferHandle) { Pitaya::GPU::DestroyIndexBuffer(mesh.IndexBufferHandle); }
             mesh.VertexArrayHandle = Pitaya::Core::SlotMap<Pitaya::GPU::VertexArray>::Handle::Invalid;
+            mesh.VertexBufferHandle = Pitaya::Core::SlotMap<Pitaya::GPU::VertexBuffer>::Handle::Invalid;
+            mesh.IndexBufferHandle = Pitaya::Core::SlotMap<Pitaya::GPU::IndexBuffer>::Handle::Invalid;
         }
 
         inline void ProcessStaticMesh(Pitaya::Import::StaticMeshImportResult& result)
@@ -445,6 +440,8 @@ namespace Pitaya::Asset
 
             DestroyMeshBuffers(*mesh);
             mesh->VertexArrayHandle = vao;
+            mesh->VertexBufferHandle = vbo;
+            mesh->IndexBufferHandle = ibo;
             mesh->BoundingBox = result.BoundingBox;
             mesh->SubMeshs = std::move(result.SubMeshs);
             mesh->Materials.clear();
@@ -491,6 +488,8 @@ namespace Pitaya::Asset
 
             DestroyMeshBuffers(*mesh);
             mesh->VertexArrayHandle = vao;
+            mesh->VertexBufferHandle = vbo;
+            mesh->IndexBufferHandle = ibo;
             mesh->SubMeshs = std::move(result.SubMeshs);
             mesh->BoneInverseMatrices = std::move(result.BoneInverseMatrices);
             mesh->BoneCount = result.BoneCount;
