@@ -18,6 +18,9 @@
     <ClCompile Include="AssetHub.cpp">
       <Filter>源文件</Filter>
     </ClCompile>
+    <ClCompile Include="Cook\BuildManifest.cpp">
+      <Filter>源文件</Filter>
+    </ClCompile>
     <ClCompile Include="Database\AssetDatabase.cpp">
       <Filter>源文件</Filter>
     </ClCompile>
@@ -60,6 +63,9 @@
       <Filter>头文件</Filter>
     </ClInclude>
     <ClInclude Include="Common\AssetCatalog.h">
+      <Filter>头文件</Filter>
+    </ClInclude>
+    <ClInclude Include="Cook\BuildManifest.h">
       <Filter>头文件</Filter>
     </ClInclude>
     <ClInclude Include="Database\AssetDatabase.h">
