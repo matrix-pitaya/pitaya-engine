@@ -186,6 +186,8 @@ Release 运行时只读取 Manifest 和 Cook Artifact，不扫描源文件，也
 
 纹理、Shader、Mesh、Framebuffer 和 SkyBox 上传处理器已经迁移到 `GpuAssetBridge`：Texture2D、Cubemap、Texture2D 卸载、VF/VFG Shader、Static/Skinned Mesh、RenderTarget FrameBuffer 以及 SkyBox IBL 纹理都在桥接层的 RenderThread 分派中执行，AssetHub 只提供 typed Entry 查找回调。
 
+热重载时 Texture2D、Cubemap 和 Shader 会先在 RenderThread 创建新对象，再替换 Entry 中的句柄并销毁旧对象；Mesh、RenderTarget 和 SkyBox 使用同样的替换策略。Entry 的生命周期锁保护 GPU 句柄快照和提交，避免游戏线程卸载与 RenderThread 上传同时读写句柄。
+
 运行时卸载现在要求没有存活的外部 `AssetRef`，并拒绝在 CPU/GPU 加载过程中卸载。`AssetHub::UnloadAsset<T>` 先递增 generation 使旧上传结果失效，再把 GPU 句柄快照提交给 `GpuAssetBridge`；卸载队列和上传队列分离，GPU 卸载命令至少延迟一个渲染循环，在上一帧 `WaitFence` 后由 RenderThread 调用对应的 OpenGL `Destroy*`。Texture（2D、2DArray、Cubemap）、Shader、Mesh（VAO/VBO/IBO）、RenderTarget（四个 FrameBuffer）和 SkyBox（Equirect/三组 Cubemap）均使用 typed unload command，避免卸载期间再通过已删除的 Entry 查找句柄。
 
 这次 Mesh 迁移同时修复了三个加载问题：Skinned Mesh 不再在 CPU 阶段静默返回；VAO/VBO/IBO 任一创建或链接失败时会回滚已经创建的句柄；重复加载时会先清空旧的材质引用，再根据导入结果重新绑定材质。Mesh 现在同时保存 VAO、VBO、IBO 三个句柄，重载时可以成组回收旧 GPU 缓冲。
