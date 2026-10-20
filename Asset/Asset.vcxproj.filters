@@ -21,6 +21,9 @@
     <ClCompile Include="Database\AssetDatabase.cpp">
       <Filter>源文件</Filter>
     </ClCompile>
+    <ClCompile Include="ImportPipeline\ImportPipeline.cpp">
+      <Filter>源文件</Filter>
+    </ClCompile>
     <ClCompile Include="VirtualFileSystem\VirtualFileSystem.cpp">
       <Filter>源文件</Filter>
     </ClCompile>
@@ -63,6 +66,9 @@
       <Filter>头文件</Filter>
     </ClInclude>
     <ClInclude Include="GpuAssetBridge\GpuAssetBridge.h">
+      <Filter>头文件</Filter>
+    </ClInclude>
+    <ClInclude Include="ImportPipeline\ImportPipeline.h">
       <Filter>头文件</Filter>
     </ClInclude>
     <ClInclude Include="VirtualFileSystem\VirtualFileSystem.h">
