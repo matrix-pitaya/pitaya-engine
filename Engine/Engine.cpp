@@ -379,7 +379,8 @@ namespace
 
 int Pitaya::Engine::Engine::Execute(int argc, char** argv)
 {
-    if (!Initialize()) { return -1; }
+    if (!Initialize())
+        return -1;
 
     while (IsRunning())
     {
@@ -405,49 +406,54 @@ void Pitaya::Engine::Engine::Terminate()
 
 bool Pitaya::Engine::Engine::Initialize()
 {
-    //Fill Context
+    // inject context
     do
     {
-#define FILLCONTEXT(T) Pitaya::Engine::Context::Instance().T = &T
+		// define macro to inject context
+#define INJECTCONTEXT(T) Pitaya::Engine::Context::Instance().T = &T
 
-        FILLCONTEXT(MODULE(AssetHub));
-        FILLCONTEXT(MODULE(Renderer));
-        FILLCONTEXT(MODULE(RenderPipeline));
-        FILLCONTEXT(MODULE(PhysicsSimulator));
-        FILLCONTEXT(MODULE(Window));
-        FILLCONTEXT(MODULE(InputMonitor));
-        FILLCONTEXT(MODULE(Chronometer));
-        FILLCONTEXT(MODULE(EventDispatcher));
-        FILLCONTEXT(MODULE(Logger));
-        FILLCONTEXT(MODULE(ThreadTracker));
-        FILLCONTEXT(MODULE(TaskScheduler));
-        FILLCONTEXT(MODULE(RHIDevice));
-        FILLCONTEXT(MODULE(Configurator));
-        FILLCONTEXT(MODULE(GameWorld));
-        FILLCONTEXT(MODULE(ScriptRuntime));
+        // inject module
+        INJECTCONTEXT(MODULE(AssetHub));
+        INJECTCONTEXT(MODULE(Renderer));
+        INJECTCONTEXT(MODULE(RenderPipeline));
+        INJECTCONTEXT(MODULE(PhysicsSimulator));
+        INJECTCONTEXT(MODULE(Window));
+        INJECTCONTEXT(MODULE(InputMonitor));
+        INJECTCONTEXT(MODULE(Chronometer));
+        INJECTCONTEXT(MODULE(EventDispatcher));
+        INJECTCONTEXT(MODULE(Logger));
+        INJECTCONTEXT(MODULE(ThreadTracker));
+        INJECTCONTEXT(MODULE(TaskScheduler));
+        INJECTCONTEXT(MODULE(RHIDevice));
+        INJECTCONTEXT(MODULE(Configurator));
+        INJECTCONTEXT(MODULE(GameWorld));
+        INJECTCONTEXT(MODULE(ScriptRuntime));
 
-        FILLCONTEXT(FUNCTABLE(AssetHub));
-        FILLCONTEXT(FUNCTABLE(Configurator));
-        FILLCONTEXT(FUNCTABLE(EventDispatcher));
-        FILLCONTEXT(FUNCTABLE(RHIDevice));
-        FILLCONTEXT(FUNCTABLE(InputMonitor));
-        FILLCONTEXT(FUNCTABLE(Logger));
-        FILLCONTEXT(FUNCTABLE(TaskScheduler));
-        FILLCONTEXT(FUNCTABLE(ThreadTracker));
-        FILLCONTEXT(FUNCTABLE(Chronometer));
-        FILLCONTEXT(FUNCTABLE(Window));
-        FILLCONTEXT(FUNCTABLE(GameWorld));
-        FILLCONTEXT(FUNCTABLE(Renderer));
+        // inject functable
+        INJECTCONTEXT(FUNCTABLE(AssetHub));
+        INJECTCONTEXT(FUNCTABLE(Configurator));
+        INJECTCONTEXT(FUNCTABLE(EventDispatcher));
+        INJECTCONTEXT(FUNCTABLE(RHIDevice));
+        INJECTCONTEXT(FUNCTABLE(InputMonitor));
+        INJECTCONTEXT(FUNCTABLE(Logger));
+        INJECTCONTEXT(FUNCTABLE(TaskScheduler));
+        INJECTCONTEXT(FUNCTABLE(ThreadTracker));
+        INJECTCONTEXT(FUNCTABLE(Chronometer));
+        INJECTCONTEXT(FUNCTABLE(Window));
+        INJECTCONTEXT(FUNCTABLE(GameWorld));
+        INJECTCONTEXT(FUNCTABLE(Renderer));
 
-#undef FILLCONTEXT
+#undef INJECTCONTEXT
 
+		// verify context
         if (!Pitaya::Engine::Context::Instance().Verify()) { return false; }
     } while (false);
 
-    //Fill FuncTables
+    // inject functables
     do
     {
 #pragma region Asset
+		// inject asset functables
         FUNCTABLE(AssetHub).OnLoadTexture = OnLoadTexture;
         FUNCTABLE(AssetHub).OnLoadShader = OnLoadShader;
         FUNCTABLE(AssetHub).OnLoadMesh = OnLoadMesh;
@@ -464,6 +470,7 @@ bool Pitaya::Engine::Engine::Initialize()
 
 
 #pragma region Time
+		// inject time functables
         FUNCTABLE(Chronometer).Ondelta = Ondelta;
         FUNCTABLE(Chronometer).OnUnscaledDelta = OnUnscaledDelta;
         FUNCTABLE(Chronometer).OnTimeScale = OnTimeScale;
@@ -474,11 +481,13 @@ bool Pitaya::Engine::Engine::Initialize()
 
 
 #pragma region Log
+		// inject log functables
         FUNCTABLE(Logger).OnLog = OnLog;
 #pragma endregion
 
 
 #pragma region Thread
+		// inject thread functables
         FUNCTABLE(ThreadTracker).OnRegisterThread = OnRegisterThread;
         FUNCTABLE(ThreadTracker).OnUnregisterThread = OnUnregisterThread;
         FUNCTABLE(ThreadTracker).OnGetThreadName = OnGetThreadName;
@@ -488,6 +497,7 @@ bool Pitaya::Engine::Engine::Initialize()
 
 
 #pragma region Event
+		// inject event functables
         FUNCTABLE(EventDispatcher).OnSubscribe = OnSubscribe;
         FUNCTABLE(EventDispatcher).OnUnSubscribe = OnUnSubscribe;;
         FUNCTABLE(EventDispatcher).OnEmit = OnEmit;
@@ -495,6 +505,7 @@ bool Pitaya::Engine::Engine::Initialize()
 
 
 #pragma region Input
+		// inject input functables
         FUNCTABLE(InputMonitor).OnGetKeyDown = OnGetKeyDown;
         FUNCTABLE(InputMonitor).OnGetKeyPressed = OnGetKeyPressed;
         FUNCTABLE(InputMonitor).OnGetKeyReleased = OnGetKeyReleased;
@@ -502,11 +513,13 @@ bool Pitaya::Engine::Engine::Initialize()
 
 
 #pragma region Task
+		// inject task functables
         FUNCTABLE(TaskScheduler).OnPostJob = OnPostJob;
 #pragma endregion
 
 
 #pragma region Config
+		// inject config functables
         FUNCTABLE(Configurator).OnGetRenderAPI = OnGetRenderAPI;
         FUNCTABLE(Configurator).OnGetEnableVSync = OnGetEnableVSync;
         FUNCTABLE(Configurator).OnGetMainSceneSpec = OnGetMainSceneSpec;
@@ -516,12 +529,14 @@ bool Pitaya::Engine::Engine::Initialize()
 
 
 #pragma region Window
+		// inject window functables
         FUNCTABLE(Window).OnGetNativeWindow = OnGetNativeWindow;
         FUNCTABLE(Window).OnGetWindowSize = OnGetWindowSize;
 #pragma endregion
 
 
 #pragma region GPU
+		// inject gpu functables
         FUNCTABLE(RHIDevice).OnDestroyAllGPUResource = OnDestroyAllGPUResource;
 
         FUNCTABLE(RHIDevice).OnLinkVertexArray = OnLinkVertexArray;
@@ -565,15 +580,17 @@ bool Pitaya::Engine::Engine::Initialize()
 
 
 #pragma region Game
+		// inject game functables
         FUNCTABLE(GameWorld).OnGetActiveScene = OnGetActiveScene;
 #pragma endregion
 
 #pragma region Render
+		// inject render functables
         FUNCTABLE(Renderer).OnBakeIBL = OnBakeIBL;
 #pragma endregion
     } while (false);
 
-    //Verify FuncTables
+    // verify functables
     do
     {
         if (!FUNCTABLE(AssetHub).Verify()) { throw std::runtime_error("Engine [FuncTable] Miss [AssetHub]!"); }
@@ -590,7 +607,7 @@ bool Pitaya::Engine::Engine::Initialize()
         if (!FUNCTABLE(Renderer).Verify()) { throw std::runtime_error("Engine [FuncTable] Miss [Renderer]!"); }
     } while (false);
 
-    //Create Modules
+    // create modules
     do
     {
         if (!MODULE(Chronometer).Create()) { throw std::runtime_error("Engine [Module] [Chronometer] reate Fail!"); }
@@ -610,7 +627,7 @@ bool Pitaya::Engine::Engine::Initialize()
         if (!MODULE(ScriptRuntime).Create()) { throw std::runtime_error("Engine [Module] [ScriptRuntime] Create Fail!"); }
     } while (false);
     
-    //Verify Modules
+    // verify modules
     do
     {
         if (!MODULE(Configurator)) { throw std::runtime_error("Engine [Module] Miss [Configurator]!"); }
@@ -628,7 +645,7 @@ bool Pitaya::Engine::Engine::Initialize()
         if (!MODULE(RenderPipeline)) { throw std::runtime_error("Engine [Module] Miss [RenderPipeline]!"); }
     } while (false);
 
-    //Initialize Modules
+    // initialize modules
     do
     {
         if (!MODULE(Configurator).Initialize()) { throw std::runtime_error("Engine [Configurator] Module Initialize Fail!"); }
@@ -656,8 +673,10 @@ bool Pitaya::Engine::Engine::IsRunning() const
 }
 void Pitaya::Engine::Engine::BeginFrame()
 {
+	// invoke pre-begin-frame hook
     INVOKE_PREBEGINFRAME_HOOK
 
+	// invoke begin-frame
     MODULE(Chronometer)->Tick(Pitaya::Core::PassKey<Pitaya::Engine::Engine>());
     MODULE(InputMonitor)->PrepareNewFrame(Pitaya::Core::PassKey<Pitaya::Engine::Engine>());
     MODULE(Window)->PollEvents(Pitaya::Core::PassKey<Pitaya::Engine::Engine>());
@@ -666,36 +685,45 @@ void Pitaya::Engine::Engine::BeginFrame()
 }
 void Pitaya::Engine::Engine::FixedUpdate()
 {
+	// termiate early if physics step is not needed
     if (!INVOKE_SHOULDPHYSICSSTEP_HOOK) { return; }
 
+	// invoke pre-fixed-update hook
     INVOKE_PREFIXEDUPDATE_HOOK
 
+	// invoke fixed-update
     // TODO B.3.5: TranslateECSChanges();
-
     MODULE(PhysicsSimulator).FixedUpdate();
 }
 void Pitaya::Engine::Engine::Update()
 {
+    // invoke pre-update hook
     INVOKE_PREUPDATE_HOOK
+
+	// invoke update
 }
 void Pitaya::Engine::Engine::LateUpdate()
 {
+	// invoke pre-late-update hook
     INVOKE_PRELATEUPDATE_HOOK
 
+	// invoke late-update
     MODULE(GameWorld).LateUpdate();
 }
 void Pitaya::Engine::Engine::Render()
 {
+    // invoke render
+	// create new pipeline for this frame
     MODULE(RenderPipeline)->NewPipeline(Pitaya::Core::PassKey<Pitaya::Engine::Engine>());
 
-    //获取当前激活场景
+	// get active scene and submit scene data to render pipeline
     if (auto* scene = MODULE(GameWorld)->GetActiveScene())
     {
-        //提交SceneEnv
+        // submit sceneEnv
         MODULE(RenderPipeline)->OverrideSceneEnv(Pitaya::Core::PassKey<Pitaya::Engine::Engine>(),
             scene->Setting.SkyBox.IsReady() ? scene->Setting.SkyBox.GetNativeAssetData() : nullptr, scene->Setting.AmbientColor);
 
-        //提交Light
+        // submit light
         for (auto [entity, light, transform] : scene->ECS.GetView<Pitaya::Game::Light, Pitaya::Game::Transform>(entt::exclude<Pitaya::Game::Disabled>).each())
         {
             MODULE(RenderPipeline)->AddSceneLight(Pitaya::Core::PassKey<Pitaya::Engine::Engine>(), 
@@ -705,14 +733,14 @@ void Pitaya::Engine::Engine::Render()
                   glm::vec4(light.GetRadius(), glm::cos(glm::radians(light.GetInnerAngle())), glm::cos(glm::radians(light.GetOuterAngle())), 0.0f) });
         }
         
-        //提交MeshRenderer
+        // submit meshrenderer
         for (auto [entity, meshrenderer, transform] : scene->ECS.GetGroup<Pitaya::Game::MeshRenderer>(entt::get<Pitaya::Game::Transform>, entt::exclude<Pitaya::Game::Disabled>).each())
         {
             const auto& mesh = meshrenderer.GetMesh(); auto* nativeMesh = mesh.GetNativeAssetData();
             if (mesh.IsReady() && nativeMesh && !nativeMesh->SubMeshs.empty())
             {
-                auto* materialOverride = scene->ECS.GetComponent<Pitaya::Game::MaterialOverride>(entity);   //尝试获取材质覆盖组件
-                const auto& materials = materialOverride ? materialOverride->GetOverrideMaterials() : meshrenderer.GetMaterials();	//如果有材质覆盖组件 优先使用覆盖的材质列表 否则使用MeshRenderer自带的材质列表
+                auto* materialOverride = scene->ECS.GetComponent<Pitaya::Game::MaterialOverride>(entity);   // try to get material override component
+                const auto& materials = materialOverride ? materialOverride->GetOverrideMaterials() : meshrenderer.GetMaterials();	// if there is a material override component, use the override materials list first, otherwise use the MeshRenderer's own materials list
                 for (uint32_t i = 0; i < nativeMesh->SubMeshs.size(); ++i)
                 {
                     uint32_t matIndex = nativeMesh->SubMeshs[i].MaterialIndex;
@@ -727,7 +755,7 @@ void Pitaya::Engine::Engine::Render()
             }
             else
             {
-                //mesh 还没加载 → 传 nullptr, Submit 会 fallback 到异常立方体
+                // mesh is not loaded yet → pass nullptr, submit will fallback to a default cube
                 MODULE(RenderPipeline)->AddRenderItem(
                     Pitaya::Core::PassKey<Pitaya::Engine::Engine>(), nullptr, nullptr, 
                     meshrenderer.GetLayerMask(), transform.GetWorldMatrix(), 0, true, false);
@@ -736,21 +764,21 @@ void Pitaya::Engine::Engine::Render()
         
         if (INVOKE_SHOULDSUBMITSCENECAMERAPASS_HOOK)
         {
-            //提交Pass
+            // submit pass
             for (auto [entity, camera, transform] : scene->ECS.GetView<Pitaya::Game::Camera, Pitaya::Game::Transform>(entt::exclude<Pitaya::Game::Disabled>).each())
             {
                 if (camera.GetIsRenderToMainDisplayRT())
                 {
                     MODULE(RenderPipeline)->AddRenderPass(Pitaya::Core::PassKey<Pitaya::Engine::Engine>(),
                         camera.GetCameraState().BuildSnapshot(transform.GetWorldPosition(), transform.GetWorldForward(), transform.GetWorldUp()),
-                        camera.GetPostProcessSetting(), camera.GetCullingMask(), nullptr, //提交nullptr渲染到MainDisplayRT
+                        camera.GetPostProcessSetting(), camera.GetCullingMask(), nullptr, // submit nullptr to render to main-display-rt
                         camera.GetCameraState().NearClip, camera.GetCameraState().FarClip);
                 }
                 else if(camera.GetRenderTargetIsReady())
                 {
                     MODULE(RenderPipeline)->AddRenderPass(Pitaya::Core::PassKey<Pitaya::Engine::Engine>(),
                         camera.GetCameraState().BuildSnapshot(transform.GetWorldPosition(), transform.GetWorldForward(), transform.GetWorldUp()),
-                        camera.GetPostProcessSetting(), camera.GetCullingMask(), camera.GetNativeRenderTarget(), //提交资产RT
+                        camera.GetPostProcessSetting(), camera.GetCullingMask(), camera.GetNativeRenderTarget(), // submit asset rt
                         camera.GetCameraState().NearClip, camera.GetCameraState().FarClip);
                 }
             }
@@ -771,7 +799,7 @@ void Pitaya::Engine::Engine::FrameSync()
 }
 void Pitaya::Engine::Engine::Release()
 {
-    //Release Modules
+    // release modules
     do
     {
         MODULE(Configurator).Release();
@@ -791,7 +819,7 @@ void Pitaya::Engine::Engine::Release()
         MODULE(Logger).Release();
     } while (false);
 
-    //Destroy Modules
+    // destroy modules
     do
     {
         MODULE(ScriptRuntime).Destroy();
@@ -811,7 +839,7 @@ void Pitaya::Engine::Engine::Release()
         MODULE(Logger).Destroy();
     } while (false);
 
-    //Nullify FuncTables
+    // nullify funcTables
     do
     {
         FUNCTABLE(AssetHub).Nullify();
@@ -828,7 +856,7 @@ void Pitaya::Engine::Engine::Release()
         FUNCTABLE(Renderer).Nullify();
     } while (false);
 
-    //Nullify Context
+    // nullify context
     Pitaya::Engine::Context::Instance().Nullify();
 }
 
