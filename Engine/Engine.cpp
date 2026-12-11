@@ -401,275 +401,221 @@ void Pitaya::Engine::Engine::Terminate()
     Release();
 }
 
-#define MODULE(T) modules.T
-#define FUNCTABLE(T) funcTables.T
-
 bool Pitaya::Engine::Engine::Initialize()
 {
-    // inject context
-    do
-    {
-		// define macro to inject context
-#define INJECTCONTEXT(T) Pitaya::Engine::Context::Instance().T = &T
-
-        // inject module
-        INJECTCONTEXT(MODULE(AssetHub));
-        INJECTCONTEXT(MODULE(Renderer));
-        INJECTCONTEXT(MODULE(RenderPipeline));
-        INJECTCONTEXT(MODULE(PhysicsSimulator));
-        INJECTCONTEXT(MODULE(Window));
-        INJECTCONTEXT(MODULE(InputMonitor));
-        INJECTCONTEXT(MODULE(Chronometer));
-        INJECTCONTEXT(MODULE(EventDispatcher));
-        INJECTCONTEXT(MODULE(Logger));
-        INJECTCONTEXT(MODULE(ThreadTracker));
-        INJECTCONTEXT(MODULE(TaskScheduler));
-        INJECTCONTEXT(MODULE(RHIDevice));
-        INJECTCONTEXT(MODULE(Configurator));
-        INJECTCONTEXT(MODULE(GameWorld));
-        INJECTCONTEXT(MODULE(ScriptRuntime));
-
-        // inject functable
-        INJECTCONTEXT(FUNCTABLE(AssetHub));
-        INJECTCONTEXT(FUNCTABLE(Configurator));
-        INJECTCONTEXT(FUNCTABLE(EventDispatcher));
-        INJECTCONTEXT(FUNCTABLE(RHIDevice));
-        INJECTCONTEXT(FUNCTABLE(InputMonitor));
-        INJECTCONTEXT(FUNCTABLE(Logger));
-        INJECTCONTEXT(FUNCTABLE(TaskScheduler));
-        INJECTCONTEXT(FUNCTABLE(ThreadTracker));
-        INJECTCONTEXT(FUNCTABLE(Chronometer));
-        INJECTCONTEXT(FUNCTABLE(Window));
-        INJECTCONTEXT(FUNCTABLE(GameWorld));
-        INJECTCONTEXT(FUNCTABLE(Renderer));
-
-#undef INJECTCONTEXT
-
-		// verify context
-        if (!Pitaya::Engine::Context::Instance().Verify()) { return false; }
-    } while (false);
+    // bind the context before any module or worker uses it.
+    Pitaya::Engine::Context::Instance().resolve = &Pitaya::Engine::Engine::Resolver::Invoke;
 
     // inject functables
     do
     {
 #pragma region Asset
 		// inject asset functables
-        FUNCTABLE(AssetHub).OnLoadTexture = OnLoadTexture;
-        FUNCTABLE(AssetHub).OnLoadShader = OnLoadShader;
-        FUNCTABLE(AssetHub).OnLoadMesh = OnLoadMesh;
-        FUNCTABLE(AssetHub).OnLoadMaterial = OnLoadMaterial;
-        FUNCTABLE(AssetHub).OnLoadRenderTarget = OnLoadRenderTarget;
-        FUNCTABLE(AssetHub).OnLoadSkyBox = OnLoadSkyBox;
-        FUNCTABLE(AssetHub).OnGetAssetPathByGUID = OnGetAssetPathByGUID;
-        FUNCTABLE(AssetHub).OnGetAssetGUIDByPath = OnGetAssetGUIDByPath;
-        FUNCTABLE(AssetHub).OnTransformToVirtualPath = OnTransformToVirtualPath;
-        FUNCTABLE(AssetHub).OnRegisterExternalFile = OnRegisterExternalFile;
-        FUNCTABLE(AssetHub).OnSyncAssetToGPU = OnSyncAssetToGPU;
-        FUNCTABLE(AssetHub).OnIsUploadedToGPU = OnIsUploadedToGPU;
+        this->funcTables.AssetHub.OnLoadTexture = OnLoadTexture;
+        this->funcTables.AssetHub.OnLoadShader = OnLoadShader;
+        this->funcTables.AssetHub.OnLoadMesh = OnLoadMesh;
+        this->funcTables.AssetHub.OnLoadMaterial = OnLoadMaterial;
+        this->funcTables.AssetHub.OnLoadRenderTarget = OnLoadRenderTarget;
+        this->funcTables.AssetHub.OnLoadSkyBox = OnLoadSkyBox;
+        this->funcTables.AssetHub.OnGetAssetPathByGUID = OnGetAssetPathByGUID;
+        this->funcTables.AssetHub.OnGetAssetGUIDByPath = OnGetAssetGUIDByPath;
+        this->funcTables.AssetHub.OnTransformToVirtualPath = OnTransformToVirtualPath;
+        this->funcTables.AssetHub.OnRegisterExternalFile = OnRegisterExternalFile;
+        this->funcTables.AssetHub.OnSyncAssetToGPU = OnSyncAssetToGPU;
+        this->funcTables.AssetHub.OnIsUploadedToGPU = OnIsUploadedToGPU;
 #pragma endregion
 
 
 #pragma region Time
 		// inject time functables
-        FUNCTABLE(Chronometer).Ondelta = Ondelta;
-        FUNCTABLE(Chronometer).OnUnscaledDelta = OnUnscaledDelta;
-        FUNCTABLE(Chronometer).OnTimeScale = OnTimeScale;
-        FUNCTABLE(Chronometer).OnFramerate = OnFramerate;
-        FUNCTABLE(Chronometer).OnMilliseconds = OnMilliseconds;
-        FUNCTABLE(Chronometer).OnSeconds = OnSeconds;
+        this->funcTables.Chronometer.Ondelta = Ondelta;
+        this->funcTables.Chronometer.OnUnscaledDelta = OnUnscaledDelta;
+        this->funcTables.Chronometer.OnTimeScale = OnTimeScale;
+        this->funcTables.Chronometer.OnFramerate = OnFramerate;
+        this->funcTables.Chronometer.OnMilliseconds = OnMilliseconds;
+        this->funcTables.Chronometer.OnSeconds = OnSeconds;
 #pragma endregion
 
 
 #pragma region Log
 		// inject log functables
-        FUNCTABLE(Logger).OnLog = OnLog;
+        this->funcTables.Logger.OnLog = OnLog;
 #pragma endregion
 
 
 #pragma region Thread
 		// inject thread functables
-        FUNCTABLE(ThreadTracker).OnRegisterThread = OnRegisterThread;
-        FUNCTABLE(ThreadTracker).OnUnregisterThread = OnUnregisterThread;
-        FUNCTABLE(ThreadTracker).OnGetThreadName = OnGetThreadName;
-        FUNCTABLE(ThreadTracker).OnGetThreadIsRunning = OnGetThreadIsRunning;
-        FUNCTABLE(ThreadTracker).OnGetIsInThread = OnGetIsInThread;
+        this->funcTables.ThreadTracker.OnRegisterThread = OnRegisterThread;
+        this->funcTables.ThreadTracker.OnUnregisterThread = OnUnregisterThread;
+        this->funcTables.ThreadTracker.OnGetThreadName = OnGetThreadName;
+        this->funcTables.ThreadTracker.OnGetThreadIsRunning = OnGetThreadIsRunning;
+        this->funcTables.ThreadTracker.OnGetIsInThread = OnGetIsInThread;
 #pragma endregion
 
 
 #pragma region Event
 		// inject event functables
-        FUNCTABLE(EventDispatcher).OnSubscribe = OnSubscribe;
-        FUNCTABLE(EventDispatcher).OnUnSubscribe = OnUnSubscribe;;
-        FUNCTABLE(EventDispatcher).OnEmit = OnEmit;
+        this->funcTables.EventDispatcher.OnSubscribe = OnSubscribe;
+        this->funcTables.EventDispatcher.OnUnSubscribe = OnUnSubscribe;;
+        this->funcTables.EventDispatcher.OnEmit = OnEmit;
 #pragma endregion
 
 
 #pragma region Input
 		// inject input functables
-        FUNCTABLE(InputMonitor).OnGetKeyDown = OnGetKeyDown;
-        FUNCTABLE(InputMonitor).OnGetKeyPressed = OnGetKeyPressed;
-        FUNCTABLE(InputMonitor).OnGetKeyReleased = OnGetKeyReleased;
+        this->funcTables.InputMonitor.OnGetKeyDown = OnGetKeyDown;
+        this->funcTables.InputMonitor.OnGetKeyPressed = OnGetKeyPressed;
+        this->funcTables.InputMonitor.OnGetKeyReleased = OnGetKeyReleased;
 #pragma endregion
 
 
 #pragma region Task
 		// inject task functables
-        FUNCTABLE(TaskScheduler).OnPostJob = OnPostJob;
+        this->funcTables.TaskScheduler.OnPostJob = OnPostJob;
 #pragma endregion
 
 
 #pragma region Config
 		// inject config functables
-        FUNCTABLE(Configurator).OnGetRenderAPI = OnGetRenderAPI;
-        FUNCTABLE(Configurator).OnGetEnableVSync = OnGetEnableVSync;
-        FUNCTABLE(Configurator).OnGetMainSceneSpec = OnGetMainSceneSpec;
-        FUNCTABLE(Configurator).OnGetMainPingPongSpec = OnGetMainPingPongSpec;
-        FUNCTABLE(Configurator).OnGetMainFinalSpec = OnGetMainFinalSpec;
+        this->funcTables.Configurator.OnGetRenderAPI = OnGetRenderAPI;
+        this->funcTables.Configurator.OnGetEnableVSync = OnGetEnableVSync;
+        this->funcTables.Configurator.OnGetMainSceneSpec = OnGetMainSceneSpec;
+        this->funcTables.Configurator.OnGetMainPingPongSpec = OnGetMainPingPongSpec;
+        this->funcTables.Configurator.OnGetMainFinalSpec = OnGetMainFinalSpec;
 #pragma endregion
 
 
 #pragma region Window
 		// inject window functables
-        FUNCTABLE(Window).OnGetNativeWindow = OnGetNativeWindow;
-        FUNCTABLE(Window).OnGetWindowSize = OnGetWindowSize;
+        this->funcTables.Window.OnGetNativeWindow = OnGetNativeWindow;
+        this->funcTables.Window.OnGetWindowSize = OnGetWindowSize;
 #pragma endregion
 
 
 #pragma region GPU
 		// inject gpu functables
-        FUNCTABLE(RHIDevice).OnDestroyAllGPUResource = OnDestroyAllGPUResource;
+        this->funcTables.RHIDevice.OnDestroyAllGPUResource = OnDestroyAllGPUResource;
 
-        FUNCTABLE(RHIDevice).OnLinkVertexArray = OnLinkVertexArray;
+        this->funcTables.RHIDevice.OnLinkVertexArray = OnLinkVertexArray;
 
-        FUNCTABLE(RHIDevice).OnCreateVertexArray = OnCreateVertexArray;
-        FUNCTABLE(RHIDevice).OnCreateVertexBuffer = OnCreateVertexBuffer;
-        FUNCTABLE(RHIDevice).OnCreateIndexBuffer = OnCreateIndexBuffer;
-        FUNCTABLE(RHIDevice).OnCreateShaderVF = OnCreateShaderVF;
-        FUNCTABLE(RHIDevice).OnCreateShaderVFG = OnCreateShaderVFG;
-        FUNCTABLE(RHIDevice).OnCreateTexture2D = OnCreateTexture2D;
-        FUNCTABLE(RHIDevice).OnCreateTextureCubemap = OnCreateTextureCubemap;
-        FUNCTABLE(RHIDevice).OnCreateEmptyTextureCubemap = OnCreateEmptyTextureCubemap;
-        FUNCTABLE(RHIDevice).OnCreateTexture2DArray = OnCreateTexture2DArray;
-        FUNCTABLE(RHIDevice).OnCreateUniformBuffer = OnCreateUniformBuffer;
-        FUNCTABLE(RHIDevice).OnCreateFrameBuffer = OnCreateFrameBuffer;
-        FUNCTABLE(RHIDevice).OnCreateEmptyFrameBuffer = OnCreateEmptyFrameBuffer;
-        FUNCTABLE(RHIDevice).OnCreateShaderStorageBuffer = OnCreateShaderStorageBuffer;
+        this->funcTables.RHIDevice.OnCreateVertexArray = OnCreateVertexArray;
+        this->funcTables.RHIDevice.OnCreateVertexBuffer = OnCreateVertexBuffer;
+        this->funcTables.RHIDevice.OnCreateIndexBuffer = OnCreateIndexBuffer;
+        this->funcTables.RHIDevice.OnCreateShaderVF = OnCreateShaderVF;
+        this->funcTables.RHIDevice.OnCreateShaderVFG = OnCreateShaderVFG;
+        this->funcTables.RHIDevice.OnCreateTexture2D = OnCreateTexture2D;
+        this->funcTables.RHIDevice.OnCreateTextureCubemap = OnCreateTextureCubemap;
+        this->funcTables.RHIDevice.OnCreateEmptyTextureCubemap = OnCreateEmptyTextureCubemap;
+        this->funcTables.RHIDevice.OnCreateTexture2DArray = OnCreateTexture2DArray;
+        this->funcTables.RHIDevice.OnCreateUniformBuffer = OnCreateUniformBuffer;
+        this->funcTables.RHIDevice.OnCreateFrameBuffer = OnCreateFrameBuffer;
+        this->funcTables.RHIDevice.OnCreateEmptyFrameBuffer = OnCreateEmptyFrameBuffer;
+        this->funcTables.RHIDevice.OnCreateShaderStorageBuffer = OnCreateShaderStorageBuffer;
 
-        FUNCTABLE(RHIDevice).OnDestroyVertexArray = OnDestroyVertexArray;
-        FUNCTABLE(RHIDevice).OnDestroyVertexBuffer = OnDestroyVertexBuffer;
-        FUNCTABLE(RHIDevice).OnDestroyIndexBuffer = OnDestroyIndexBuffer;
-        FUNCTABLE(RHIDevice).OnDestroyShader = OnDestroyShader;
-        FUNCTABLE(RHIDevice).OnDestroyTexture2D = OnDestroyTexture2D;
-        FUNCTABLE(RHIDevice).OnDestroyTextureCubemap = OnDestroyTextureCubemap;
-        FUNCTABLE(RHIDevice).OnDestroyTexture2DArray = OnDestroyTexture2DArray;
-        FUNCTABLE(RHIDevice).OnDestroyUniformBuffer = OnDestroyUniformBuffer;
-        FUNCTABLE(RHIDevice).OnDestroyFrameBuffer = OnDestroyFrameBuffer;
-        FUNCTABLE(RHIDevice).OnDestroyShaderStorageBuffer = OnDestroyShaderStorageBuffer;
+        this->funcTables.RHIDevice.OnDestroyVertexArray = OnDestroyVertexArray;
+        this->funcTables.RHIDevice.OnDestroyVertexBuffer = OnDestroyVertexBuffer;
+        this->funcTables.RHIDevice.OnDestroyIndexBuffer = OnDestroyIndexBuffer;
+        this->funcTables.RHIDevice.OnDestroyShader = OnDestroyShader;
+        this->funcTables.RHIDevice.OnDestroyTexture2D = OnDestroyTexture2D;
+        this->funcTables.RHIDevice.OnDestroyTextureCubemap = OnDestroyTextureCubemap;
+        this->funcTables.RHIDevice.OnDestroyTexture2DArray = OnDestroyTexture2DArray;
+        this->funcTables.RHIDevice.OnDestroyUniformBuffer = OnDestroyUniformBuffer;
+        this->funcTables.RHIDevice.OnDestroyFrameBuffer = OnDestroyFrameBuffer;
+        this->funcTables.RHIDevice.OnDestroyShaderStorageBuffer = OnDestroyShaderStorageBuffer;
 
-        FUNCTABLE(RHIDevice).OnGetVertexArray = OnGetVertexArray;
-        FUNCTABLE(RHIDevice).OnGetVertexBuffer = OnGetVertexBuffer;
-        FUNCTABLE(RHIDevice).OnGetIndexBuffer = OnGetIndexBuffer;
-        FUNCTABLE(RHIDevice).OnGetShader = OnGetShader;
-        FUNCTABLE(RHIDevice).OnGetTexture2D = OnGetTexture2D;
-        FUNCTABLE(RHIDevice).OnGetTextureCubemap = OnGetTextureCubemap;
-        FUNCTABLE(RHIDevice).OnGetTexture2DArray = OnGetTexture2DArray;
-        FUNCTABLE(RHIDevice).OnGetUniformBuffer = OnGetUniformBuffer;
-        FUNCTABLE(RHIDevice).OnGetFrameBuffer = OnGetFrameBuffer;
-        FUNCTABLE(RHIDevice).OnGetShaderStorageBuffer = OnGetShaderStorageBuffer;
+        this->funcTables.RHIDevice.OnGetVertexArray = OnGetVertexArray;
+        this->funcTables.RHIDevice.OnGetVertexBuffer = OnGetVertexBuffer;
+        this->funcTables.RHIDevice.OnGetIndexBuffer = OnGetIndexBuffer;
+        this->funcTables.RHIDevice.OnGetShader = OnGetShader;
+        this->funcTables.RHIDevice.OnGetTexture2D = OnGetTexture2D;
+        this->funcTables.RHIDevice.OnGetTextureCubemap = OnGetTextureCubemap;
+        this->funcTables.RHIDevice.OnGetTexture2DArray = OnGetTexture2DArray;
+        this->funcTables.RHIDevice.OnGetUniformBuffer = OnGetUniformBuffer;
+        this->funcTables.RHIDevice.OnGetFrameBuffer = OnGetFrameBuffer;
+        this->funcTables.RHIDevice.OnGetShaderStorageBuffer = OnGetShaderStorageBuffer;
 #pragma endregion
 
 
 #pragma region Game
 		// inject game functables
-        FUNCTABLE(GameWorld).OnGetActiveScene = OnGetActiveScene;
+        this->funcTables.GameWorld.OnGetActiveScene = OnGetActiveScene;
 #pragma endregion
 
 #pragma region Render
 		// inject render functables
-        FUNCTABLE(Renderer).OnBakeIBL = OnBakeIBL;
+        this->funcTables.Renderer.OnBakeIBL = OnBakeIBL;
 #pragma endregion
     } while (false);
 
     // verify functables
-    do
-    {
-        if (!FUNCTABLE(AssetHub).Verify()) { throw std::runtime_error("Engine [FuncTable] Miss [AssetHub]!"); }
-        if (!FUNCTABLE(Configurator).Verify()) { throw std::runtime_error("Engine [FuncTable] Miss [Configurator]!"); }
-        if (!FUNCTABLE(EventDispatcher).Verify()) { throw std::runtime_error("Engine [FuncTable] Miss [EventDispatcher]!"); }
-        if (!FUNCTABLE(RHIDevice).Verify()) { throw std::runtime_error("Engine [FuncTable] Miss [RHIDevice]!"); }
-        if (!FUNCTABLE(InputMonitor).Verify()) { throw std::runtime_error("Engine [FuncTable] Miss [InputMonitor]!"); }
-        if (!FUNCTABLE(Logger).Verify()) { throw std::runtime_error("Engine [FuncTable] Miss [Logger]!"); }
-        if (!FUNCTABLE(TaskScheduler).Verify()) { throw std::runtime_error("Engine [FuncTable] Miss [TaskScheduler]!"); }
-        if (!FUNCTABLE(ThreadTracker).Verify()) { throw std::runtime_error("Engine [FuncTable] Miss [ThreadTracker]!"); }
-        if (!FUNCTABLE(Chronometer).Verify()) { throw std::runtime_error("Engine [FuncTable] Miss [Chronometer]!"); }
-        if (!FUNCTABLE(Window).Verify()) { throw std::runtime_error("Engine [FuncTable] Miss [Window]!"); }
-        if (!FUNCTABLE(GameWorld).Verify()) { throw std::runtime_error("Engine [FuncTable] Miss [GameWorld]!"); }
-        if (!FUNCTABLE(Renderer).Verify()) { throw std::runtime_error("Engine [FuncTable] Miss [Renderer]!"); }
-    } while (false);
+#define MODULE(Namespace, Type) \
+    if (!this->funcTables.Type.Verify()) { throw std::runtime_error("Engine [FuncTable] Miss [" #Type "]!"); }
+#include<Context/Common/ModuleList.inc>
+#undef MODULE
 
     // create modules
     do
     {
-        if (!MODULE(Chronometer).Create()) { throw std::runtime_error("Engine [Module] [Chronometer] reate Fail!"); }
-        if (!MODULE(TaskScheduler).Create()) { throw std::runtime_error("Engine [Module] [TaskScheduler] Create Fail!"); }
-        if (!MODULE(ThreadTracker).Create()) { throw std::runtime_error("Engine [Module] [ThreadTracker] Create Fail!"); }
-        if (!MODULE(EventDispatcher).Create()) { throw std::runtime_error("Engine [Module] [EventDispatcher] Create Fail!"); }
-        if (!MODULE(Logger).Create()) { throw std::runtime_error("Engine [Module] [Logger] Create Fail!"); }
-        if (!MODULE(RHIDevice).Create()) { throw std::runtime_error("Engine [Module] [RHIDevice] Create Fail!"); }
-        if (!MODULE(InputMonitor).Create()) { throw std::runtime_error("Engine [Module] [InputMonitor] Create Fail!"); }
-        if (!MODULE(AssetHub).Create()) { throw std::runtime_error("Engine [Module] [AssetHub] Create Fail!"); }
-        if (!MODULE(RenderPipeline).Create()) { throw std::runtime_error("Engine [Module] [RenderPipeline] Create Fail!"); }
-        if (!MODULE(Configurator).Create()) { throw std::runtime_error("Engine [Module] [Configurator] Create Fail!"); }
-        if (!MODULE(Renderer).Create()) { throw std::runtime_error("Engine [Module] [Renderer] Create Fail!"); }
-        if (!MODULE(Window).Create()) { throw std::runtime_error("Engine [Module] [Window] Create Fail!"); }
-        if (!MODULE(PhysicsSimulator).Create()) { throw std::runtime_error("Engine [Module] [PhysicsSimulator] Create Fail!"); }
-        if (!MODULE(GameWorld).Create()) { throw std::runtime_error("Engine [Module] [GameWorld] Create Fail!"); }
-        if (!MODULE(ScriptRuntime).Create()) { throw std::runtime_error("Engine [Module] [ScriptRuntime] Create Fail!"); }
+        if (!this->modules.Chronometer.Create()) { throw std::runtime_error("Engine [Module] [Chronometer] reate Fail!"); }
+        if (!this->modules.TaskScheduler.Create()) { throw std::runtime_error("Engine [Module] [TaskScheduler] Create Fail!"); }
+        if (!this->modules.ThreadTracker.Create()) { throw std::runtime_error("Engine [Module] [ThreadTracker] Create Fail!"); }
+        if (!this->modules.EventDispatcher.Create()) { throw std::runtime_error("Engine [Module] [EventDispatcher] Create Fail!"); }
+        if (!this->modules.Logger.Create()) { throw std::runtime_error("Engine [Module] [Logger] Create Fail!"); }
+        if (!this->modules.RHIDevice.Create()) { throw std::runtime_error("Engine [Module] [RHIDevice] Create Fail!"); }
+        if (!this->modules.InputMonitor.Create()) { throw std::runtime_error("Engine [Module] [InputMonitor] Create Fail!"); }
+        if (!this->modules.AssetHub.Create()) { throw std::runtime_error("Engine [Module] [AssetHub] Create Fail!"); }
+        if (!this->modules.RenderPipeline.Create()) { throw std::runtime_error("Engine [Module] [RenderPipeline] Create Fail!"); }
+        if (!this->modules.Configurator.Create()) { throw std::runtime_error("Engine [Module] [Configurator] Create Fail!"); }
+        if (!this->modules.Renderer.Create()) { throw std::runtime_error("Engine [Module] [Renderer] Create Fail!"); }
+        if (!this->modules.Window.Create()) { throw std::runtime_error("Engine [Module] [Window] Create Fail!"); }
+        if (!this->modules.PhysicsSimulator.Create()) { throw std::runtime_error("Engine [Module] [PhysicsSimulator] Create Fail!"); }
+        if (!this->modules.GameWorld.Create()) { throw std::runtime_error("Engine [Module] [GameWorld] Create Fail!"); }
+        if (!this->modules.ScriptRuntime.Create()) { throw std::runtime_error("Engine [Module] [ScriptRuntime] Create Fail!"); }
     } while (false);
     
     // verify modules
     do
     {
-        if (!MODULE(Configurator)) { throw std::runtime_error("Engine [Module] Miss [Configurator]!"); }
-        if (!MODULE(EventDispatcher)) { throw std::runtime_error("Engine [Module] Miss [EventDispatcher]!"); }
-        if (!MODULE(InputMonitor)) { throw std::runtime_error("Engine [Module] Miss [InputMonitor]!"); }
-        if (!MODULE(ThreadTracker)) { throw std::runtime_error("Engine [Module] Miss [ThreadTracker]!"); }
-        if (!MODULE(Logger)) { throw std::runtime_error("Engine [Module] Miss [Logger]!"); }
-        if (!MODULE(TaskScheduler)) { throw std::runtime_error("Engine [Module] Miss [TaskScheduler]!"); }
-        if (!MODULE(AssetHub)) { throw std::runtime_error("Engine [Module] Miss [AssetHub]!"); }
-        if (!MODULE(PhysicsSimulator)) { throw std::runtime_error("Engine [Module] Miss [PhysicsSimulator]!"); }
-        if (!MODULE(RHIDevice)) { throw std::runtime_error("Engine [Module] Miss [RHIDevice]!"); }
-        if (!MODULE(Window)) { throw std::runtime_error("Engine [Module] Miss [Window]!"); }
-        if (!MODULE(Renderer)) { throw std::runtime_error("Engine [Module] Miss [Renderer]!"); }
-        if (!MODULE(Chronometer)) { throw std::runtime_error("Engine [Module] Miss [Chronometer]!"); }
-        if (!MODULE(RenderPipeline)) { throw std::runtime_error("Engine [Module] Miss [RenderPipeline]!"); }
+        if (!this->modules.Configurator) { throw std::runtime_error("Engine [Module] Miss [Configurator]!"); }
+        if (!this->modules.EventDispatcher) { throw std::runtime_error("Engine [Module] Miss [EventDispatcher]!"); }
+        if (!this->modules.InputMonitor) { throw std::runtime_error("Engine [Module] Miss [InputMonitor]!"); }
+        if (!this->modules.ThreadTracker) { throw std::runtime_error("Engine [Module] Miss [ThreadTracker]!"); }
+        if (!this->modules.Logger) { throw std::runtime_error("Engine [Module] Miss [Logger]!"); }
+        if (!this->modules.TaskScheduler) { throw std::runtime_error("Engine [Module] Miss [TaskScheduler]!"); }
+        if (!this->modules.AssetHub) { throw std::runtime_error("Engine [Module] Miss [AssetHub]!"); }
+        if (!this->modules.PhysicsSimulator) { throw std::runtime_error("Engine [Module] Miss [PhysicsSimulator]!"); }
+        if (!this->modules.RHIDevice) { throw std::runtime_error("Engine [Module] Miss [RHIDevice]!"); }
+        if (!this->modules.Window) { throw std::runtime_error("Engine [Module] Miss [Window]!"); }
+        if (!this->modules.Renderer) { throw std::runtime_error("Engine [Module] Miss [Renderer]!"); }
+        if (!this->modules.Chronometer) { throw std::runtime_error("Engine [Module] Miss [Chronometer]!"); }
+        if (!this->modules.RenderPipeline) { throw std::runtime_error("Engine [Module] Miss [RenderPipeline]!"); }
     } while (false);
 
     // initialize modules
     do
     {
-        if (!MODULE(Configurator).Initialize()) { throw std::runtime_error("Engine [Configurator] Module Initialize Fail!"); }
-        if (!MODULE(EventDispatcher).Initialize()) { throw std::runtime_error("Engine [EventDispatcher] Module Initialize Fail!"); }
-        if (!MODULE(InputMonitor).Initialize()) { throw std::runtime_error("Engine [InputMonitor] Module Initialize Fail!"); }
-        if (!MODULE(ThreadTracker).Initialize()) { throw std::runtime_error("Engine [ThreadTracker] Module Initialize Fail!"); }
-        if (!MODULE(Logger).Initialize()) { throw std::runtime_error("Engine [Logger] Module Initialize Fail!"); }
-        if (!MODULE(TaskScheduler).Initialize()) { throw std::runtime_error("Engine [TaskScheduler] Module Initialize Fail!"); }
-        if (!MODULE(AssetHub).Initialize()) { throw std::runtime_error("Engine [AssetHub] Module Initialize Fail!"); }
-        if (!MODULE(GameWorld).Initialize()) { throw std::runtime_error("Engine [GameWorld] Module Initialize Fail!"); }
-        //if (!MODULE(ScriptRuntime).Initialize()) { throw std::runtime_error("Engine [ScriptRuntime] Module Initialize Fail!"); }
-        if (!MODULE(RHIDevice).Initialize()) { throw std::runtime_error("Engine [RHIDevice] Module Initialize Fail!"); }
-        if (!MODULE(Window).Initialize(MODULE(Configurator)->GetWindowWidth(), MODULE(Configurator)->GetWindowHeight(), MODULE(Configurator)->GetWindowName().data())) { throw std::runtime_error("Engine [Window] Module Initialize Fail!"); }
-        if (!MODULE(RenderPipeline).Initialize()) { throw std::runtime_error("[RenderPipeline] Module Initialize Fail!"); }
-        if (!MODULE(Renderer).Initialize(MODULE(Window)->GetNativeWindow())) { throw std::runtime_error("[Renderer] Module Initialize Fail!"); }
-        if (!MODULE(PhysicsSimulator).Initialize()) { throw std::runtime_error("Engine [PhysicsSimulator] Module Initialize Fail!"); }
-        if (!MODULE(Chronometer).Initialize()) { throw std::runtime_error("Engine [Chronometer] Module Initialize Fail!"); }
+        if (!this->modules.Configurator.Initialize()) { throw std::runtime_error("Engine [Configurator] Module Initialize Fail!"); }
+        if (!this->modules.EventDispatcher.Initialize()) { throw std::runtime_error("Engine [EventDispatcher] Module Initialize Fail!"); }
+        if (!this->modules.InputMonitor.Initialize()) { throw std::runtime_error("Engine [InputMonitor] Module Initialize Fail!"); }
+        if (!this->modules.ThreadTracker.Initialize()) { throw std::runtime_error("Engine [ThreadTracker] Module Initialize Fail!"); }
+        if (!this->modules.Logger.Initialize()) { throw std::runtime_error("Engine [Logger] Module Initialize Fail!"); }
+        if (!this->modules.TaskScheduler.Initialize()) { throw std::runtime_error("Engine [TaskScheduler] Module Initialize Fail!"); }
+        if (!this->modules.AssetHub.Initialize()) { throw std::runtime_error("Engine [AssetHub] Module Initialize Fail!"); }
+        if (!this->modules.GameWorld.Initialize()) { throw std::runtime_error("Engine [GameWorld] Module Initialize Fail!"); }
+        //if (!this->modules.ScriptRuntime.Initialize()) { throw std::runtime_error("Engine [ScriptRuntime] Module Initialize Fail!"); }
+        if (!this->modules.RHIDevice.Initialize()) { throw std::runtime_error("Engine [RHIDevice] Module Initialize Fail!"); }
+        if (!this->modules.Window.Initialize(this->modules.Configurator->GetWindowWidth(), this->modules.Configurator->GetWindowHeight(), this->modules.Configurator->GetWindowName().data())) { throw std::runtime_error("Engine [Window] Module Initialize Fail!"); }
+        if (!this->modules.RenderPipeline.Initialize()) { throw std::runtime_error("[RenderPipeline] Module Initialize Fail!"); }
+        if (!this->modules.Renderer.Initialize(this->modules.Window->GetNativeWindow())) { throw std::runtime_error("[Renderer] Module Initialize Fail!"); }
+        if (!this->modules.PhysicsSimulator.Initialize()) { throw std::runtime_error("Engine [PhysicsSimulator] Module Initialize Fail!"); }
+        if (!this->modules.Chronometer.Initialize()) { throw std::runtime_error("Engine [Chronometer] Module Initialize Fail!"); }
     } while (false);
 
     return true;
 }
 bool Pitaya::Engine::Engine::IsRunning() const
 {
-    return !MODULE(Window)->IsClose();
+    return !this->modules.Window->IsClose();
 }
 void Pitaya::Engine::Engine::BeginFrame()
 {
@@ -677,11 +623,11 @@ void Pitaya::Engine::Engine::BeginFrame()
     INVOKE_PREBEGINFRAME_HOOK
 
 	// invoke begin-frame
-    MODULE(Chronometer)->Tick(Pitaya::Core::PassKey<Pitaya::Engine::Engine>());
-    MODULE(InputMonitor)->PrepareNewFrame(Pitaya::Core::PassKey<Pitaya::Engine::Engine>());
-    MODULE(Window)->PollEvents(Pitaya::Core::PassKey<Pitaya::Engine::Engine>());
-    MODULE(InputMonitor)->UpdateSnapshots(Pitaya::Core::PassKey<Pitaya::Engine::Engine>());
-    MODULE(TaskScheduler)->TuneThreadPool(Pitaya::Core::PassKey<Pitaya::Engine::Engine>());
+    this->modules.Chronometer->Tick(Pitaya::Core::PassKey<Pitaya::Engine::Engine>());
+    this->modules.InputMonitor->PrepareNewFrame(Pitaya::Core::PassKey<Pitaya::Engine::Engine>());
+    this->modules.Window->PollEvents(Pitaya::Core::PassKey<Pitaya::Engine::Engine>());
+    this->modules.InputMonitor->UpdateSnapshots(Pitaya::Core::PassKey<Pitaya::Engine::Engine>());
+    this->modules.TaskScheduler->TuneThreadPool(Pitaya::Core::PassKey<Pitaya::Engine::Engine>());
 }
 void Pitaya::Engine::Engine::FixedUpdate()
 {
@@ -693,7 +639,7 @@ void Pitaya::Engine::Engine::FixedUpdate()
 
 	// invoke fixed-update
     // TODO B.3.5: TranslateECSChanges();
-    MODULE(PhysicsSimulator).FixedUpdate();
+    this->modules.PhysicsSimulator.FixedUpdate();
 }
 void Pitaya::Engine::Engine::Update()
 {
@@ -708,25 +654,25 @@ void Pitaya::Engine::Engine::LateUpdate()
     INVOKE_PRELATEUPDATE_HOOK
 
 	// invoke late-update
-    MODULE(GameWorld).LateUpdate();
+    this->modules.GameWorld.LateUpdate();
 }
 void Pitaya::Engine::Engine::Render()
 {
     // invoke render
 	// create new pipeline for this frame
-    MODULE(RenderPipeline)->NewPipeline(Pitaya::Core::PassKey<Pitaya::Engine::Engine>());
+    this->modules.RenderPipeline->NewPipeline(Pitaya::Core::PassKey<Pitaya::Engine::Engine>());
 
 	// get active scene and submit scene data to render pipeline
-    if (auto* scene = MODULE(GameWorld)->GetActiveScene())
+    if (auto* scene = this->modules.GameWorld->GetActiveScene())
     {
         // submit sceneEnv
-        MODULE(RenderPipeline)->OverrideSceneEnv(Pitaya::Core::PassKey<Pitaya::Engine::Engine>(),
+        this->modules.RenderPipeline->OverrideSceneEnv(Pitaya::Core::PassKey<Pitaya::Engine::Engine>(),
             scene->Setting.SkyBox.IsReady() ? scene->Setting.SkyBox.GetNativeAssetData() : nullptr, scene->Setting.AmbientColor);
 
         // submit light
         for (auto [entity, light, transform] : scene->ECS.GetView<Pitaya::Game::Light, Pitaya::Game::Transform>(entt::exclude<Pitaya::Game::Disabled>).each())
         {
-            MODULE(RenderPipeline)->AddSceneLight(Pitaya::Core::PassKey<Pitaya::Engine::Engine>(), 
+            this->modules.RenderPipeline->AddSceneLight(Pitaya::Core::PassKey<Pitaya::Engine::Engine>(),
                 { glm::vec4(transform.GetWorldPosition(), static_cast<float>(light.GetType())) ,
                   glm::vec4(transform.GetWorldForward(), light.GetEnableCastShadow() ? 1.0f : 0.0f) ,
                   glm::vec4(light.GetColor(), light.GetIntensity()),
@@ -747,7 +693,7 @@ void Pitaya::Engine::Engine::Render()
                     Pitaya::Asset::Material* nativeMaterial = (matIndex < materials.size() && materials[matIndex].IsReady()) ? 
                         materials[matIndex].GetNativeAssetData() : nullptr;
 
-                    MODULE(RenderPipeline)->AddRenderItem(
+                    this->modules.RenderPipeline->AddRenderItem(
                         Pitaya::Core::PassKey<Pitaya::Engine::Engine>(),
                         nativeMesh, nativeMaterial, meshrenderer.GetLayerMask(), transform.GetWorldMatrix(),
                         i, meshrenderer.GetEnableShadowCast(), meshrenderer.GetReceiveShadow());
@@ -756,12 +702,13 @@ void Pitaya::Engine::Engine::Render()
             else
             {
                 // mesh is not loaded yet → pass nullptr, submit will fallback to a default cube
-                MODULE(RenderPipeline)->AddRenderItem(
+                this->modules.RenderPipeline->AddRenderItem(
                     Pitaya::Core::PassKey<Pitaya::Engine::Engine>(), nullptr, nullptr, 
                     meshrenderer.GetLayerMask(), transform.GetWorldMatrix(), 0, true, false);
             }
         }
         
+		// if editor mode, submit editor camera pass
         if (INVOKE_SHOULDSUBMITSCENECAMERAPASS_HOOK)
         {
             // submit pass
@@ -769,14 +716,14 @@ void Pitaya::Engine::Engine::Render()
             {
                 if (camera.GetIsRenderToMainDisplayRT())
                 {
-                    MODULE(RenderPipeline)->AddRenderPass(Pitaya::Core::PassKey<Pitaya::Engine::Engine>(),
+                    this->modules.RenderPipeline->AddRenderPass(Pitaya::Core::PassKey<Pitaya::Engine::Engine>(),
                         camera.GetCameraState().BuildSnapshot(transform.GetWorldPosition(), transform.GetWorldForward(), transform.GetWorldUp()),
                         camera.GetPostProcessSetting(), camera.GetCullingMask(), nullptr, // submit nullptr to render to main-display-rt
                         camera.GetCameraState().NearClip, camera.GetCameraState().FarClip);
                 }
                 else if(camera.GetRenderTargetIsReady())
                 {
-                    MODULE(RenderPipeline)->AddRenderPass(Pitaya::Core::PassKey<Pitaya::Engine::Engine>(),
+                    this->modules.RenderPipeline->AddRenderPass(Pitaya::Core::PassKey<Pitaya::Engine::Engine>(),
                         camera.GetCameraState().BuildSnapshot(transform.GetWorldPosition(), transform.GetWorldForward(), transform.GetWorldUp()),
                         camera.GetPostProcessSetting(), camera.GetCullingMask(), camera.GetNativeRenderTarget(), // submit asset rt
                         camera.GetCameraState().NearClip, camera.GetCameraState().FarClip);
@@ -785,83 +732,93 @@ void Pitaya::Engine::Engine::Render()
         }
     }
 
-    MODULE(RenderPipeline)->Execute(Pitaya::Core::PassKey<Pitaya::Engine::Engine>(), MODULE(Renderer).GetKernel());
+	// execute render pipeline
+    this->modules.RenderPipeline->Execute(Pitaya::Core::PassKey<Pitaya::Engine::Engine>(), this->modules.Renderer.GetKernel());
 }
 void Pitaya::Engine::Engine::EndFrame()
 {
+	// invoke pre-end-frame hook
     INVOKE_PREENDFRAME_HOOK
 
-    MODULE(GameWorld).EndFrame();
+	// invoke end-frame
+    this->modules.GameWorld.EndFrame();
 }
 void Pitaya::Engine::Engine::FrameSync()
 {
-    MODULE(Chronometer)->FrameSync(Pitaya::Core::PassKey<Pitaya::Engine::Engine>());
+	// invoke pre-frame-sync
+    this->modules.Chronometer->FrameSync(Pitaya::Core::PassKey<Pitaya::Engine::Engine>());
 }
 void Pitaya::Engine::Engine::Release()
 {
     // release modules
     do
     {
-        MODULE(Configurator).Release();
-        MODULE(Chronometer).Release();
-        MODULE(InputMonitor).Release();
-        MODULE(GameWorld).Release();
-        //MODULE(ScriptRuntime).Release();
-        MODULE(PhysicsSimulator).Release();
-        MODULE(TaskScheduler).Release();
-        MODULE(RHIDevice).Release();
-        MODULE(RenderPipeline).Release();
-        MODULE(Renderer).Release();
-        MODULE(AssetHub).Release();
-        MODULE(Window).Release();
-        MODULE(EventDispatcher).Release();
-        MODULE(ThreadTracker).Release();
-        MODULE(Logger).Release();
+        this->modules.Configurator.Release();
+        this->modules.Chronometer.Release();
+        this->modules.InputMonitor.Release();
+        this->modules.GameWorld.Release();
+        //this->modules.ScriptRuntime.Release();
+        this->modules.PhysicsSimulator.Release();
+        this->modules.TaskScheduler.Release();
+        this->modules.RHIDevice.Release();
+        this->modules.RenderPipeline.Release();
+        this->modules.Renderer.Release();
+        this->modules.AssetHub.Release();
+        this->modules.Window.Release();
+        this->modules.EventDispatcher.Release();
+        this->modules.ThreadTracker.Release();
+        this->modules.Logger.Release();
     } while (false);
 
     // destroy modules
     do
     {
-        MODULE(ScriptRuntime).Destroy();
-        MODULE(GameWorld).Destroy();
-        MODULE(Chronometer).Destroy();
-        MODULE(InputMonitor).Destroy();
-        MODULE(PhysicsSimulator).Destroy();
-        MODULE(TaskScheduler).Destroy();
-        MODULE(RenderPipeline).Destroy();
-        MODULE(Renderer).Destroy();
-        MODULE(RHIDevice).Destroy();
-        MODULE(Configurator).Destroy();
-        MODULE(AssetHub).Destroy();
-        MODULE(Window).Destroy();
-        MODULE(EventDispatcher).Destroy();
-        MODULE(ThreadTracker).Destroy();
-        MODULE(Logger).Destroy();
+        this->modules.ScriptRuntime.Destroy();
+        this->modules.GameWorld.Destroy();
+        this->modules.Chronometer.Destroy();
+        this->modules.InputMonitor.Destroy();
+        this->modules.PhysicsSimulator.Destroy();
+        this->modules.TaskScheduler.Destroy();
+        this->modules.RenderPipeline.Destroy();
+        this->modules.Renderer.Destroy();
+        this->modules.RHIDevice.Destroy();
+        this->modules.Configurator.Destroy();
+        this->modules.AssetHub.Destroy();
+        this->modules.Window.Destroy();
+        this->modules.EventDispatcher.Destroy();
+        this->modules.ThreadTracker.Destroy();
+        this->modules.Logger.Destroy();
     } while (false);
 
     // nullify funcTables
-    do
-    {
-        FUNCTABLE(AssetHub).Nullify();
-        FUNCTABLE(Configurator).Nullify();
-        FUNCTABLE(EventDispatcher).Nullify();;
-        FUNCTABLE(RHIDevice).Nullify();
-        FUNCTABLE(InputMonitor).Nullify();
-        FUNCTABLE(Logger).Nullify();
-        FUNCTABLE(TaskScheduler).Nullify();
-        FUNCTABLE(ThreadTracker).Nullify();
-        FUNCTABLE(Chronometer).Nullify();
-        FUNCTABLE(Window).Nullify();
-        FUNCTABLE(GameWorld).Nullify();
-        FUNCTABLE(Renderer).Nullify();
-    } while (false);
+#define MODULE(Namespace, Type) this->funcTables.Type.Nullify();
+#include<Context/Common/ModuleList.inc>
+#undef MODULE
 
-    // nullify context
-    Pitaya::Engine::Context::Instance().Nullify();
+    // Unbind the Context after the modules and their workers have stopped.
+    Pitaya::Engine::Context::Instance().resolve = nullptr;
 }
 
+void* ENGINE_CALL Pitaya::Engine::Engine::Resolver::Invoke(Pitaya::Engine::ModuleTag tag, Pitaya::Engine::Context::Target target) noexcept
+{
+    switch (tag)
+    {
+#define MODULE(Namespace, Type)                                                         \
+        case Pitaya::Engine::ModuleTag::Type:                                           \
+            if (target == Pitaya::Engine::Context::Target::Module)                      \
+                return &Pitaya::Engine::Engine::Instance().modules.Type;                \
+                                                                                        \
+            if (target == Pitaya::Engine::Context::Target::FuncTable)                   \
+                 return &Pitaya::Engine::Engine::Instance().funcTables.Type;            \
+                                                                                        \
+            return nullptr;
+#include<Context/Common/ModuleList.inc>
 #undef MODULE
-#undef FUNCTABLE
+
+        default:
+            return nullptr;
+    }
+}
 
 template<>
 Pitaya::Engine::Engine& ENGINE_CALL Pitaya::Core::Singleton<Pitaya::Engine::Engine>::Instance()

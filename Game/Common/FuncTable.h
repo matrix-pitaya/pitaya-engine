@@ -1,6 +1,7 @@
 #pragma once
 
 #include<Context/Context.h>
+#include<stdexcept>
 
 namespace Pitaya::Game { class Scene; }
 

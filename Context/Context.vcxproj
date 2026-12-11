@@ -163,6 +163,7 @@
     <ClInclude Include="Common\FuncTable.h" />
     <ClInclude Include="Common\Module.h" />
     <ClInclude Include="Common\Module-TypeTraits.h" />
+    <ClInclude Include="Common\ModuleList.inc" />
     <ClInclude Include="Context.h" />
   </ItemGroup>
   <ItemGroup>

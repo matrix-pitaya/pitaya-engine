@@ -1,6 +1,7 @@
 #pragma once
 
 #include<Context/Context.h>
+#include<stdexcept>
 #include<glm.hpp>
 
 namespace Pitaya::Engine

@@ -27,6 +27,9 @@
     <ClInclude Include="Common\Module-TypeTraits.h">
       <Filter>头文件</Filter>
     </ClInclude>
+    <ClInclude Include="Common\ModuleList.inc">
+      <Filter>头文件</Filter>
+    </ClInclude>
   </ItemGroup>
   <ItemGroup>
     <ClCompile Include="Context.cpp">

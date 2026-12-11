@@ -21,40 +21,24 @@ namespace Pitaya::Engine
     class Engine : public Pitaya::Core::Singleton<Engine>
     {
         friend class Pitaya::Core::Singleton<Engine>;
+
     private:
         struct Modules
         {
-            Pitaya::Engine::Module<Pitaya::Task::TaskScheduler> TaskScheduler;
-            Pitaya::Engine::Module<Pitaya::Render::Renderer> Renderer;
-            Pitaya::Engine::Module<Pitaya::Render::RenderPipeline> RenderPipeline;
-            Pitaya::Engine::Module<Pitaya::Log::Logger> Logger;
-            Pitaya::Engine::Module<Pitaya::Event::EventDispatcher> EventDispatcher;
-            Pitaya::Engine::Module<Pitaya::Thread::ThreadTracker> ThreadTracker;
-            Pitaya::Engine::Module<Pitaya::GPU::RHIDevice> RHIDevice;
-            Pitaya::Engine::Module<Pitaya::Time::Chronometer> Chronometer;
-            Pitaya::Engine::Module<Pitaya::Input::InputMonitor> InputMonitor;
-            Pitaya::Engine::Module<Pitaya::Asset::AssetHub> AssetHub;
-            Pitaya::Engine::Module<Pitaya::Window::Window> Window;
-            Pitaya::Engine::Module<Pitaya::Physics::PhysicsSimulator> PhysicsSimulator;
-            Pitaya::Engine::Module<Pitaya::Config::Configurator> Configurator;
-            Pitaya::Engine::Module<Pitaya::Game::GameWorld> GameWorld;
-            Pitaya::Engine::Module<Pitaya::Script::ScriptRuntime> ScriptRuntime;
+#define MODULE(Namespace, Type) Pitaya::Engine::Module<Namespace::Type> Type;
+#include<Context/Common/ModuleList.inc>
+#undef MODULE
         };
         struct FuncTables
         {
-            Pitaya::Engine::FuncTable<Pitaya::Time::Chronometer> Chronometer;
-            Pitaya::Engine::FuncTable<Pitaya::Log::Logger> Logger;
-            Pitaya::Engine::FuncTable<Pitaya::Thread::ThreadTracker> ThreadTracker;
-            Pitaya::Engine::FuncTable<Pitaya::Asset::AssetHub> AssetHub;
-            Pitaya::Engine::FuncTable<Pitaya::Config::Configurator> Configurator;
-            Pitaya::Engine::FuncTable<Pitaya::Event::EventDispatcher> EventDispatcher;
-            Pitaya::Engine::FuncTable<Pitaya::GPU::RHIDevice> RHIDevice;
-            Pitaya::Engine::FuncTable<Pitaya::Input::InputMonitor> InputMonitor;
-            Pitaya::Engine::FuncTable<Pitaya::Task::TaskScheduler> TaskScheduler;
-            Pitaya::Engine::FuncTable<Pitaya::Window::Window> Window;
-            Pitaya::Engine::FuncTable<Pitaya::Game::GameWorld> GameWorld;
-            Pitaya::Engine::FuncTable<Pitaya::Render::Renderer> Renderer;
+#define MODULE(Namespace, Type) Pitaya::Engine::FuncTable<Namespace::Type> Type;
+#include<Context/Common/ModuleList.inc>
+#undef MODULE
         };
+        struct Resolver
+        {
+            static void* ENGINE_CALL Invoke(Pitaya::Engine::ModuleTag tag, Pitaya::Engine::Context::Target target) noexcept;
+		};
 
     private:
         Engine() = default;
