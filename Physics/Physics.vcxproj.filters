@@ -1,78 +1,26 @@
 ﻿<?xml version="1.0" encoding="utf-8"?>
 <Project ToolsVersion="4.0" xmlns="http://schemas.microsoft.com/developer/msbuild/2003">
   <ItemGroup>
-    <Filter Include="源文件">
-      <UniqueIdentifier>{4FC737F1-C7A5-4376-A066-2A32D752A2FF}</UniqueIdentifier>
-      <Extensions>cpp;c;cc;cxx;c++;cppm;ixx;def;odl;idl;hpj;bat;asm;asmx</Extensions>
-    </Filter>
-    <Filter Include="头文件">
-      <UniqueIdentifier>{93995380-89BD-4b04-88EB-625FBE52EBFB}</UniqueIdentifier>
-      <Extensions>h;hh;hpp;hxx;h++;hm;inl;inc;ipp;xsd</Extensions>
-    </Filter>
-    <Filter Include="资源文件">
-      <UniqueIdentifier>{67DA6AB6-F800-4c08-8B7A-83BB121AAD01}</UniqueIdentifier>
-      <Extensions>rc;ico;cur;bmp;dlg;rc2;rct;bin;rgs;gif;jpg;jpeg;jpe;resx;tiff;tif;png;wav;mfcribbon-ms</Extensions>
-    </Filter>
+    <ClCompile Include="Backend\Bullet\BulletPhysicsSimulator.cpp" />
   </ItemGroup>
   <ItemGroup>
-    <ClCompile Include="Backend\Bullet\BulletPhysicsSimulator.cpp">
-      <Filter>源文件</Filter>
-    </ClCompile>
-  </ItemGroup>
-  <ItemGroup>
-    <ClInclude Include="Common\RigidBodyType.h">
-      <Filter>头文件</Filter>
-    </ClInclude>
-    <ClInclude Include="Common\CollisionLayer.h">
-      <Filter>头文件</Filter>
-    </ClInclude>
-    <ClInclude Include="Command\AddForceCommand.h">
-      <Filter>头文件</Filter>
-    </ClInclude>
-    <ClInclude Include="Command\AddTorqueCommand.h">
-      <Filter>头文件</Filter>
-    </ClInclude>
-    <ClInclude Include="Command\CreateBodyCommand.h">
-      <Filter>头文件</Filter>
-    </ClInclude>
-    <ClInclude Include="Command\DestroyBodyCommand.h">
-      <Filter>头文件</Filter>
-    </ClInclude>
-    <ClInclude Include="Common\ForceMode.h">
-      <Filter>头文件</Filter>
-    </ClInclude>
-    <ClInclude Include="Command\SetAngularVelocityCommand.h">
-      <Filter>头文件</Filter>
-    </ClInclude>
-    <ClInclude Include="Command\SetGravityCommand.h">
-      <Filter>头文件</Filter>
-    </ClInclude>
-    <ClInclude Include="Command\SetLinearVelocityCommand.h">
-      <Filter>头文件</Filter>
-    </ClInclude>
-    <ClInclude Include="Command\SetTransformCommand.h">
-      <Filter>头文件</Filter>
-    </ClInclude>
-    <ClInclude Include="Command\UpdateBodyParamsCommand.h">
-      <Filter>头文件</Filter>
-    </ClInclude>
+    <ClInclude Include="Common\API.h" />
+    <ClInclude Include="Common\CollisionLayer.h" />
+    <ClInclude Include="Command\AddForceCommand.h" />
+    <ClInclude Include="Command\AddTorqueCommand.h" />
+    <ClInclude Include="Command\CreateBodyCommand.h" />
+    <ClInclude Include="Command\DestroyBodyCommand.h" />
+    <ClInclude Include="Common\ForceMode.h" />
+    <ClInclude Include="Command\SetAngularVelocityCommand.h" />
+    <ClInclude Include="Command\SetGravityCommand.h" />
+    <ClInclude Include="Command\SetLinearVelocityCommand.h" />
+    <ClInclude Include="Command\SetTransformCommand.h" />
+    <ClInclude Include="Command\UpdateBodyParamsCommand.h" />
     <ClInclude Include="Common\PhysicsCommandType.h" />
-    <ClInclude Include="Specific\BodyTransform.h">
-      <Filter>头文件</Filter>
-    </ClInclude>
-    <ClInclude Include="Specific\PhysicsBody.h">
-      <Filter>头文件</Filter>
-    </ClInclude>
-    <ClInclude Include="Specific\PhysicsSnapshot.h">
-      <Filter>头文件</Filter>
-    </ClInclude>
-      <Filter>头文件</Filter>
-    </ClInclude>
-    <ClInclude Include="Frontend\PhysicsSimulator.h">
-      <Filter>头文件</Filter>
-    </ClInclude>
-    <ClInclude Include="Common\API.h">
-      <Filter>头文件</Filter>
-    </ClInclude>
+    <ClInclude Include="Specific\BodyTransform.h" />
+    <ClInclude Include="Specific\PhysicsBody.h" />
+    <ClInclude Include="Specific\PhysicsSnapshot.h" />
+    <ClInclude Include="Common\RigidBodyType.h" />
+    <ClInclude Include="Frontend\PhysicsSimulator.h" />
   </ItemGroup>
 </Project>

@@ -3,6 +3,7 @@
 #include<Core/Allocate/Allocate.h>
 #include<Core/Storage/Storage.h>
 #include<Core/PassKey/PassKey.h>
+#include<Core/Container/SlotMap.h>
 #include<Context/Common/Module.h>
 
 #include<Hook/def.h>
@@ -16,6 +17,7 @@
 #include<Physics/Command/AddTorqueCommand.h>
 #include<Physics/Command/SetGravityCommand.h>
 #include<Physics/Command/UpdateBodyParamsCommand.h>
+#include<Physics/Specific/PhysicsBody.h>
 #include<Physics/Specific/PhysicsSnapshot.h>
 
 #include<Thread/Common/FuncTable.h>
@@ -25,6 +27,8 @@
 #include<thread>
 #include<vector>
 #include<cstring>
+#include<tuple>
+#include<type_traits>
 
 namespace Pitaya::Physics
 {
@@ -63,6 +67,42 @@ namespace Pitaya::Physics
         };
 
     public:
+        struct PhysicsRuntime
+        {
+        public:
+            template<typename T>
+            inline auto Emplace(T&& item)
+            {
+                auto& map = std::get<Pitaya::Core::SlotMap<std::remove_cvref_t<T>>>(maps);
+                return map.Emplace(std::forward<T>(item));
+            }
+            template<typename T>
+            inline bool Get(typename Pitaya::Core::SlotMap<T>::Handle handle, T& out) const noexcept
+            {
+                return std::get<Pitaya::Core::SlotMap<T>>(maps).Get(handle, out);
+            }
+            template<typename T>
+            inline bool Remove(typename Pitaya::Core::SlotMap<T>::Handle handle)
+            {
+                return std::get<Pitaya::Core::SlotMap<T>>(maps).Remove(handle);
+            }
+            template<typename T>
+            inline auto Each() noexcept
+            {
+                return std::get<Pitaya::Core::SlotMap<T>>(maps).Each();
+            }
+            inline void Clear()
+            {
+                std::apply([](auto&... map)
+                {
+                    ((map.Clear()), ...);
+                }, maps);
+            }
+
+        private:
+            std::tuple<
+                Pitaya::Core::SlotMap<Pitaya::Physics::PhysicsBody>> maps;
+        };
         class PhysicsPacket
         {
         public:
@@ -196,7 +236,7 @@ namespace Pitaya::Physics
                     std::this_thread::sleep_for(std::chrono::milliseconds(1));
                     continue;
                 }
-
+ 
                 physicsPacket.SwapBuffer();
                 // TODO B.3.7: ConsumeCommands();
                 // TODO B.3.7: for (uint32_t i = 0; i < stepsToRun; ++i) world.stepSimulation(FixedTimestep);
@@ -249,6 +289,7 @@ namespace Pitaya::Physics
         std::chrono::steady_clock::time_point lastFixedUpdateTime;
         Pitaya::Core::Thread::Identifier physicsThread;
         Pitaya::Core::Storage<40> backendStorage;
+		Pitaya::Physics::PhysicsSimulator::PhysicsRuntime physicsRuntime;
         Pitaya::Physics::PhysicsSimulator::PhysicsPacket physicsPacket;
     };
 }

@@ -1,10 +1,5 @@
 #pragma once
 
-namespace Pitaya::Render
-{
-    class Renderer;
-}
-
 #include<Asset/Common/AssetOperate.h>
 #include<Asset/Common/FuncTable.h>
 #include<Asset/Common/Mesh.h>
@@ -35,6 +30,11 @@ namespace Pitaya::Render
 #include<type_traits>
 #include<utility>
 #include<variant>
+
+namespace Pitaya::Render
+{
+    class Renderer;
+}
 
 namespace Pitaya::Asset
 {
@@ -71,13 +71,11 @@ namespace Pitaya::Asset
             pendingOperations.Push(operate);
             Pitaya::Render::WakeupAssetUpload();
         }
-
         inline void Enqueue(Pitaya::Asset::AssetOperate&& operate)
         {
             pendingOperations.Push(std::move(operate));
             Pitaya::Render::WakeupAssetUpload();
         }
-
         inline void EnqueueUnload(Pitaya::Asset::AssetOperate&& operate)
         {
             // 卸载命令单独排队。Process 会先保留一个渲染循环，再在下一次循环
@@ -85,31 +83,26 @@ namespace Pitaya::Asset
             pendingUnloadOperations.Push(std::move(operate));
             Pitaya::Render::WakeupAssetUpload();
         }
-
         inline void SetTextureCallbacks(void* userData, TextureEntryLookup lookup)
         {
             textureCallbackUserData = userData;
             textureEntryLookup = lookup;
         }
-
         inline void SetShaderCallbacks(void* userData, ShaderEntryLookup lookup)
         {
             shaderCallbackUserData = userData;
             shaderEntryLookup = lookup;
         }
-
         inline void SetMeshCallbacks(void* userData, MeshEntryLookup lookup)
         {
             meshCallbackUserData = userData;
             meshEntryLookup = lookup;
         }
-
         inline void SetRenderTargetCallbacks(void* userData, RenderTargetEntryLookup lookup)
         {
             renderTargetCallbackUserData = userData;
             renderTargetEntryLookup = lookup;
         }
-
         inline void SetSkyBoxCallbacks(void* userData, SkyBoxEntryLookup lookup)
         {
             skyBoxCallbackUserData = userData;
@@ -248,7 +241,6 @@ namespace Pitaya::Asset
         {
             return textureEntryLookup ? textureEntryLookup(textureCallbackUserData, guid) : nullptr;
         }
-
         inline void ProcessTexture2D(Pitaya::Import::Texture2DImportResult& result, uint64_t generation)
         {
             TextureEntry* entry = FindTextureEntry(result.GUID);
@@ -304,7 +296,6 @@ namespace Pitaya::Asset
             Pitaya::Log::Info("successfully created GPU resources for texture2D GUID:{}", result.GUID);
             if (entry->IsLoadGeneration(generation)) { entry->State.ModifyBits(Pitaya::Core::AssetState::GPULoaded, Pitaya::Core::AssetState::GPULoading); }
         }
-
         inline void ProcessTextureCubemap(Pitaya::Import::TextureCubemapImportResult& result, uint64_t generation)
         {
             TextureEntry* entry = FindTextureEntry(result.GUID);
@@ -362,34 +353,28 @@ namespace Pitaya::Asset
             Pitaya::Log::Info("successfully created GPU resources for texture cubemap GUID:{}", result.GUID);
             if (entry->IsLoadGeneration(generation)) { entry->State.ModifyBits(Pitaya::Core::AssetState::GPULoaded, Pitaya::Core::AssetState::GPULoading); }
         }
-
         inline void ProcessTexture2DUnload(Pitaya::Asset::Texture2DUnloadRequire& operation)
         {
             if (operation.Texture2DHandle) { Pitaya::GPU::DestroyTexture2D(operation.Texture2DHandle); }
         }
-
         inline void ProcessTexture2DArrayUnload(Pitaya::Asset::Texture2DArrayUnloadRequire& operation)
         {
             if (operation.Texture2DArrayHandle) { Pitaya::GPU::DestroyTexture2DArray(operation.Texture2DArrayHandle); }
         }
-
         inline void ProcessTextureCubemapUnload(Pitaya::Asset::TextureCubemapUnloadRequire& operation)
         {
             if (operation.TextureCubemapHandle) { Pitaya::GPU::DestroyTextureCubemap(operation.TextureCubemapHandle); }
         }
-
         inline void ProcessShaderUnload(Pitaya::Asset::ShaderUnloadRequire& operation)
         {
             if (operation.ShaderHandle) { Pitaya::GPU::DestroyShader(operation.ShaderHandle); }
         }
-
         inline void ProcessMeshUnload(Pitaya::Asset::MeshUnloadRequire& operation)
         {
             if (operation.VertexArrayHandle) { Pitaya::GPU::DestroyVertexArray(operation.VertexArrayHandle); }
             if (operation.VertexBufferHandle) { Pitaya::GPU::DestroyVertexBuffer(operation.VertexBufferHandle); }
             if (operation.IndexBufferHandle) { Pitaya::GPU::DestroyIndexBuffer(operation.IndexBufferHandle); }
         }
-
         inline void ProcessRenderTargetUnload(Pitaya::Asset::RenderTargetUnloadRequire& operation)
         {
             if (operation.SceneFrameBufferHandle) { Pitaya::GPU::DestroyFrameBuffer(operation.SceneFrameBufferHandle); }
@@ -397,7 +382,6 @@ namespace Pitaya::Asset
             if (operation.PingPongFrameBufferHandles[1]) { Pitaya::GPU::DestroyFrameBuffer(operation.PingPongFrameBufferHandles[1]); }
             if (operation.FinalFrameBufferHandle) { Pitaya::GPU::DestroyFrameBuffer(operation.FinalFrameBufferHandle); }
         }
-
         inline void ProcessSkyBoxUnload(Pitaya::Asset::SkyBoxUnloadRequire& operation)
         {
             if (operation.EquirectHandle) { Pitaya::GPU::DestroyTexture2D(operation.EquirectHandle); }
@@ -410,7 +394,6 @@ namespace Pitaya::Asset
         {
             return shaderEntryLookup ? shaderEntryLookup(shaderCallbackUserData, guid) : nullptr;
         }
-
         inline void ProcessShader(Pitaya::Import::ShaderImportResult& result, uint64_t generation)
         {
             ShaderEntry* entry = FindShaderEntry(result.GUID);
@@ -484,7 +467,6 @@ namespace Pitaya::Asset
         {
             return meshEntryLookup ? meshEntryLookup(meshCallbackUserData, guid) : nullptr;
         }
-
         inline bool BeginMeshUpload(Pitaya::Core::GUID guid, MeshEntry*& entry, const char* typeName, uint64_t generation)
         {
             entry = FindMeshEntry(guid);
@@ -501,12 +483,9 @@ namespace Pitaya::Asset
             entry->State.SetBits(Pitaya::Core::AssetState::GPULoading);
             return true;
         }
-
         inline bool CreateMeshBuffers(const std::vector<float>& vertices, const std::vector<uint32_t>& indices,
-            const Pitaya::GPU::BufferLayout& layout,
-            Pitaya::Core::SlotMap<Pitaya::GPU::VertexArray>::Handle& vao,
-            Pitaya::Core::SlotMap<Pitaya::GPU::VertexBuffer>::Handle& vbo,
-            Pitaya::Core::SlotMap<Pitaya::GPU::IndexBuffer>::Handle& ibo)
+            const Pitaya::GPU::BufferLayout& layout, Pitaya::Core::SlotMap<Pitaya::GPU::VertexArray>::Handle& vao,
+            Pitaya::Core::SlotMap<Pitaya::GPU::VertexBuffer>::Handle& vbo, Pitaya::Core::SlotMap<Pitaya::GPU::IndexBuffer>::Handle& ibo)
         {
             vao = Pitaya::GPU::CreateVertexArray();
             vbo = Pitaya::GPU::CreateVertexBuffer(vertices.data(), static_cast<uint32_t>(vertices.size() * sizeof(float)));
@@ -523,7 +502,6 @@ namespace Pitaya::Asset
             }
             return true;
         }
-
         inline void DestroyMeshBuffers(Pitaya::Asset::Mesh& mesh)
         {
             if (mesh.VertexArrayHandle) { Pitaya::GPU::DestroyVertexArray(mesh.VertexArrayHandle); }
@@ -533,7 +511,6 @@ namespace Pitaya::Asset
             mesh.VertexBufferHandle = Pitaya::Core::SlotMap<Pitaya::GPU::VertexBuffer>::Handle::Invalid;
             mesh.IndexBufferHandle = Pitaya::Core::SlotMap<Pitaya::GPU::IndexBuffer>::Handle::Invalid;
         }
-
         inline void ProcessStaticMesh(Pitaya::Import::StaticMeshImportResult& result, uint64_t generation)
         {
             MeshEntry* entry = nullptr;
@@ -592,7 +569,6 @@ namespace Pitaya::Asset
             Pitaya::Log::Info("successfully created GPU resources for static mesh GUID:{}", result.GUID);
             if (entry->IsLoadGeneration(generation)) { entry->State.ModifyBits(Pitaya::Core::AssetState::GPULoaded, Pitaya::Core::AssetState::GPULoading); }
         }
-
         inline void ProcessSkinnedMesh(Pitaya::Import::SkinnedMeshImportResult& result, uint64_t generation)
         {
             MeshEntry* entry = nullptr;
@@ -658,7 +634,6 @@ namespace Pitaya::Asset
         {
             return renderTargetEntryLookup ? renderTargetEntryLookup(renderTargetCallbackUserData, guid) : nullptr;
         }
-
         inline void DestroyRenderTargetBuffers(Pitaya::Asset::RenderTarget& renderTarget)
         {
             Pitaya::GPU::DestroyFrameBuffer(renderTarget.SceneFrameBufferHandle);
@@ -670,7 +645,6 @@ namespace Pitaya::Asset
             renderTarget.PingPongFrameBufferHandles[1] = Pitaya::Core::SlotMap<Pitaya::GPU::FrameBuffer>::Handle::Invalid;
             renderTarget.FinalFrameBufferHandle = Pitaya::Core::SlotMap<Pitaya::GPU::FrameBuffer>::Handle::Invalid;
         }
-
         inline void ProcessRenderTarget(Pitaya::Import::RenderTargetImportResult& result, uint64_t generation)
         {
             RenderTargetEntry* entry = FindRenderTargetEntry(result.GUID);
@@ -734,7 +708,6 @@ namespace Pitaya::Asset
         {
             return skyBoxEntryLookup ? skyBoxEntryLookup(skyBoxCallbackUserData, guid) : nullptr;
         }
-
         inline void DestroySkyBoxTextures(Pitaya::Asset::SkyBox& skyBox)
         {
             Pitaya::GPU::DestroyTexture2D(skyBox.EquirectHandle);
@@ -746,7 +719,6 @@ namespace Pitaya::Asset
             skyBox.IrradianceHandle = Pitaya::Core::SlotMap<Pitaya::GPU::TextureCubemap>::Handle::Invalid;
             skyBox.PrefilteredHandle = Pitaya::Core::SlotMap<Pitaya::GPU::TextureCubemap>::Handle::Invalid;
         }
-
         inline void ProcessSkyBox(Pitaya::Import::SkyBoxImportResult& result, uint64_t generation)
         {
             SkyBoxEntry* entry = FindSkyBoxEntry(result.GUID);

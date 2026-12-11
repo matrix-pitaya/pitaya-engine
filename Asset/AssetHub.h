@@ -87,7 +87,6 @@ namespace Pitaya::Asset
             SkyBoxEntry* DefaultSkyBox = PITAYA_NEW(SkyBoxEntry);
 
             BuiltinAssetStorage() = default;
-
             ~BuiltinAssetStorage() noexcept
             {
                 auto destroy = [](auto*& entry)
@@ -400,13 +399,9 @@ namespace Pitaya::Asset
 
     private:
         Pitaya::Asset::VirtualFileSystem virtualFileSystem;
-        
         Pitaya::Asset::RuntimeAssetManager runtimeAssetManager;
-
-        // CPU 线程提交，Renderer 线程消费；OpenGL 操作只在 GpuAssetBridge::Process 中执行。
-        Pitaya::Asset::GpuAssetBridge gpuAssetBridge;
+        Pitaya::Asset::GpuAssetBridge gpuAssetBridge;   // CPU 线程提交，Renderer 线程消费；OpenGL 操作只在 GpuAssetBridge::Process 中执行。
         Pitaya::Asset::ImportPipeline importPipeline;
-
         Pitaya::Asset::AssetDatabase database;
         Pitaya::Asset::AssetHub::BuiltinAssetStorage builtins;
         Pitaya::Asset::BuiltinAssetCatalog builtinCatalog;

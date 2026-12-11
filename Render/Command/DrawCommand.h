@@ -2,10 +2,9 @@
 
 #include<Core/Container/SlotMap.h>
 #include<GPU/Common/GPUObjectType.h>
+#include<Render/Specific/RenderItem.h>
 
 #include<glm.hpp>
-
-namespace Pitaya::Asset { struct Material; }
 
 namespace Pitaya::Render
 {
@@ -22,8 +21,8 @@ namespace Pitaya::Render
 		uint32_t BaseVertex = 0;
 
 		glm::mat4 ModelMatrix;
-		const std::vector<glm::mat4>* BoneInverseMatrices = nullptr;
-		const Pitaya::Asset::Material* MaterialPtr = nullptr;
+		std::vector<glm::mat4> BoneInverseMatrices;
+		MaterialRenderSnapshot Material;
 
 	    bool DepthTest = true;
 	    bool Blend = false;

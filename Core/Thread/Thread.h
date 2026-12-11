@@ -51,6 +51,7 @@ namespace Pitaya::Core
         private:
             uint64_t id = 0;
         };
+    
     public:
         Thread() noexcept = default;
         ~Thread() noexcept
@@ -111,7 +112,6 @@ namespace Pitaya::Core
                 thread.detach();
             }
         }
-        
         inline bool IsRunning() noexcept
         {
             if (!thread.joinable()) { return false; }
@@ -121,6 +121,10 @@ namespace Pitaya::Core
             return GetExitCodeThread(hThread, &exitCode) && (exitCode == STILL_ACTIVE);
 #endif
         }
+        inline auto GetNativeHandle() noexcept
+        {
+            return thread.native_handle();
+        }
         inline Identifier GetThreadId() noexcept
         {
             return thread.joinable() ?
@@ -128,10 +132,6 @@ namespace Pitaya::Core
                 static_cast<uint64_t>(::GetThreadId(static_cast<HANDLE>(thread.native_handle()))) 
 #endif
                 : 0;
-        }
-        inline auto GetNativeHandle() noexcept
-        {
-            return thread.native_handle();
         }
         
     public:

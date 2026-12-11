@@ -79,13 +79,12 @@ void Pitaya::GPU::VertexArray::Factory::Destroy(Pitaya::GPU::VertexArray vertexa
     GLuint VAO = vertexarray.Id;
     if (VAO > 0) { glDeleteVertexArrays(1, &VAO); }
 }
-void Pitaya::GPU::VertexArray::Operate::Link(Pitaya::GPU::VertexArray vertexArray, Pitaya::GPU::VertexBuffer vertexBuffer, Pitaya::GPU::IndexBuffer indexBuffer)
+void Pitaya::GPU::VertexArray::Operate::Link(Pitaya::GPU::VertexArray vertexArray, Pitaya::GPU::VertexBuffer vertexBuffer, Pitaya::GPU::IndexBuffer indexBuffer, const Pitaya::GPU::BufferLayout& layout)
 {
     GLuint VAO = vertexArray.Id;
     glBindVertexArray(VAO);
     GLuint VBO = vertexBuffer.Id;
     glBindBuffer(GL_ARRAY_BUFFER, VBO);
-    const auto& layout = vertexBuffer.layout;
     for (const auto& element : layout.GetElements())
     {
         switch (element.Type)

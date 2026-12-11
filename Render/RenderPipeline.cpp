@@ -157,7 +157,7 @@ void Pitaya::Render::RenderPipeline::SubmitRenderGraph(Pitaya::Render::Renderer*
 			uint32_t submitCount = 0;
 			for (const auto& item : graph.Items)
 			{
-				if (item.EnableShadowCast && lightFrustum.IsVisible(item.Mesh ? item.Mesh->BoundingBox.ToWorld(item.Model)
+				if (item.EnableShadowCast && lightFrustum.IsVisible(item.Mesh.Valid ? item.Mesh.BoundingBox.ToWorld(item.Model)
 					: Pitaya::Core::AABB({ glm::vec3(-0.5f), glm::vec3(0.5f) }).ToWorld(item.Model)))
 				{
 					renderer->SubmitCastShadowItem(Pitaya::Core::PassKey<Pitaya::Render::RenderPipeline>(), item);
@@ -215,7 +215,7 @@ void Pitaya::Render::RenderPipeline::SubmitRenderGraph(Pitaya::Render::Renderer*
 		for (auto& item : graph.Items)	//处理所有渲染对象
 		{
 			if (pass.CullingMask.HasBits(item.LayerMask.GetEnum()) &&
-				frustum.IsVisible(item.Mesh ? item.Mesh->BoundingBox.ToWorld(item.Model) :
+				frustum.IsVisible(item.Mesh.Valid ? item.Mesh.BoundingBox.ToWorld(item.Model) :
 					Pitaya::Core::AABB({ glm::vec3(-0.5f), glm::vec3(0.5f) }).ToWorld(item.Model)))
 			{
 				renderer->Submit(Pitaya::Core::PassKey<Pitaya::Render::RenderPipeline>(), item);

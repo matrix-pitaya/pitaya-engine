@@ -8,6 +8,7 @@
 #include<atomic>
 #include<mutex>
 #include<stdexcept>
+#include<utility>
 
 namespace Pitaya::Core
 {
@@ -270,6 +271,19 @@ namespace Pitaya::Core
         inline T* GetNativeAssetData() const noexcept
         {
             return entry ? entry->Data.load(std::memory_order_acquire) : nullptr;
+        }
+        template<typename Callback>
+        inline bool Read(Callback&& callback) const
+        {
+            if (!entry) { return false; }
+
+            std::lock_guard<std::mutex> lifecycleLock(entry->LifecycleMutex);
+            if (!entry->IsCpuReady()) { return false; }
+
+            T* data = entry->Data.load(std::memory_order_acquire);
+            if (!data) { return false; }
+            std::forward<Callback>(callback)(static_cast<const T&>(*data));
+            return true;
         }
         inline Pitaya::Core::GUID GetGUID() const noexcept
         {

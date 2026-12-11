@@ -116,19 +116,19 @@ namespace Pitaya::Engine
 		{
 			OnDestroyAllGPUResource();
 		}
-		inline bool InvokeOnLinkVertexArray(Pitaya::Core::SlotMap<Pitaya::GPU::VertexArray>::Handle vaoHandle,
-			Pitaya::Core::SlotMap<Pitaya::GPU::VertexBuffer>::Handle vboHandle, Pitaya::Core::SlotMap<Pitaya::GPU::IndexBuffer>::Handle eboHandle) const
+		inline bool InvokeOnLinkVertexArray(Pitaya::Core::SlotMap<Pitaya::GPU::VertexArray>::Handle vaoHandle,  Pitaya::Core::SlotMap<Pitaya::GPU::VertexBuffer>::Handle vboHandle, 
+			Pitaya::Core::SlotMap<Pitaya::GPU::IndexBuffer>::Handle eboHandle, const Pitaya::GPU::BufferLayout& layout) const
 		{
-			return OnLinkVertexArray(vaoHandle, vboHandle, eboHandle);
+			return OnLinkVertexArray(vaoHandle, vboHandle, eboHandle, layout);
 		}
 
 		inline auto InvokeOnCreateVertexArray() const
 		{
 			return OnCreateVertexArray();
 		}
-		inline auto InvokeOnCreateVertexBuffer(const float* vertices, uint32_t size, Pitaya::GPU::BufferLayout layout) const
+		inline auto InvokeOnCreateVertexBuffer(const float* vertices, uint32_t size) const
 		{
-			return OnCreateVertexBuffer(vertices, size, layout);
+			return OnCreateVertexBuffer(vertices, size);
 		}
 		inline auto InvokeOnCreateIndexBuffer(const uint32_t* indices, uint32_t count) const
 		{
@@ -260,11 +260,11 @@ namespace Pitaya::Engine
 
 	private:
 		void (ENGINE_CALL *OnDestroyAllGPUResource)() = nullptr;
-		bool (ENGINE_CALL* OnLinkVertexArray)(Pitaya::Core::SlotMap<Pitaya::GPU::VertexArray>::Handle,
-			Pitaya::Core::SlotMap<Pitaya::GPU::VertexBuffer>::Handle, Pitaya::Core::SlotMap<Pitaya::GPU::IndexBuffer>::Handle) = nullptr;
+		bool (ENGINE_CALL* OnLinkVertexArray)(Pitaya::Core::SlotMap<Pitaya::GPU::VertexArray>::Handle, Pitaya::Core::SlotMap<Pitaya::GPU::VertexBuffer>::Handle, 
+			Pitaya::Core::SlotMap<Pitaya::GPU::IndexBuffer>::Handle, const Pitaya::GPU::BufferLayout&) = nullptr;
 
 		Pitaya::Core::SlotMap<Pitaya::GPU::VertexArray>::Handle (ENGINE_CALL *OnCreateVertexArray)() = nullptr;
-		Pitaya::Core::SlotMap<Pitaya::GPU::VertexBuffer>::Handle (ENGINE_CALL *OnCreateVertexBuffer)(const float*, uint32_t, Pitaya::GPU::BufferLayout) = nullptr;
+		Pitaya::Core::SlotMap<Pitaya::GPU::VertexBuffer>::Handle (ENGINE_CALL *OnCreateVertexBuffer)(const float*, uint32_t) = nullptr;
 		Pitaya::Core::SlotMap<Pitaya::GPU::IndexBuffer>::Handle (ENGINE_CALL *OnCreateIndexBuffer)(const uint32_t*, uint32_t) = nullptr;
 		Pitaya::Core::SlotMap<Pitaya::GPU::Shader>::Handle (ENGINE_CALL *OnCreateShaderVF)(const char*, size_t, const char*, size_t) = nullptr;
 		Pitaya::Core::SlotMap<Pitaya::GPU::Shader>::Handle  (ENGINE_CALL *OnCreateShaderVFG)(const char*, size_t, const char*, size_t, const char*, size_t) = nullptr;
@@ -307,19 +307,19 @@ namespace Pitaya::GPU
 	{
 		Pitaya::Engine::Context::Instance().GetFuncTable<Pitaya::GPU::RHIDevice>().InvokeOnDestroyAllGPUResource();
 	}
-	inline bool LinkVertexArray(Pitaya::Core::SlotMap<Pitaya::GPU::VertexArray>::Handle vaoHandle,
-		Pitaya::Core::SlotMap<Pitaya::GPU::VertexBuffer>::Handle vboHandle, Pitaya::Core::SlotMap<Pitaya::GPU::IndexBuffer>::Handle eboHandle)
+	inline bool LinkVertexArray(Pitaya::Core::SlotMap<Pitaya::GPU::VertexArray>::Handle vaoHandle, Pitaya::Core::SlotMap<Pitaya::GPU::VertexBuffer>::Handle vboHandle, 
+		Pitaya::Core::SlotMap<Pitaya::GPU::IndexBuffer>::Handle eboHandle, const Pitaya::GPU::BufferLayout& layout)
 	{
-		return Pitaya::Engine::Context::Instance().GetFuncTable<Pitaya::GPU::RHIDevice>().InvokeOnLinkVertexArray(vaoHandle, vboHandle, eboHandle);
+		return Pitaya::Engine::Context::Instance().GetFuncTable<Pitaya::GPU::RHIDevice>().InvokeOnLinkVertexArray(vaoHandle, vboHandle, eboHandle, layout);
 	}
 
 	inline auto CreateVertexArray()
 	{
 		return Pitaya::Engine::Context::Instance().GetFuncTable<Pitaya::GPU::RHIDevice>().InvokeOnCreateVertexArray();
 	}
-	inline auto CreateVertexBuffer(const float* vertices, uint32_t size, Pitaya::GPU::BufferLayout layout)
+	inline auto CreateVertexBuffer(const float* vertices, uint32_t size)
 	{
-		return Pitaya::Engine::Context::Instance().GetFuncTable<Pitaya::GPU::RHIDevice>().InvokeOnCreateVertexBuffer(vertices, size, layout);
+		return Pitaya::Engine::Context::Instance().GetFuncTable<Pitaya::GPU::RHIDevice>().InvokeOnCreateVertexBuffer(vertices, size);
 	}
 	inline auto CreateIndexBuffer(const uint32_t* indices, uint32_t count)
 	{

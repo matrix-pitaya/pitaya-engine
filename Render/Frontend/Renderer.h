@@ -172,7 +172,7 @@ namespace Pitaya::Render
                 Pitaya::Core::SlotMap<Pitaya::GPU::FrameBuffer>::Handle BakeFBOHandle;
             } IBL;
 
-            inline void Build(Pitaya::Core::PassKey<Pitaya::Render::Renderer>, const Pitaya::Render::Renderer const* renderer)
+            inline void Build(const Pitaya::Render::Renderer const* renderer)
             {
                 Specific.EmptyVAOHandle = Pitaya::GPU::CreateVertexArray();  PITAYA_CHECK(Specific.EmptyVAOHandle)
                 CameraSnapshotUBO.Handle = Pitaya::GPU::CreateUniformBuffer(sizeof(Pitaya::Core::CameraSnapshot), 
@@ -233,17 +233,18 @@ namespace Pitaya::Render
                 Fallback.VAOHandle = Pitaya::GPU::CreateVertexArray(); PITAYA_CHECK(Fallback.VAOHandle)
                 auto fallbackVboData = Pitaya::Core::LoadBuiltInRC(IDR_ERROR_VERTICES); PITAYA_CHECK(fallbackVboData)
                 auto fallbackIboData = Pitaya::Core::LoadBuiltInRC(IDR_ERROR_INDICES); PITAYA_CHECK(fallbackIboData)
+                Pitaya::GPU::BufferLayout fallbackLayout = 
+                {
+                    { Pitaya::GPU::ShaderVariableType::Float3, 0 },     // Position
+                    { Pitaya::GPU::ShaderVariableType::Float3, 1 },     // Normal
+                    { Pitaya::GPU::ShaderVariableType::Float2, 2 },     // UV
+                    { Pitaya::GPU::ShaderVariableType::Float4, 3 }      // Tangent
+                };
                 auto fallbackVBOHandle = Pitaya::GPU::CreateVertexBuffer(
-                    static_cast<const float*>(fallbackVboData.data), fallbackVboData.size,
-                    {
-                        { Pitaya::GPU::ShaderVariableType::Float3, 0 },     // Position
-                        { Pitaya::GPU::ShaderVariableType::Float3, 1 },     // Normal
-                        { Pitaya::GPU::ShaderVariableType::Float2, 2 },     // UV
-                        { Pitaya::GPU::ShaderVariableType::Float4, 3 }      // Tangent
-                    }); PITAYA_CHECK(fallbackVBOHandle)
+                    static_cast<const float*>(fallbackVboData.data), fallbackVboData.size); PITAYA_CHECK(fallbackVBOHandle)
                 auto fallbackIBOHandle = Pitaya::GPU::CreateIndexBuffer(
                     static_cast<const uint32_t*>(fallbackIboData.data), 36); PITAYA_CHECK(fallbackIBOHandle)
-                PITAYA_CHECK(Pitaya::GPU::LinkVertexArray(Fallback.VAOHandle, fallbackVBOHandle, fallbackIBOHandle))
+                PITAYA_CHECK(Pitaya::GPU::LinkVertexArray(Fallback.VAOHandle, fallbackVBOHandle, fallbackIBOHandle, fallbackLayout))
 
                 auto errTex = Pitaya::Core::LoadBuiltInRC(IDR_ERROR_TEXTURE); PITAYA_CHECK(errTex)
                 Fallback.TextureHandle = Pitaya::GPU::CreateTexture2D(errTex.data, 32, 32,
@@ -516,7 +517,7 @@ namespace Pitaya::Render
             }
             inline void EnqueueDrawCmd(DrawCommand&& cmd)
             {
-                if (!cmd.BoneInverseMatrices || cmd.BoneInverseMatrices->empty())
+                if (cmd.BoneInverseMatrices.empty())
                 {
                     staticPass.emplace_back(std::move(cmd));
                 }
@@ -579,9 +580,9 @@ namespace Pitaya::Render
 
                             // 提交实例材质
                             uint32_t matByteOffset = 0;
-                            if (cmd.MaterialPtr)	// fallback 材质为 null, fallback shader 不使用材质参数
+                            if (cmd.Material.Valid)	// fallback 材质为无效快照, fallback shader 不使用材质参数
                             {
-                                const auto& layout = cmd.MaterialPtr->Shader->ParamLayout;
+                                const auto& layout = cmd.Material.ParamLayout;
                                 matByteOffset = currentMaterialOffset;
                                 currentMaterialOffset += layout.TotalBytes;
 
@@ -595,18 +596,18 @@ namespace Pitaya::Render
                                     switch (slot.Type)
                                     {
                                         case Pitaya::Asset::ParamType::Vector:
-                                            if (slot.Index < cmd.MaterialPtr->VectorParams.size())
-                                                { std::memcpy(block + slot.Offset, &cmd.MaterialPtr->VectorParams[slot.Index], slot.Size); }
+                                            if (slot.Index < cmd.Material.VectorParams.size())
+                                                { std::memcpy(block + slot.Offset, &cmd.Material.VectorParams[slot.Index], slot.Size); }
                                             break;
 
                                         case Pitaya::Asset::ParamType::Float:
-                                            if (slot.Index < cmd.MaterialPtr->FloatParams.size())
-                                                { std::memcpy(block + slot.Offset, &cmd.MaterialPtr->FloatParams[slot.Index], slot.Size); }
+                                            if (slot.Index < cmd.Material.FloatParams.size())
+                                                { std::memcpy(block + slot.Offset, &cmd.Material.FloatParams[slot.Index], slot.Size); }
                                             break;
 
                                         case Pitaya::Asset::ParamType::Texture:
-                                            tex2Dhandle = (slot.Index < cmd.MaterialPtr->Textures.size() && cmd.MaterialPtr->Textures[slot.Index].IsReady() && cmd.MaterialPtr->Textures[slot.Index]->Type == Pitaya::GPU::TextureType::Texture2D) ?
-                                                cmd.MaterialPtr->Textures[slot.Index]->Texture2DHandle : renderer->renderKit.Fallback.TextureHandle;
+                                            tex2Dhandle = (slot.Index < cmd.Material.Texture2DHandles.size() && cmd.Material.Texture2DHandles[slot.Index]) ?
+                                                cmd.Material.Texture2DHandles[slot.Index] : renderer->renderKit.Fallback.TextureHandle;
                                             std::memcpy(block + slot.Offset, &tex2Dhandle, sizeof(tex2Dhandle));
                                             buffers[writeIndex].MaterialTexturePatches.push_back(matByteOffset + slot.Offset);
                                             break;
@@ -620,17 +621,17 @@ namespace Pitaya::Render
                             buffers[writeIndex].InstanceInfo.push_back({ cmd.ModelMatrix, glm::transpose(glm::inverse(cmd.ModelMatrix)), {cmd.ReceiveShadow, matByteOffset, 0, 0} });
 
                             // 提交骨骼数据
-                            if (cmd.BoneInverseMatrices && !cmd.BoneInverseMatrices->empty())
+                            if (!cmd.BoneInverseMatrices.empty())
                             {
                                 constexpr const size_t MaxBonesPerInstance = 100;
-                                size_t bonesToCopy = std::min(cmd.BoneInverseMatrices->size(), MaxBonesPerInstance);
+                                size_t bonesToCopy = std::min(cmd.BoneInverseMatrices.size(), MaxBonesPerInstance);
                                 size_t paddingBones = MaxBonesPerInstance - bonesToCopy;
                                 if (bonesToCopy > 0)
                                 {
                                     buffers[writeIndex].BoneMatrices.insert(
                                         buffers[writeIndex].BoneMatrices.end(),
-                                        cmd.BoneInverseMatrices->begin(),
-                                        cmd.BoneInverseMatrices->begin() + bonesToCopy);
+                                        cmd.BoneInverseMatrices.begin(),
+                                        cmd.BoneInverseMatrices.begin() + bonesToCopy);
                                 }
                                 if (paddingBones > 0)
                                 {
@@ -748,8 +749,8 @@ namespace Pitaya::Render
     private:
         inline void RenderThread(void* nativeWindow)
         {
-            InitializeRenderContext(nativeWindow);
-            renderKit.Build(Pitaya::Core::PassKey<Pitaya::Render::Renderer>(), this);
+            InitializeRenderContext(nativeWindow);  
+            renderKit.Build(this); 
             INVOKE_POSTRENDERCONTEXTINITIALIZED_HOOK(renderKit.MainDisplayRenderTarget.FinalFrameBufferHandle)
 
             while (true)
@@ -760,7 +761,6 @@ namespace Pitaya::Render
                 if (!isRunning.load(std::memory_order_acquire)) { break; }
 
                 assetUploadWakeRequested = false;
-
                 Pitaya::Asset::SyncAssetToGPU(Pitaya::Core::PassKey<Pitaya::Render::Renderer>());
                 if (renderPacket.IsRemain() || INVOKE_SHOULDWAKEUPRENDERTHREAD_HOOK)
                 {
@@ -900,19 +900,17 @@ namespace Pitaya::Render
         }
         inline void SubmitCastShadowItem(Pitaya::Core::PassKey<RenderPipeline>, const RenderItem& item)
         {
-            if (!item.Mesh || item.SubMeshIndex >= item.Mesh->SubMeshs.size()) { return; }
-
-            auto& subMesh = item.Mesh->SubMeshs[item.SubMeshIndex];
+            if (!item.Mesh.Valid) { return; }
 
             Pitaya::Render::DrawCommand cmd;
             cmd.ModelMatrix = item.Model;
-            cmd.VertexArrayHandle = item.Mesh->VertexArrayHandle;
-            cmd.IndexCount = subMesh.IndexCount;
-            cmd.BaseIndex = subMesh.BaseIndex;
-            cmd.BaseVertex = subMesh.BaseVertex;
-            cmd.BoneInverseMatrices = &item.Mesh->BoneInverseMatrices;
+            cmd.VertexArrayHandle = item.Mesh.VertexArrayHandle;
+            cmd.IndexCount = item.Mesh.SubMesh.IndexCount;
+            cmd.BaseIndex = item.Mesh.SubMesh.BaseIndex;
+            cmd.BaseVertex = item.Mesh.SubMesh.BaseVertex;
+            cmd.BoneInverseMatrices = item.Mesh.BoneInverseMatrices;
 
-            bool hasBones = cmd.BoneInverseMatrices && !cmd.BoneInverseMatrices->empty();
+            bool hasBones = !cmd.BoneInverseMatrices.empty();
             cmd.ShaderHandle = hasBones
                 ? renderKit.Specific.DepthOnlySkinnedShaderHandle
                 : renderKit.Specific.DepthOnlyStaticShaderHandle;
@@ -931,7 +929,7 @@ namespace Pitaya::Render
         }
         inline void BeginPass(Pitaya::Core::PassKey<RenderPipeline>, const RenderPass& pass)
         {
-            Pitaya::Render::BeginPassCommand beginPassCommand;
+            BeginPassCommand beginPassCommand;
             beginPassCommand.CameraSnapshot = pass.CameraSnapshot;
             if (pass.RenderTarget)
             {
@@ -958,26 +956,20 @@ namespace Pitaya::Render
         }
         inline void SubmitDrawSkybox(Pitaya::Core::PassKey<RenderPipeline>)
         {
-            DrawSkyboxCommand cmd;
-            renderPacket.PushCommand(cmd);
+            renderPacket.PushCommand(DrawSkyboxCommand());
         }
         inline void Submit(Pitaya::Core::PassKey<RenderPipeline>, const RenderItem& item)
         {
-            auto* mesh = item.Mesh;
-            auto* material = item.Material;
-            uint32_t submeshIndex = item.SubMeshIndex;
-
-            Pitaya::Render::DrawCommand cmd;
+            DrawCommand cmd;
             cmd.ReceiveShadow = item.ReceiveShadow;
             cmd.ModelMatrix = item.Model;
-            if (mesh && mesh->VertexArrayHandle != Pitaya::Core::SlotMap<Pitaya::GPU::VertexArray>::Handle::Invalid &&
-                submeshIndex < mesh->SubMeshs.size())
+            if (item.Mesh.Valid)
             {
-                cmd.VertexArrayHandle = mesh->VertexArrayHandle;
-                cmd.IndexCount = mesh->SubMeshs[submeshIndex].IndexCount;
-                cmd.BaseIndex = mesh->SubMeshs[submeshIndex].BaseIndex;
-                cmd.BaseVertex = mesh->SubMeshs[submeshIndex].BaseVertex;
-                cmd.BoneInverseMatrices = &mesh->BoneInverseMatrices;
+                cmd.VertexArrayHandle = item.Mesh.VertexArrayHandle;
+                cmd.IndexCount = item.Mesh.SubMesh.IndexCount;
+                cmd.BaseIndex = item.Mesh.SubMesh.BaseIndex;
+                cmd.BaseVertex = item.Mesh.SubMesh.BaseVertex;
+                cmd.BoneInverseMatrices = item.Mesh.BoneInverseMatrices;
             }
             else
             {
@@ -986,7 +978,7 @@ namespace Pitaya::Render
                 cmd.IndexCount = 36;
                 cmd.BaseIndex = 0;
                 cmd.BaseVertex = 0;
-                cmd.BoneInverseMatrices = nullptr;	//异常情况无需骨骼数据
+                cmd.BoneInverseMatrices.clear();	//异常情况无需骨骼数据
             }
 
             auto GenerateSortKey =	//[Queue][Order][Shader][Material][Mesh][Depth]
@@ -1032,28 +1024,26 @@ namespace Pitaya::Render
                     return key;
                 };
 
-            if (material && material->Shader.IsReady() &&
-                material->Shader->ShaderHandle != Pitaya::Core::SlotMap<Pitaya::GPU::Shader>::Handle::Invalid)
+            if (item.Material.Valid)
             {
-                cmd.ShaderHandle = material->Shader->ShaderHandle;
-                cmd.MaterialId = material->SortId;
-                cmd.MaterialPtr = material;
-                cmd.DepthTest = material->DepthTest;
-                cmd.Blend = material->Blend;
-                cmd.CullFace = material->CullFace;
+                cmd.ShaderHandle = item.Material.ShaderHandle;
+                cmd.MaterialId = item.Material.SortId;
+                cmd.Material = item.Material;
+                cmd.DepthTest = item.Material.DepthTest;
+                cmd.Blend = item.Material.Blend;
+                cmd.CullFace = item.Material.CullFace;
                 cmd.SortKey = GenerateSortKey(
-                    material->RenderQueue,
-                    material->DrawOrder,
+                    item.Material.RenderQueue,
+                    item.Material.DrawOrder,
                     cmd.ShaderHandle.Index(),
                     cmd.MaterialId,
-                    (cmd.VertexArrayHandle.Index() << 8) + submeshIndex,
+                    (cmd.VertexArrayHandle.Index() << 8) + item.SubMeshIndex,
                     0);
             }
             else
             {
                 cmd.ShaderHandle = renderKit.Fallback.ShaderHandle;
                 cmd.MaterialId = 0;
-                cmd.MaterialPtr = nullptr;
                 cmd.DepthTest = true;
                 cmd.Blend = false;
                 cmd.CullFace = true;
@@ -1062,7 +1052,7 @@ namespace Pitaya::Render
                     0,
                     cmd.ShaderHandle.Index(),
                     0,
-                    (cmd.VertexArrayHandle.Index() << 8) + submeshIndex,
+                    (cmd.VertexArrayHandle.Index() << 8) + item.SubMeshIndex,
                     0);
             }
 
@@ -1158,8 +1148,7 @@ namespace Pitaya::Render
         }
         inline void SubmitBlitToScreen(Pitaya::Core::PassKey<RenderPipeline>)
         {
-            Pitaya::Render::BlitToScreenCommand blitToScreenCommand{ Pitaya::Window::GetWindowSize() };
-            renderPacket.PushCommand(blitToScreenCommand);
+            renderPacket.PushCommand(BlitToScreenCommand{ Pitaya::Window::GetWindowSize() });
         }
         inline void EndRenderFrame(Pitaya::Core::PassKey<RenderPipeline>)
         {

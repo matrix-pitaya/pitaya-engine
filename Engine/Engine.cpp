@@ -219,19 +219,19 @@ namespace
         Pitaya::Engine::Context::Instance().GetModule<Pitaya::GPU::RHIDevice>()->DestroyAllGPUResource();
     }
 
-    bool ENGINE_CALL OnLinkVertexArray(Pitaya::Core::SlotMap<Pitaya::GPU::VertexArray>::Handle vaoHandle,
-        Pitaya::Core::SlotMap<Pitaya::GPU::VertexBuffer>::Handle vboHandle, Pitaya::Core::SlotMap<Pitaya::GPU::IndexBuffer>::Handle eboHandle)
+    bool ENGINE_CALL OnLinkVertexArray(Pitaya::Core::SlotMap<Pitaya::GPU::VertexArray>::Handle vaoHandle, Pitaya::Core::SlotMap<Pitaya::GPU::VertexBuffer>::Handle vboHandle, 
+        Pitaya::Core::SlotMap<Pitaya::GPU::IndexBuffer>::Handle eboHandle, const Pitaya::GPU::BufferLayout& layout)
     {
-        return Pitaya::Engine::Context::Instance().GetModule<Pitaya::GPU::RHIDevice>()->LinkVertexArray(vaoHandle, vboHandle, eboHandle);
+        return Pitaya::Engine::Context::Instance().GetModule<Pitaya::GPU::RHIDevice>()->LinkVertexArray(vaoHandle, vboHandle, eboHandle, layout);
     }
 
     Pitaya::Core::SlotMap<Pitaya::GPU::VertexArray>::Handle ENGINE_CALL OnCreateVertexArray()
     {
         return Pitaya::Engine::Context::Instance().GetModule<Pitaya::GPU::RHIDevice>()->Create<Pitaya::GPU::VertexArray>();
     }
-    Pitaya::Core::SlotMap<Pitaya::GPU::VertexBuffer>::Handle ENGINE_CALL OnCreateVertexBuffer(const float* vertices, uint32_t size, Pitaya::GPU::BufferLayout layout)
+    Pitaya::Core::SlotMap<Pitaya::GPU::VertexBuffer>::Handle ENGINE_CALL OnCreateVertexBuffer(const float* vertices, uint32_t size)
     {
-        return Pitaya::Engine::Context::Instance().GetModule<Pitaya::GPU::RHIDevice>()->Create<Pitaya::GPU::VertexBuffer>(vertices, size, layout);
+        return Pitaya::Engine::Context::Instance().GetModule<Pitaya::GPU::RHIDevice>()->Create<Pitaya::GPU::VertexBuffer>(vertices, size);
     }
     Pitaya::Core::SlotMap<Pitaya::GPU::IndexBuffer>::Handle ENGINE_CALL OnCreateIndexBuffer(const uint32_t* indices, uint32_t count)
     {
@@ -713,29 +713,46 @@ void Pitaya::Engine::Engine::Render()
         //提交MeshRenderer
         for (auto [entity, meshrenderer, transform] : scene->ECS.GetGroup<Pitaya::Game::MeshRenderer>(entt::get<Pitaya::Game::Transform>, entt::exclude<Pitaya::Game::Disabled>).each())
         {
-            const auto& mesh = meshrenderer.GetMesh(); auto* nativeMesh = mesh.GetNativeAssetData();
-            if (mesh.IsReady() && nativeMesh && !nativeMesh->SubMeshs.empty())
+            const auto& mesh = meshrenderer.GetMesh();
+            uint32_t subMeshCount = 0;
+            const bool meshCpuReady = mesh.Read(
+                [&subMeshCount](const Pitaya::Asset::Mesh& meshData)
+                {
+                    subMeshCount = static_cast<uint32_t>(meshData.SubMeshs.size());
+                });
+            if (meshCpuReady && subMeshCount > 0)
             {
                 auto* materialOverride = scene->ECS.GetComponent<Pitaya::Game::MaterialOverride>(entity);   //尝试获取材质覆盖组件
                 const auto& materials = materialOverride ? materialOverride->GetOverrideMaterials() : meshrenderer.GetMaterials();	//如果有材质覆盖组件 优先使用覆盖的材质列表 否则使用MeshRenderer自带的材质列表
-                for (uint32_t i = 0; i < nativeMesh->SubMeshs.size(); ++i)
+                for (uint32_t i = 0; i < subMeshCount; ++i)
                 {
-                    uint32_t matIndex = nativeMesh->SubMeshs[i].MaterialIndex;
-                    Pitaya::Asset::Material* nativeMaterial = (matIndex < materials.size() && materials[matIndex].IsReady()) ? 
-                        materials[matIndex].GetNativeAssetData() : nullptr;
+                    Pitaya::Render::RenderItem item;
+                    item.LayerMask = meshrenderer.GetLayerMask();
+                    item.Model = transform.GetWorldMatrix();
+                    item.SubMeshIndex = i;
+                    item.EnableShadowCast = meshrenderer.GetEnableShadowCast();
+                    item.ReceiveShadow = meshrenderer.GetReceiveShadow();
+                    Pitaya::Render::CaptureMeshRenderSnapshot(mesh, i, item.Mesh);
 
+                    const uint32_t materialIndex = item.Mesh.Valid ? item.Mesh.SubMesh.MaterialIndex : 0;
+                    if (materialIndex < materials.size())
+                    {
+                        Pitaya::Render::CaptureMaterialRenderSnapshot(materials[materialIndex], item.Material);
+                    }
                     MODULE(RenderPipeline)->AddRenderItem(
-                        Pitaya::Core::PassKey<Pitaya::Engine::Engine>(),
-                        nativeMesh, nativeMaterial, meshrenderer.GetLayerMask(), transform.GetWorldMatrix(),
-                        i, meshrenderer.GetEnableShadowCast(), meshrenderer.GetReceiveShadow());
+                        Pitaya::Core::PassKey<Pitaya::Engine::Engine>(), std::move(item));
                 }
             }
             else
             {
                 //mesh 还没加载 → 传 nullptr, Submit 会 fallback 到异常立方体
+                Pitaya::Render::RenderItem item;
+                item.LayerMask = meshrenderer.GetLayerMask();
+                item.Model = transform.GetWorldMatrix();
+                item.EnableShadowCast = true;
+                item.ReceiveShadow = false;
                 MODULE(RenderPipeline)->AddRenderItem(
-                    Pitaya::Core::PassKey<Pitaya::Engine::Engine>(), nullptr, nullptr, 
-                    meshrenderer.GetLayerMask(), transform.GetWorldMatrix(), 0, true, false);
+                    Pitaya::Core::PassKey<Pitaya::Engine::Engine>(), std::move(item));
             }
         }
         

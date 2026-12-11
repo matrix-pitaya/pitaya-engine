@@ -3,8 +3,8 @@
 #include<Core/Allocate/Allocate.h>
 #include<Core/Container/SlotMap.h>
 #include<Core/Utils/Check.h>
+
 #include<GPU/Common/GPUObjectType.h>
-#include<Thread/Common/FuncTable.h>
 #include<GPU/Frontend/Texture/Texture2D.h>
 #include<GPU/Frontend/Texture/TextureCubemap.h>
 #include<GPU/Frontend/Texture/Texture2DArray.h>
@@ -15,6 +15,8 @@
 #include<GPU/Frontend/Buffer/VertexBuffer.h>
 #include<GPU/Frontend/Buffer/IndexBuffer.h>
 #include<GPU/Frontend/Buffer/VertexArray.h>
+
+#include<Thread/Common/FuncTable.h>
 #include<Log/Common/FuncTable.h>
 
 #include<tuple>
@@ -160,8 +162,8 @@ namespace Pitaya::GPU
             PITAYA_CHECK(Pitaya::Thread::GetIsInThread(Pitaya::Thread::ThreadType::Render));
             registry.DestroyAll();
         }
-        inline bool LinkVertexArray(Pitaya::Core::SlotMap<VertexArray>::Handle vaoHandle,
-            Pitaya::Core::SlotMap<VertexBuffer>::Handle vboHandle, Pitaya::Core::SlotMap<IndexBuffer>::Handle eboHandle)
+        inline bool LinkVertexArray(Pitaya::Core::SlotMap<VertexArray>::Handle vaoHandle, Pitaya::Core::SlotMap<VertexBuffer>::Handle vboHandle, 
+            Pitaya::Core::SlotMap<IndexBuffer>::Handle eboHandle, const Pitaya::GPU::BufferLayout& layout)
         {
             PITAYA_CHECK(Pitaya::Thread::GetIsInThread(Pitaya::Thread::ThreadType::Render));
             Pitaya::GPU::VertexArray vao;
@@ -171,7 +173,7 @@ namespace Pitaya::GPU
                 registry.Get<Pitaya::GPU::VertexBuffer>(vboHandle, vbo) &&
                 registry.Get<Pitaya::GPU::IndexBuffer>(eboHandle, ebo))
             {
-                Pitaya::GPU::VertexArray::Operate::Link(vao, vbo, ebo);
+                Pitaya::GPU::VertexArray::Operate::Link(vao, vbo, ebo, layout);
                 return true;
             }
 

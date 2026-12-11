@@ -15,6 +15,7 @@
 #include<Render/Specific/SceneEnv.h>
 
 #include<glm.hpp>
+#include<utility>
 
 namespace Pitaya::Render
 {
@@ -120,9 +121,9 @@ namespace Pitaya::Render
         {
             graph.Passes.emplace_back(cameraSnapshot, setting, cullingMask, rt, nearClip, farClip, 0);
         }
-        inline void AddRenderItem(Pitaya::Core::PassKey<Pitaya::Engine::Engine>, Pitaya::Asset::Mesh* mesh, Pitaya::Asset::Material* material, Pitaya::Render::RenderLayer layerMask, glm::mat4 model, uint32_t subMeshIndex, bool enableShadowCast, bool receiveShadow)
+        inline void AddRenderItem(Pitaya::Core::PassKey<Pitaya::Engine::Engine>, RenderItem item)
         {
-            graph.Items.emplace_back(mesh, material, layerMask, model, subMeshIndex, enableShadowCast, receiveShadow);
+            graph.Items.emplace_back(std::move(item));
         }
         inline void AddSceneLight(Pitaya::Core::PassKey<Pitaya::Engine::Engine>, const Pitaya::Render::LightInfo& light)
         {
