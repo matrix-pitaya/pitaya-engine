@@ -978,7 +978,7 @@ namespace Pitaya::Render
             }
 
             auto GenerateSortKey =	//[Queue][Order][Shader][Material][Mesh][Depth]
-                [](RenderQueue renderQueue, int32_t drawOrder, uint32_t shaderID, uint32_t materialID, uint32_t meshID, float depth) ->uint64_t
+                [](RenderQueue renderQueue, int32_t drawOrder, uint32_t shaderID, uint32_t materialID, uint32_t meshID, float depth) -> uint64_t
                 {
                     constexpr const uint64_t MaxSortKey = 0xFFFFFFFFFFFFFFFF;
                     constexpr const uint64_t MinSortKey = 0;

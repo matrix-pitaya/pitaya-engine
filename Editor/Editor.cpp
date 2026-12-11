@@ -35,9 +35,7 @@ void Pitaya::Editor::Editor::HookFunc::PreEndFrame()
 void Pitaya::Editor::Editor::HookFunc::PostRendererIntialize(void* nativeWindow)
 {
 	if (!Pitaya::Editor::Editor::Instance().Initialize_Main(nativeWindow))
-	{
 		throw std::runtime_error("Editor Main Initialzie Fail!");
-	}
 }
 void Pitaya::Editor::Editor::HookFunc::PostRendererRelease()
 {

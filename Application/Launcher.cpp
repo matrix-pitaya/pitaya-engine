@@ -149,7 +149,7 @@ namespace
     void CheckRuntimeEnvironment(int argc, char** argv)
     {
         //Workspace Check
-        {
+        /*{
             const std::filesystem::path workspace = Pitaya::Core::GetWorkspace();
             if (argc > 1)
             {
@@ -192,7 +192,7 @@ namespace
             CheckFolder(workspace / "Asset" / "Resource");
             CheckFolder(workspace / "Asset" / "Script");
             CheckFolder(workspace / "Asset" / "Scene");
-        }
+        }*/
 
         //Mono Check
         //{
