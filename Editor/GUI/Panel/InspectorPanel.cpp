@@ -5,6 +5,7 @@
 #include<Game/Component/MeshRenderer.h>
 #include<Game/Component/MaterialOverride.h>
 #include<Game/Component/Camera.h>
+#include<Game/Component/BoxCollider.h>
 #include<Game/Component/RigidBody.h>
 #include<Game/Component/Script.h>
 #include<Game/Component/Light.h>
@@ -43,6 +44,7 @@ namespace
             { ICON_FA_CAMERA,         "Camera",                     AddComponentAction<Pitaya::Game::Camera>,                   HasComponentAction<Pitaya::Game::Camera> },
             { ICON_FA_CUBES,          "Mesh Renderer",              AddComponentAction<Pitaya::Game::MeshRenderer>,             HasComponentAction<Pitaya::Game::MeshRenderer> },
             { ICON_FA_PAINT_ROLLER,   "Material Override",          AddComponentAction<Pitaya::Game::MaterialOverride>,         HasComponentAction<Pitaya::Game::MaterialOverride> },
+            { ICON_FA_BOX,            "Box Collider",               AddComponentAction<Pitaya::Game::BoxCollider>,              HasComponentAction<Pitaya::Game::BoxCollider> },
             { ICON_FA_WEIGHT_HANGING, "Rigidbody",                  AddComponentAction<Pitaya::Game::RigidBody>,                HasComponentAction<Pitaya::Game::RigidBody> },
             { ICON_FA_FILE_CODE,      "Script",                     AddComponentAction<Pitaya::Game::Script>,                   HasComponentAction<Pitaya::Game::Script> } });
 
@@ -612,6 +614,27 @@ namespace
                 if (ImGui::Button(ICON_FA_PLUS " Add Slot", ImVec2(ImGui::GetContentRegionAvail().x, 0))) { materials.emplace_back(); }
             });
     }
+    inline void DrawBoxColliderUI(entt::entity e)
+    {
+        DrawComponentUI<Pitaya::Game::BoxCollider>(e, ICON_FA_BOX " Box Collider",
+            [](Pitaya::Game::Scene*, Pitaya::Game::BoxCollider* collider)
+            {
+                constexpr const float LABEL_WIDTH = 90.0f;
+                constexpr const float RIGHT_PADDING = 8.0f;
+
+                glm::vec3 halfExtents = collider->GetHalfExtents();
+                ImGui::AlignTextToFramePadding();
+                ImGui::TextUnformatted("Half Extents");
+                ImGui::SameLine(LABEL_WIDTH);
+                ImGui::SetNextItemWidth(ImGui::GetContentRegionAvail().x - RIGHT_PADDING);
+                if (ImGui::DragFloat3("##HalfExtents", glm::value_ptr(halfExtents), 0.1f) &&
+                    halfExtents.x > 0.0f && halfExtents.y > 0.0f && halfExtents.z > 0.0f &&
+                    std::isfinite(halfExtents.x) && std::isfinite(halfExtents.y) && std::isfinite(halfExtents.z))
+                {
+                    collider->SetHalfExtents(halfExtents);
+                }
+            });
+    }
     inline void DrawRigidbodyUI(entt::entity e)
     {
         DrawComponentUI<Pitaya::Game::RigidBody>(e, ICON_FA_WEIGHT_HANGING " RigidBody",
@@ -673,7 +696,7 @@ namespace
     }
     inline constexpr const auto ComponentDrawFuncs = std::to_array<void(*)(entt::entity)>(
         { DrawMetadataUI, DrawTransformUI, DrawLightUI, DrawCameraUI, DrawMeshRendererUI, 
-        DrawMaterialOverrideUI, DrawRigidbodyUI, DrawScriptUI });
+        DrawMaterialOverrideUI, DrawBoxColliderUI, DrawRigidbodyUI, DrawScriptUI });
 }
 
 void Pitaya::Editor::InspectorPanel::OnImGuiRender()

@@ -33,7 +33,7 @@ namespace Pitaya::Core
             Pitaya::Core::AllocateAligned(sizeof(T), alignof(T)) :
             Pitaya::Core::Allocate(sizeof(T));
 
-        if (!memory) { return nullptr; }
+        if (!memory) { throw std::bad_alloc(); }
 
         try
         {

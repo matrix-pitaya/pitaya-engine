@@ -1,30 +1,36 @@
 #pragma once
 
 #include<Core/Allocate/Allocate.h>
+#include<Core/Container/SlotMap.h>
 #include<Core/Storage/Storage.h>
-#include<Core/PassKey/PassKey.h>
+#include<Core/Thread/Thread.h>
+
 #include<Context/Common/Module.h>
+#include<Thread/Common/FuncTable.h>
 
-#include<Hook/def.h>
-
+#include<Physics/Common/PhysicsCommandType.h>
 #include<Physics/Command/CreateBodyCommand.h>
 #include<Physics/Command/DestroyBodyCommand.h>
 #include<Physics/Command/SetTransformCommand.h>
-#include<Physics/Command/SetLinearVelocityCommand.h>
-#include<Physics/Command/SetAngularVelocityCommand.h>
-#include<Physics/Command/AddForceCommand.h>
-#include<Physics/Command/AddTorqueCommand.h>
-#include<Physics/Command/SetGravityCommand.h>
-#include<Physics/Command/UpdateBodyParamsCommand.h>
+#include<Physics/Specific/BodyDescription.h>
+#include<Physics/Specific/PhysicsBody.h>
+#include<Physics/Specific/PhysicsBodyCreateResult.h>
 #include<Physics/Specific/PhysicsSnapshot.h>
 
-#include<Thread/Common/FuncTable.h>
-
-#include<atomic>
+#include<algorithm>
+#include<array>
 #include<chrono>
-#include<thread>
-#include<vector>
+#include<cmath>
+#include<condition_variable>
+#include<cstddef>
+#include<cstdint>
 #include<cstring>
+#include<mutex>
+#include<span>
+#include<stdexcept>
+#include<type_traits>
+#include<unordered_map>
+#include<vector>
 
 namespace Pitaya::Physics
 {
@@ -56,90 +62,407 @@ namespace Pitaya::Physics
             {
                 physicsSimulator->Release();
             }
-            static void FixedUpdate(PhysicsSimulator* physicsSimulator)
+            static void FixedUpdate(PhysicsSimulator* physicsSimulator, bool simulate)
             {
-                physicsSimulator->FixedUpdate();
+                physicsSimulator->FixedUpdate(simulate);
             }
         };
 
     public:
-        class PhysicsPacket
+        struct BodyPose
+        {
+            uint64_t Key; // Identifies the body for the caller's transform writeback.
+            glm::vec3 Position;
+            glm::quat Rotation;
+        };
+
+    private:
+        class SnapshotBuffer
         {
         public:
-            struct Buffer
+            struct View
             {
-                std::vector<std::byte> CommandBuffer;
-                Pitaya::Physics::PhysicsSnapshot Snapshot;
-
-                inline void Clear() noexcept
-                {
-                    CommandBuffer.clear();
-                    Snapshot.Prev.clear();
-                    Snapshot.Curr.clear();
-                    Snapshot.StepCompletionTime = 0.0;
-                    Snapshot.StepSequence = 0;
-                }
-                inline void Reserve()
-                {
-                    CommandBuffer.reserve(16 * 1024);
-                    Snapshot.Prev.reserve(128);
-                    Snapshot.Curr.reserve(128);
-                }
-            };
-
-        private:
-            struct CommandHeader
-            {
-                Pitaya::Physics::PhysicsCommandType Type = Pitaya::Physics::PhysicsCommandType::Invalid;
-                uint32_t Size = 0;
+                std::span<const BodyTransform> Prev;
+                std::span<const BodyTransform> Curr;
+                double StepCompletionTime = 0.0;
+                uint32_t StepSequence = 0;
             };
 
         public:
-            PhysicsPacket() = default;
-            ~PhysicsPacket() = default;
+            inline std::vector<BodyTransform>& GetWriteBuffer() noexcept
+            {
+                return frames[writeIndex];
+            }
 
         public:
-            PhysicsPacket(const PhysicsPacket&) = delete;
-            PhysicsPacket& operator=(const PhysicsPacket&) = delete;
-            PhysicsPacket(PhysicsPacket&&) = delete;
-            PhysicsPacket& operator=(PhysicsPacket&&) = delete;
-
-        public:
-            template<typename T>
-            inline void PushCommand(const T& cmd)
+            // Publish and ReadLatest both hold the handoff mutex.
+            inline void Publish() noexcept
             {
-                static_assert(std::is_trivially_copyable_v<T>, "Physics command must be trivially copyable");
+                previousIndex = currentIndex;
+                currentIndex = writeIndex;
+                stepCompletionTime = std::chrono::duration<double>(std::chrono::steady_clock::now().time_since_epoch()).count();
+                ++stepSequence;
 
-                CommandHeader header;
-                header.Type = T::Type;
-                header.Size = sizeof(T);
-
-                Buffer& writeBuffer = buffers[writeIndex.load(std::memory_order_acquire)];
-                const size_t offset = writeBuffer.CommandBuffer.size();
-                writeBuffer.CommandBuffer.resize(offset + sizeof(CommandHeader) + sizeof(T));
-                std::memcpy(writeBuffer.CommandBuffer.data() + offset, &header, sizeof(CommandHeader));
-                std::memcpy(writeBuffer.CommandBuffer.data() + offset + sizeof(CommandHeader), &cmd, sizeof(T));
+                // Two published frames, two pinned reader frames, and one available write slot.
+                writeIndex = 0;
+                while (writeIndex == previousIndex || writeIndex == currentIndex || writeIndex == readerPreviousIndex || writeIndex == readerCurrentIndex)
+                    ++writeIndex;
             }
-            inline void SwapBuffer()
+            inline View ReadLatest() noexcept
             {
-                uint32_t newIndex = 1 - writeIndex.load(std::memory_order_acquire);
-                buffers[newIndex].Clear();
-                writeIndex.store(newIndex, std::memory_order_release);
-            }
-            inline void Reserve()
-            {
-				buffers[0].Reserve();
-				buffers[1].Reserve();
+                // The main thread keeps these frames until its next read.
+                readerPreviousIndex = previousIndex;
+                readerCurrentIndex = currentIndex;
+                return { frames[readerPreviousIndex], frames[readerCurrentIndex], stepCompletionTime, stepSequence };
             }
             inline void Clear()
             {
-                buffers[0].Clear();
-                buffers[1].Clear();
+                frames = {};
+                previousIndex = readerPreviousIndex = 0;
+                currentIndex = readerCurrentIndex = 1;
+                writeIndex = 2;
+                stepCompletionTime = 0.0;
+                stepSequence = 0;
             }
 
         private:
-            std::array<Buffer, 2> buffers;
-            std::atomic<uint32_t> writeIndex = 0; // main thread writes to front buffer index (writeIndex), physics thread reads from back buffer index (1 - writeIndex)
+            std::array<std::vector<BodyTransform>, 5> frames;
+            size_t previousIndex = 0;
+            size_t currentIndex = 1;
+            size_t readerPreviousIndex = 0;
+            size_t readerCurrentIndex = 1;
+            size_t writeIndex = 2;
+            double stepCompletionTime = 0.0;
+            uint32_t stepSequence = 0;
+        };
+        class PhysicsPacket
+        {
+        private:
+            struct CommandHeader
+            {
+                PhysicsCommandType Type;
+                uint32_t Size;
+            };
+
+        public:
+            struct QueuedBodyCreate
+            {
+                inline static constexpr PhysicsCommandType Type = PhysicsCommandType::CreateBody;
+
+                CreateBodyCommand Command;
+                bool Registered;
+            };
+            struct Batch
+            {
+                std::vector<std::byte> CommandBuffer;
+                std::vector<PhysicsBodyCreateResult> Creates;
+                std::vector<PhysicsBodyCreateResult> RegisteredCreates;
+            };
+
+        public:
+            inline void PushCommand(const CreateBodyCommand& command, bool registered)
+            {
+                WriteCommand(QueuedBodyCreate{ command, registered });
+            }
+            inline void PushCommand(const DestroyBodyCommand& command)
+            {
+                WriteCommand(command);
+            }
+            inline void PushCommand(const SetTransformCommand& command)
+            {
+                WriteCommand(command);
+            }
+
+        public:
+            // The simulator locks the handoff between the staging and worker buffers.
+            inline void FlushCommands()
+            {
+                if (stagedCommands.empty())
+                    return;
+
+                if (pendingCommands.empty())
+                {
+                    pendingCommands.swap(stagedCommands);
+                }
+                else
+                {
+                    pendingCommands.insert(pendingCommands.end(), stagedCommands.begin(), stagedCommands.end());
+                    stagedCommands.clear();
+                }
+            }
+            inline bool HasPendingCommands() const noexcept
+            {
+                return !pendingCommands.empty();
+            }
+            inline void TakeCommands(Batch& batch)
+            {
+                batch.CommandBuffer.swap(pendingCommands);
+            }
+
+        public:
+            inline void ParseCommands(PhysicsSimulator* simulator, Batch& batch)
+            {
+                std::span<const std::byte> commands(batch.CommandBuffer);
+                while (commands.size() >= sizeof(CommandHeader))
+                {
+                    CommandHeader header;
+                    std::memcpy(&header, commands.data(), sizeof(header));
+                    commands = commands.subspan(sizeof(header));
+                    if (header.Size > commands.size())
+                        break;
+
+                    const auto payload = commands.first(header.Size);
+                    switch (header.Type)
+                    {
+                        case Pitaya::Physics::PhysicsCommandType::CreateBody:
+                            simulator->CreateBody(ReadCommand<QueuedBodyCreate>(payload), batch);
+                            break;
+
+                        case Pitaya::Physics::PhysicsCommandType::DestroyBody:
+                            simulator->DestroyBody(ReadCommand<DestroyBodyCommand>(payload).Handle);
+                            break;
+
+                        case Pitaya::Physics::PhysicsCommandType::SetTransform:
+                            simulator->SetBodyTransform(ReadCommand<SetTransformCommand>(payload));
+                            break;
+
+                        default:
+                            break;
+                    }
+                    commands = commands.subspan(header.Size);
+                }
+                batch.CommandBuffer.clear();
+            }
+
+        public:
+            inline void PublishResults(Batch& batch)
+            {
+                PublishCreates(completedCreates, batch.Creates);
+                PublishCreates(completedBodyCreates, batch.RegisteredCreates);
+            }
+            inline void ReadCreateResults(std::vector<PhysicsBodyCreateResult>& creates, bool registered)
+            {
+                creates.swap(registered ? completedBodyCreates : completedCreates);
+            }
+            inline void Clear()
+            {
+                stagedCommands.clear();
+                pendingCommands.clear();
+                completedCreates.clear();
+                completedBodyCreates.clear();
+            }
+
+        private:
+            template <typename T>
+            inline void WriteCommand(const T& command)
+            {
+                static_assert(std::is_trivially_copyable_v<T>);
+
+                const CommandHeader header{ T::Type, static_cast<uint32_t>(sizeof(T)) };
+                const size_t offset = stagedCommands.size();
+                stagedCommands.resize(offset + sizeof(header) + sizeof(T));
+
+                // Packed records can be appended to a pending batch at any byte offset.
+                auto* record = stagedCommands.data() + offset;
+                std::memcpy(record, &header, sizeof(header));
+                std::memcpy(record + sizeof(header), &command, sizeof(T));
+            }
+            template <typename T>
+            inline static T ReadCommand(std::span<const std::byte> payload)
+            {
+                static_assert(std::is_trivially_copyable_v<T>);
+                if (payload.size() != sizeof(T)) { throw std::runtime_error("Invalid physics command size."); }
+
+                T command;
+                std::memcpy(&command, payload.data(), sizeof(T));
+                return command;
+            }
+            inline static void PublishCreates(std::vector<PhysicsBodyCreateResult>& completed, std::vector<PhysicsBodyCreateResult>& creates)
+            {
+                if (creates.empty())
+                    return;
+
+                if (completed.empty())
+                {
+                    completed.swap(creates);
+                }
+                else
+                {
+                    completed.insert(completed.end(), creates.begin(), creates.end());
+                    creates.clear();
+                }
+            }
+
+        private:
+            std::vector<std::byte> stagedCommands;
+            std::vector<std::byte> pendingCommands;
+            std::vector<PhysicsBodyCreateResult> completedCreates;
+            std::vector<PhysicsBodyCreateResult> completedBodyCreates;
+        };
+        class BodyRegistry
+        {
+        private:
+            struct RegisteredBody
+            {
+                uint64_t RequestId;
+                BodyDescription Description;
+                Pitaya::Core::SlotMap<Pitaya::Physics::PhysicsBody>::Handle Handle;
+                bool Submitted;
+            };
+
+        public:
+            // Submit each active body once per frame with the same key.
+            inline void SubmitBody(PhysicsPacket& packet, uint64_t key, const BodyDescription& description, bool simulate)
+            {
+                auto body = registeredBodies.find(key);
+                if (!simulate)
+                {
+                    if (body != registeredBodies.end())
+                        body->second.Submitted = true;
+
+                    return;
+                }
+
+                const auto& halfExtents = description.HalfExtents;
+                if (description.HasBoxCollider &&
+                    (!(halfExtents.x > 0.0f && halfExtents.y > 0.0f && halfExtents.z > 0.0f) ||
+                     !std::isfinite(halfExtents.x) || !std::isfinite(halfExtents.y) || !std::isfinite(halfExtents.z)))
+                    return;
+
+                if (body != registeredBodies.end())
+                {
+                    auto& current = body->second;
+                    if (HasSameBodyProperties(current.Description, description))
+                    {
+                        current.Submitted = true;
+                        if (current.Handle && description.BodyType != Pitaya::Physics::RigidBodyType::Dynamic &&
+                            (current.Description.Position != description.Position || current.Description.Rotation != description.Rotation))
+                        {
+                            packet.PushCommand(SetTransformCommand{ current.Handle, description.Position, description.Rotation });
+                            current.Description.Position = description.Position;
+                            current.Description.Rotation = description.Rotation;
+                        }
+                        return;
+                    }
+                    RetireBody(packet, current);
+                    registeredBodies.erase(body);
+                }
+
+                const auto requestId = nextBodyRequest++;
+                registeredBodies.emplace(key, RegisteredBody{ requestId, description, {}, true });
+                pendingBodyKeys.emplace(requestId, key);
+                packet.PushCommand(CreateBodyCommand{ requestId, description }, true);
+            }
+            inline void FinishFrame(PhysicsPacket& packet)
+            {
+                for (auto body = registeredBodies.begin(); body != registeredBodies.end();)
+                {
+                    if (body->second.Submitted)
+                    {
+                        body->second.Submitted = false;
+                        ++body;
+                    }
+                    else
+                    {
+                        RetireBody(packet, body->second);
+                        body = registeredBodies.erase(body);
+                    }
+                }
+            }
+
+        public:
+            inline Pitaya::Core::SlotMap<Pitaya::Physics::PhysicsBody>::Handle GetBodyHandle(uint64_t key) const
+            {
+                const auto body = registeredBodies.find(key);
+                return body == registeredBodies.end() ? Pitaya::Core::SlotMap<Pitaya::Physics::PhysicsBody>::Handle::Invalid : body->second.Handle;
+            }
+            inline std::span<const BodyPose> ReadBodyTransforms(PhysicsSimulator* simulator, bool simulate)
+            {
+                bodyPoses.clear();
+                SnapshotBuffer::View snapshot;
+                if (!simulator->TryReadBodyResults(snapshot, bodyCreates))
+                    return bodyPoses;
+
+                for (const auto& result : bodyCreates)
+                {
+                    const auto pending = pendingBodyKeys.find(result.RequestId);
+                    if (pending == pendingBodyKeys.end())
+                    {
+                        if (result.Handle)
+                            simulator->Submit(DestroyBodyCommand{ result.Handle });
+
+                        continue;
+                    }
+                    const auto key = pending->second;
+                    pendingBodyKeys.erase(pending);
+                    if (!result.Handle)
+                        continue;
+
+                    auto& body = registeredBodies.at(key);
+                    body.Handle = result.Handle;
+                    if (body.Description.BodyType == Pitaya::Physics::RigidBodyType::Dynamic)
+                    {
+                        dynamicBodyKeys.emplace(result.Handle.AsUint64(), key);
+                    }
+                }
+
+                if (lastStepSequence == snapshot.StepSequence)
+                    return bodyPoses;
+
+                lastStepSequence = snapshot.StepSequence;
+                if (!simulate)
+                    return bodyPoses;
+
+                for (const auto& pose : snapshot.Curr)
+                {
+                    const auto body = dynamicBodyKeys.find(pose.Handle.AsUint64());
+                    if (body != dynamicBodyKeys.end())
+                        bodyPoses.push_back({ body->second, pose.Position, pose.Rotation });
+                }
+
+                return bodyPoses;
+            }
+            inline void Clear()
+            {
+                registeredBodies.clear();
+                pendingBodyKeys.clear();
+                dynamicBodyKeys.clear();
+                lastStepSequence = 0;
+                bodyCreates.clear();
+                bodyPoses.clear();
+                nextBodyRequest = 1;
+            }
+
+        private:
+            inline static bool HasSameBodyProperties(const BodyDescription& current, const BodyDescription& desired) noexcept
+            {
+                return current.BodyType == desired.BodyType && current.HasBoxCollider == desired.HasBoxCollider &&
+                    (!current.HasBoxCollider || (current.HalfExtents == desired.HalfExtents &&
+                        current.CollisionLayer == desired.CollisionLayer && current.CollisionMask == desired.CollisionMask)) &&
+                    current.Mass == desired.Mass && current.LinearDamping == desired.LinearDamping &&
+                    current.AngularDamping == desired.AngularDamping && current.Restitution == desired.Restitution &&
+                    current.Friction == desired.Friction && current.LockPosition == desired.LockPosition &&
+                    current.LockRotation == desired.LockRotation && current.UseGravity == desired.UseGravity &&
+                    current.InitialLinearVelocity == desired.InitialLinearVelocity && current.InitialAngularVelocity == desired.InitialAngularVelocity;
+            }
+            inline void RetireBody(PhysicsPacket& packet, const RegisteredBody& body)
+            {
+                pendingBodyKeys.erase(body.RequestId);
+                if (body.Handle)
+                {
+                    packet.PushCommand(DestroyBodyCommand{ body.Handle });
+                    dynamicBodyKeys.erase(body.Handle.AsUint64());
+                }
+            }
+
+        private:
+            std::unordered_map<uint64_t, RegisteredBody> registeredBodies;
+            std::unordered_map<uint64_t, uint64_t> pendingBodyKeys;
+            std::unordered_map<uint64_t, uint64_t> dynamicBodyKeys;
+            std::vector<PhysicsBodyCreateResult> bodyCreates;
+            std::vector<BodyPose> bodyPoses;
+            uint64_t nextBodyRequest = 1;
+            uint32_t lastStepSequence = 0;
         };
 
     private:
@@ -155,81 +478,190 @@ namespace Pitaya::Physics
     private:
         inline bool Initialize()
         {
-            // reserve physics packet
-            physicsPacket.Reserve();
-
-            // start render thread
-            accumulator = 0.0f;
-            isRunning.store(true, std::memory_order_release);
-            pendingStepCount.store(0, std::memory_order_release);
-            lastFixedUpdateTime = std::chrono::steady_clock::now();
+            std::scoped_lock lock(mutex);
+            isRunning = true;
             physicsThread = Pitaya::Thread::RegisterThread(Pitaya::Thread::ThreadType::Physics, "Physics", &Pitaya::Physics::PhysicsSimulator::BootstrapPhysicsThread, this, nullptr);
             if (physicsThread == Pitaya::Core::Thread::Identifier::Invalid) { throw std::runtime_error("Physics Thread Register Fail!"); }
             return true;
         }
         inline void Release()
         {
-            // terminate render thread
-            isRunning.store(false, std::memory_order_release);
-            Pitaya::Thread::UnregisterThread(physicsThread);
+            {
+                std::scoped_lock lock(mutex);
+                isRunning = false;
+                pendingSteps = 0;
+            }
+            condition.notify_all();
 
-            // clear physics packet
+            if (physicsThread != Pitaya::Core::Thread::Identifier::Invalid)
+            {
+                Pitaya::Thread::UnregisterThread(physicsThread);
+                physicsThread = Pitaya::Core::Thread::Identifier::Invalid;
+            }
+
+            std::scoped_lock readLock(snapshotReadMutex);
             physicsPacket.Clear();
+            snapshotBuffer.Clear();
+            bodyRegistry.Clear();
+            stepInProgress = false;
+            wasSimulating = false;
+            accumulator = 0.0f;
+        }
+        inline void FixedUpdate(bool simulate)
+        {
+            bodyRegistry.FinishFrame(physicsPacket);
+
+            const auto now = std::chrono::steady_clock::now();
+			accumulator = (simulate && wasSimulating) ?
+                std::min(accumulator + std::chrono::duration<float>(now - lastFixedUpdateTime).count(), FixedTimestep * MaxFixedUpdateExecuteTimes) : 0.0f;
+            lastFixedUpdateTime = now;
+            wasSimulating = simulate;
+
+            {
+                std::scoped_lock lock(mutex);
+                if (!simulate) { pendingSteps = 0; }
+                while (accumulator >= FixedTimestep && pendingSteps < MaxFixedUpdateExecuteTimes - (stepInProgress ? 1 : 0))
+                {
+                    ++pendingSteps;
+                    accumulator -= FixedTimestep;
+                }
+                if (accumulator >= FixedTimestep)
+                {
+                    // Drop elapsed steps that would exceed the backlog, but preserve the fraction.
+                    accumulator = std::fmod(accumulator, FixedTimestep);
+                }
+
+                physicsPacket.FlushCommands();
+                if (!physicsPacket.HasPendingCommands() && pendingSteps == 0)
+                    return;
+            }
+            condition.notify_one();
         }
 
     private:
-        bool InitializePhysicsContext();
-        void ReleasePhysicsContext();
+        void InitializePhysicsContext();
+        void ReleasePhysicsContext() noexcept;
 
     private:
         inline void PhysicsThread()
         {
             InitializePhysicsContext();
+            Pitaya::Physics::PhysicsSimulator::PhysicsPacket::Batch batch;
 
             while (true)
             {
-                if (!isRunning.load(std::memory_order_acquire)) { break; }
-
-                uint32_t stepsToRun = pendingStepCount.load(std::memory_order_acquire);
-                if (stepsToRun == 0)
+                bool step = false;
                 {
-                    std::this_thread::sleep_for(std::chrono::milliseconds(1));
-                    continue;
+                    std::unique_lock lock(mutex);
+                    condition.wait(lock, [this] { return !isRunning || physicsPacket.HasPendingCommands() || pendingSteps != 0; });
+                    if (!isRunning) { break; }
+
+                    physicsPacket.TakeCommands(batch);
+                    if (pendingSteps != 0)
+                    {
+                        --pendingSteps;
+                        stepInProgress = true;
+                        step = true;
+                    }
                 }
 
-                physicsPacket.SwapBuffer();
-                // TODO B.3.7: ConsumeCommands();
-                // TODO B.3.7: for (uint32_t i = 0; i < stepsToRun; ++i) world.stepSimulation(FixedTimestep);
-                pendingStepCount.fetch_sub(stepsToRun, std::memory_order_release);
+                physicsPacket.ParseCommands(this, batch);
+                if (step)
+                {
+                    StepSimulation(FixedTimestep);
+                    CaptureSnapshot(snapshotBuffer.GetWriteBuffer());
+                }
 
-                // TODO B.3.7: CaptureSnapshot() → physicsPacket.GetWriteSnapshot();
+                {
+                    std::scoped_lock lock(mutex);
+                    if (step)
+                    {
+                        snapshotBuffer.Publish();
+                        stepInProgress = false;
+                    }
+                    physicsPacket.PublishResults(batch);
+                }
             }
 
             ReleasePhysicsContext();
         }
 
     private:
-        inline void FixedUpdate()
-        {
-            auto now = std::chrono::steady_clock::now();
-            auto elapsed = std::chrono::duration<float>(now - lastFixedUpdateTime).count();
-            lastFixedUpdateTime = now;
-            accumulator += elapsed;
+        void StepSimulation(float fixedDelta);
+        void CaptureSnapshot(std::vector<BodyTransform>& out) const;
 
-            constexpr const float maxAccumulatedTime = FixedTimestep * MaxFixedUpdateExecuteTimes;
-            accumulator = accumulator > maxAccumulatedTime ? maxAccumulatedTime : accumulator;
-            while (accumulator >= FixedTimestep)
-            {
-                pendingStepCount.fetch_add(1, std::memory_order_release);
-                accumulator -= FixedTimestep;
-            }
+    private:
+        Pitaya::Core::SlotMap<Pitaya::Physics::PhysicsBody>::Handle CreateBody(const CreateBodyCommand& command);
+        inline void CreateBody(const PhysicsPacket::QueuedBodyCreate& create, PhysicsPacket::Batch& batch)
+        {
+            auto& results = create.Registered ? batch.RegisteredCreates : batch.Creates;
+            results.push_back({ create.Command.RequestId, CreateBody(create.Command) });
+        }
+        void DestroyBody(Pitaya::Core::SlotMap<Pitaya::Physics::PhysicsBody>::Handle handle);
+        void SetBodyTransform(const SetTransformCommand& command);
+
+    public:
+        inline void Submit(const CreateBodyCommand& command)
+        {
+            physicsPacket.PushCommand(command, false);
+        }
+        inline void Submit(const DestroyBodyCommand& command)
+        {
+            physicsPacket.PushCommand(command);
+        }
+        inline void Submit(const SetTransformCommand& command)
+        {
+            physicsPacket.PushCommand(command);
+        }
+        inline void SubmitBody(uint64_t key, const BodyDescription& description, bool simulate)
+        {
+            bodyRegistry.SubmitBody(physicsPacket, key, description, simulate);
         }
 
     public:
-        template<typename T>
-        inline void PushCommand(Pitaya::Core::PassKey<Pitaya::Engine::Engine>, const T& cmd)
+        inline void ReadResults(PhysicsSnapshot& snapshot, std::vector<PhysicsBodyCreateResult>& creates)
         {
-            physicsPacket.PushCommand(cmd);
+            creates.clear();
+            std::scoped_lock readLock(snapshotReadMutex);
+            SnapshotBuffer::View latest;
+            {
+                std::scoped_lock lock(mutex);
+                latest = snapshotBuffer.ReadLatest();
+                physicsPacket.ReadCreateResults(creates, false);
+            }
+
+            if (snapshot.StepSequence == latest.StepSequence && snapshot.StepCompletionTime == latest.StepCompletionTime)
+                return;
+
+            snapshot.Prev.assign(latest.Prev.begin(), latest.Prev.end());
+            snapshot.Curr.assign(latest.Curr.begin(), latest.Curr.end());
+            snapshot.StepCompletionTime = latest.StepCompletionTime;
+            snapshot.StepSequence = latest.StepSequence;
+        }
+        inline Pitaya::Core::SlotMap<Pitaya::Physics::PhysicsBody>::Handle GetBodyHandle(uint64_t key) const
+        {
+            return bodyRegistry.GetBodyHandle(key);
+        }
+        inline std::span<const BodyPose> ReadBodyTransforms()
+        {
+            std::unique_lock readLock(snapshotReadMutex, std::try_to_lock);
+            if (!readLock.owns_lock())
+                return {};
+
+            return bodyRegistry.ReadBodyTransforms(this, wasSimulating);
+        }
+
+    private:
+        inline bool TryReadBodyResults(SnapshotBuffer::View& snapshot, std::vector<PhysicsBodyCreateResult>& creates)
+        {
+            creates.clear();
+            std::unique_lock lock(mutex, std::try_to_lock);
+            if (!lock.owns_lock())
+                return false;
+
+            snapshot = snapshotBuffer.ReadLatest();
+            physicsPacket.ReadCreateResults(creates, true);
+            return true;
         }
 
     private:
@@ -239,16 +671,28 @@ namespace Pitaya::Physics
         }
 
     public:
-        inline static constexpr const float FixedTimestep = 1.0f / 60.0f;
-        inline static constexpr const uint32_t MaxFixedUpdateExecuteTimes = 5;
+        inline static constexpr float FixedTimestep = 1.0f / 60.0f;
 
     private:
-        float accumulator = 0.0f;
-        std::atomic<bool> isRunning = false;
-        std::atomic<uint32_t> pendingStepCount = 0;
-        std::chrono::steady_clock::time_point lastFixedUpdateTime;
+        inline static constexpr uint32_t MaxFixedUpdateExecuteTimes = 5;
+
+    private:
+        std::mutex mutex;
+        std::mutex snapshotReadMutex; // Serializes snapshot borrows outside the handoff lock.
+        std::condition_variable condition;
         Pitaya::Core::Thread::Identifier physicsThread;
-        Pitaya::Core::Storage<40> backendStorage;
+
+        Pitaya::Core::Storage<8> backendStorage;
+        Pitaya::Physics::PhysicsSimulator::SnapshotBuffer snapshotBuffer;
         Pitaya::Physics::PhysicsSimulator::PhysicsPacket physicsPacket;
+        Pitaya::Physics::PhysicsSimulator::BodyRegistry bodyRegistry;
+
+        std::chrono::steady_clock::time_point lastFixedUpdateTime;
+        float accumulator = 0.0f;
+        bool wasSimulating = false;
+
+        uint32_t pendingSteps = 0;
+        bool stepInProgress = false;
+        bool isRunning = false;
     };
 }

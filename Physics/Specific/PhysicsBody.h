@@ -2,8 +2,5 @@
 
 namespace Pitaya::Physics
 {
-	struct PhysicsBody
-	{
-		void* NativePtr = nullptr;
-	};
+    struct PhysicsBody;
 }

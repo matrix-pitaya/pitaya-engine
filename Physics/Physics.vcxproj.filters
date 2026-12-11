@@ -57,15 +57,19 @@
       <Filter>头文件</Filter>
     </ClInclude>
     <ClInclude Include="Common\PhysicsCommandType.h" />
+    <ClInclude Include="Specific\BodyDescription.h">
+      <Filter>头文件</Filter>
+    </ClInclude>
     <ClInclude Include="Specific\BodyTransform.h">
       <Filter>头文件</Filter>
     </ClInclude>
     <ClInclude Include="Specific\PhysicsBody.h">
       <Filter>头文件</Filter>
     </ClInclude>
-    <ClInclude Include="Specific\PhysicsSnapshot.h">
+    <ClInclude Include="Specific\PhysicsBodyCreateResult.h">
       <Filter>头文件</Filter>
     </ClInclude>
+    <ClInclude Include="Specific\PhysicsSnapshot.h">
       <Filter>头文件</Filter>
     </ClInclude>
     <ClInclude Include="Frontend\PhysicsSimulator.h">

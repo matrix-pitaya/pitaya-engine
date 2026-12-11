@@ -9,6 +9,7 @@
 #include<Config/Configurator.h>
 #include<Window/Frontend/Window.h>
 #include<Physics/Frontend/PhysicsSimulator.h>
+#include<Physics/Specific/BodyDescription.h>
 #include<Render/Frontend/Renderer.h>
 #include<Render/RenderPipeline.h>
 #include<Asset/AssetHub.h>
@@ -21,7 +22,12 @@
 #include<Game/Component/MaterialOverride.h>
 #include<Game/Component/Disabled.h>
 #include<Game/Component/Light.h>
+#include<Game/Component/BoxCollider.h>
+#include<Game/Component/Parent.h>
+#include<Game/Component/RigidBody.h>
 #include<Hook/def.h>
+
+#include<cstdint>
 
 namespace
 {
@@ -632,15 +638,57 @@ void Pitaya::Engine::Engine::BeginFrame()
 }
 void Pitaya::Engine::Engine::FixedUpdate()
 {
-	// termiate early if physics step is not needed
-    if (!INVOKE_SHOULDPHYSICSSTEP_HOOK) { return; }
+    const bool simulate = INVOKE_SHOULDPHYSICSSTEP_HOOK;
+    if (simulate)
+        INVOKE_PREFIXEDUPDATE_HOOK
 
-	// invoke pre-fixed-update hook
-    INVOKE_PREFIXEDUPDATE_HOOK
+    if (auto* scene = this->modules.GameWorld->GetActiveScene())
+    {
+        auto& ecs = scene->ECS;
+        // root transforms are already in physics world space.
+        const auto submitBody = [this, simulate](entt::entity entity, const Pitaya::Game::Transform& transform,
+            const Pitaya::Game::RigidBody* rigidBody, const Pitaya::Game::BoxCollider* collider)
+        {
+            Pitaya::Physics::BodyDescription description;
+            description.Position = transform.GetLocalPosition();
+            description.Rotation = transform.GetLocalRotation();
+            description.HasBoxCollider = collider && !collider->GetIsTrigger();
+            if (description.HasBoxCollider)
+                description.HalfExtents = collider->GetHalfExtents() * glm::abs(transform.GetLocalScale());
 
-	// invoke fixed-update
-    // TODO B.3.5: TranslateECSChanges();
-    this->modules.PhysicsSimulator.FixedUpdate();
+            if (rigidBody)
+            {
+                description.BodyType = rigidBody->GetType();
+                description.Mass = rigidBody->GetMass();
+                description.LinearDamping = rigidBody->GetLinearDamping();
+                description.AngularDamping = rigidBody->GetAngularDamping();
+                description.Restitution = rigidBody->GetRestitution();
+                description.Friction = rigidBody->GetFriction();
+                description.LockPosition = rigidBody->GetLockPosition();
+                description.LockRotation = rigidBody->GetLockRotation();
+                description.UseGravity = rigidBody->GetUseGravity();
+                description.CollisionLayer = static_cast<uint32_t>(rigidBody->GetCollisionLayer());
+                description.CollisionMask = static_cast<uint32_t>(rigidBody->GetCollisionMask());
+                description.InitialLinearVelocity = rigidBody->GetInitialLinearVelocity();
+                description.InitialAngularVelocity = rigidBody->GetInitialAngularVelocity();
+            }
+            this->modules.PhysicsSimulator->SubmitBody(entt::to_integral(entity), description, simulate);
+        };
+
+        for (auto [entity, transform, rigidBody] : ecs.GetView<Pitaya::Game::Transform, Pitaya::Game::RigidBody>(
+            entt::exclude<Pitaya::Game::Disabled, Pitaya::Game::Parent>).each())
+        {
+            submitBody(entity, transform, &rigidBody, ecs.GetComponent<Pitaya::Game::BoxCollider>(entity));
+        }
+        for (auto [entity, transform, collider] : ecs.GetView<Pitaya::Game::Transform, Pitaya::Game::BoxCollider>(
+            entt::exclude<Pitaya::Game::Disabled, Pitaya::Game::Parent, Pitaya::Game::RigidBody>).each())
+        {
+            if (!collider.GetIsTrigger())
+                submitBody(entity, transform, nullptr, &collider);
+        }
+    }
+
+    this->modules.PhysicsSimulator.FixedUpdate(simulate);
 }
 void Pitaya::Engine::Engine::Update()
 {
@@ -653,6 +701,34 @@ void Pitaya::Engine::Engine::LateUpdate()
 {
 	// invoke pre-late-update hook
     INVOKE_PRELATEUPDATE_HOOK
+
+	// apply physics poses before GameWorld rebuilds hierarchy transforms.
+    if (auto* scene = this->modules.GameWorld->GetActiveScene())
+    {
+        auto& ecs = scene->ECS;
+        const auto poses = this->modules.PhysicsSimulator->ReadBodyTransforms();
+        auto view = ecs.GetView<Pitaya::Game::Transform>(entt::exclude<Pitaya::Game::Disabled, Pitaya::Game::Parent>);
+        for (auto [entity, rigidBody] : ecs.GetView<Pitaya::Game::RigidBody>().each())
+        {
+            rigidBody.SetNativeBodyHandle(view.contains(entity)
+                ? this->modules.PhysicsSimulator->GetBodyHandle(entt::to_integral(entity))
+                : Pitaya::Core::SlotMap<Pitaya::Physics::PhysicsBody>::Handle());
+        }
+        for (const auto& pose : poses)
+        {
+            const auto entity = static_cast<entt::entity>(pose.Key);
+            if (!view.contains(entity))
+                continue;
+
+            auto* rigidBody = ecs.GetComponent<Pitaya::Game::RigidBody>(entity);
+            if (!rigidBody || rigidBody->GetType() != Pitaya::Physics::RigidBodyType::Dynamic)
+                continue;
+
+            auto& transform = view.get<Pitaya::Game::Transform>(entity);
+            transform.SetLocalPosition(pose.Position);
+            transform.SetLocalRotation(pose.Rotation);
+        }
+    }
 
 	// invoke late-update
     this->modules.GameWorld.LateUpdate();
