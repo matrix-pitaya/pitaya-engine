@@ -1,7 +1,7 @@
 #pragma once
 
 #include<Core/Container/SlotMap.h>
-#include<GPU/Common/GPUObjectType.h>
+#include<Graphic/Common/GraphicResource.h>
 #include<Render/Common/RenderCommandType.h>
 #include<glm.hpp>
 #include<cstdint>

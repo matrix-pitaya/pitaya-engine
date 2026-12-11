@@ -1,11 +1,11 @@
 #include<Render/Frontend/Renderer.h>
-#include<GPU/Common/BindPoint.h>
-#include<GPU/Frontend/Buffer/ShaderStorageBuffer.h>
-#include<GPU/Frontend/Buffer/UniformBuffer.h>
-#include<GPU/Frontend/Texture/Texture2D.h>
-#include<GPU/Frontend/Texture/Texture2DArray.h>
-#include<GPU/Frontend/Texture/TextureCubemap.h>
-#include<GPU/Common/TextureSlot.h>
+#include<Graphic/Common/BindPoint.h>
+#include<Graphic/Frontend/Buffer/ShaderStorageBuffer.h>
+#include<Graphic/Frontend/Buffer/UniformBuffer.h>
+#include<Graphic/Frontend/Texture/Texture2D.h>
+#include<Graphic/Frontend/Texture/Texture2DArray.h>
+#include<Graphic/Frontend/Texture/TextureCubemap.h>
+#include<Graphic/Common/TextureSlot.h>
 #include<Log/Common/FuncTable.h>
 
 #include<gtc/type_ptr.hpp>
@@ -59,17 +59,17 @@ void Pitaya::Render::Renderer::ReleaseRenderContext()
 
 void Pitaya::Render::Renderer::NewRenderFrame()
 {
-    Pitaya::GPU::ShaderStorageBuffer shaderStorageBuffer;
+    Pitaya::Graphic::ShaderStorageBuffer shaderStorageBuffer;
 
     // 动态扩容/上传 Transform SSBO
     size_t uploadTransformCount = renderPacket.GetReadBuffer().InstanceInfo.size();
     if (uploadTransformCount > 0)
     {
-        if (Pitaya::GPU::GetShaderStorageBuffer(renderKit.InstanceModelTransformSSBO.Handle, shaderStorageBuffer))
+        if (Pitaya::Graphic::GetShaderStorageBuffer(renderKit.InstanceModelTransformSSBO.Handle, shaderStorageBuffer))
         {
             size_t requiredSize = uploadTransformCount * sizeof(InstanceInfo);
             glBindBufferBase(GL_SHADER_STORAGE_BUFFER,
-                static_cast<uint32_t>(Pitaya::GPU::SSBOBindPoint::InstanceModelTransform),
+                static_cast<uint32_t>(Pitaya::Graphic::SSBOBindPoint::InstanceModelTransform),
                 shaderStorageBuffer.Id);
 
             // 检查预申请的显存能不能装下当前帧的数据
@@ -89,11 +89,11 @@ void Pitaya::Render::Renderer::NewRenderFrame()
     size_t uploadBoneCount = renderPacket.GetReadBuffer().BoneMatrices.size();
     if (uploadBoneCount > 0)
     {
-        if (Pitaya::GPU::GetShaderStorageBuffer(renderKit.BoneInverseMatriceSSBO.Handle, shaderStorageBuffer))
+        if (Pitaya::Graphic::GetShaderStorageBuffer(renderKit.BoneInverseMatriceSSBO.Handle, shaderStorageBuffer))
         {
             size_t requiredBoneSize = uploadBoneCount * sizeof(glm::mat4);
             glBindBufferBase(GL_SHADER_STORAGE_BUFFER,
-                static_cast<uint32_t>(Pitaya::GPU::SSBOBindPoint::BoneInverseMatrice),
+                static_cast<uint32_t>(Pitaya::Graphic::SSBOBindPoint::BoneInverseMatrice),
                 shaderStorageBuffer.Id);
 
             if (requiredBoneSize > renderKit.BoneInverseMatriceSSBO.Capacity)
@@ -111,10 +111,10 @@ void Pitaya::Render::Renderer::NewRenderFrame()
     size_t uploadMaterialSize = renderPacket.GetReadBuffer().MaterialParams.size();
     if (uploadMaterialSize > 0)
     {
-        if (Pitaya::GPU::GetShaderStorageBuffer(renderKit.MaterialSSBO.Handle, shaderStorageBuffer))
+        if (Pitaya::Graphic::GetShaderStorageBuffer(renderKit.MaterialSSBO.Handle, shaderStorageBuffer))
         {
             glBindBufferBase(GL_SHADER_STORAGE_BUFFER,
-                static_cast<uint32_t>(Pitaya::GPU::SSBOBindPoint::Material),
+                static_cast<uint32_t>(Pitaya::Graphic::SSBOBindPoint::Material),
                 shaderStorageBuffer.Id);
 
             if (uploadMaterialSize > renderKit.MaterialSSBO.Capacity)
@@ -128,10 +128,10 @@ void Pitaya::Render::Renderer::NewRenderFrame()
             // 将Texture2D Handle 转化为 Texture2D SamplerId 用于在 Shader 中通过 sampler采样纹理数据
             for (uint32_t offset : renderPacket.GetReadBuffer().MaterialTexturePatches)
             {
-                Pitaya::Core::SlotMap<Pitaya::GPU::Texture2D>::Handle handle;
+                Pitaya::Core::SlotMap<Pitaya::Graphic::Texture2D>::Handle handle;
                 std::memcpy(&handle, renderPacket.GetReadBuffer().MaterialParams.data() + offset, sizeof(handle));
-                Pitaya::GPU::Texture2D tex;
-                if (Pitaya::GPU::GetTexture2D(handle, tex))
+                Pitaya::Graphic::Texture2D tex;
+                if (Pitaya::Graphic::GetTexture2D(handle, tex))
                 {
                     uint64_t samplerId = tex.SamplerId;
                     glNamedBufferSubData(shaderStorageBuffer.Id, offset, sizeof(uint64_t), &samplerId);
@@ -144,10 +144,10 @@ void Pitaya::Render::Renderer::NewRenderFrame()
     size_t totalLightCount = renderPacket.GetReadBuffer().Lights.size();
     size_t headerSize = 4 * sizeof(uint32_t);
     size_t maxRequiredSize = headerSize + totalLightCount * sizeof(Pitaya::Render::LightInfo);
-    if (Pitaya::GPU::GetShaderStorageBuffer(renderKit.SceneLightsSSBO.Handle, shaderStorageBuffer))
+    if (Pitaya::Graphic::GetShaderStorageBuffer(renderKit.SceneLightsSSBO.Handle, shaderStorageBuffer))
     {
         glBindBufferBase(GL_SHADER_STORAGE_BUFFER,
-            static_cast<uint32_t>(Pitaya::GPU::SSBOBindPoint::SceneLights),
+            static_cast<uint32_t>(Pitaya::Graphic::SSBOBindPoint::SceneLights),
             shaderStorageBuffer.Id);
 
         if (maxRequiredSize > renderKit.SceneLightsSSBO.Capacity)
@@ -167,14 +167,14 @@ void Pitaya::Render::Renderer::NewRenderFrame()
 
             if (atlas.LayerCapacity > 0)
             {
-                Pitaya::GPU::DestroyTexture2DArray(
+                Pitaya::Graphic::DestroyTexture2DArray(
                     atlas.TextureHandle);
             }
 
-            atlas.TextureHandle = Pitaya::GPU::CreateTexture2DArray(
+            atlas.TextureHandle = Pitaya::Graphic::CreateTexture2DArray(
                 static_cast<int>(resolution),
                 static_cast<int>(resolution),
-                static_cast<int>(newCapacity), Pitaya::GPU::PixelFormat::Depth32F);
+                static_cast<int>(newCapacity), Pitaya::Graphic::PixelFormat::Depth32F);
             atlas.LayerCapacity = newCapacity;
         };
     EnsureAtlas(renderKit.CSMAtlas, renderPacket.GetReadBuffer().RequiredCSMLayers, RenderKit::ShadowAtlas::CSMResolution);
@@ -182,13 +182,13 @@ void Pitaya::Render::Renderer::NewRenderFrame()
     EnsureAtlas(renderKit.PointShadowAtlas, renderPacket.GetReadBuffer().RequiredPointLayers, RenderKit::ShadowAtlas::PointResolution);
     if (!renderPacket.GetReadBuffer().ShadowSSBOData.empty())
     {
-        if (Pitaya::GPU::GetShaderStorageBuffer(
+        if (Pitaya::Graphic::GetShaderStorageBuffer(
             renderKit.ShadowSSBO.Handle, shaderStorageBuffer))
         {
             size_t requiredSize = renderPacket.GetReadBuffer().ShadowSSBOData.size();
 
             glBindBufferBase(GL_SHADER_STORAGE_BUFFER,
-                static_cast<uint32_t>(Pitaya::GPU::SSBOBindPoint::Shadow),
+                static_cast<uint32_t>(Pitaya::Graphic::SSBOBindPoint::Shadow),
                 shaderStorageBuffer.Id);
 
             if (requiredSize > renderKit.ShadowSSBO.Capacity)
@@ -207,34 +207,34 @@ void Pitaya::Render::Renderer::NewRenderFrame()
     auto BindShadowAtlas = [](const RenderKit::ShadowAtlas& atlas, uint32_t unit)
         {
             if (atlas.LayerCapacity == 0) { return; }
-            Pitaya::GPU::Texture2DArray tex;
-            if (Pitaya::GPU::GetTexture2DArray(atlas.TextureHandle, tex))
+            Pitaya::Graphic::Texture2DArray tex;
+            if (Pitaya::Graphic::GetTexture2DArray(atlas.TextureHandle, tex))
             {
                 glActiveTexture(GL_TEXTURE0 + unit);
                 glBindTexture(GL_TEXTURE_2D_ARRAY, tex.Id);
             }
         };
-    BindShadowAtlas(renderKit.CSMAtlas, static_cast<uint32_t>(Pitaya::GPU::TextureSlot::CSM));
-    BindShadowAtlas(renderKit.SpotShadowAtlas, static_cast<uint32_t>(Pitaya::GPU::TextureSlot::SPOT));
-    BindShadowAtlas(renderKit.PointShadowAtlas, static_cast<uint32_t>(Pitaya::GPU::TextureSlot::POINT));
+    BindShadowAtlas(renderKit.CSMAtlas, static_cast<uint32_t>(Pitaya::Graphic::TextureSlot::CSM));
+    BindShadowAtlas(renderKit.SpotShadowAtlas, static_cast<uint32_t>(Pitaya::Graphic::TextureSlot::SPOT));
+    BindShadowAtlas(renderKit.PointShadowAtlas, static_cast<uint32_t>(Pitaya::Graphic::TextureSlot::POINT));
 
     // 上传 SceneInfo UBO
     Pitaya::Render::SceneInfo sceneInfo = {};
     const auto& setup = renderPacket.GetReadBuffer().SceneInfoSetup;
     sceneInfo.AmbientColor = setup.AmbientColor;
     sceneInfo.DeltaTime = setup.DeltaTime;
-    Pitaya::GPU::TextureCubemap cubemap;
-    if (Pitaya::GPU::GetTextureCubemap(setup.EnvCubemapHandle, cubemap))
+    Pitaya::Graphic::TextureCubemap cubemap;
+    if (Pitaya::Graphic::GetTextureCubemap(setup.EnvCubemapHandle, cubemap))
         { sceneInfo.EnvCubemapHandle = cubemap.SamplerId; }
-    if (Pitaya::GPU::GetTextureCubemap(setup.IrradianceHandle, cubemap))
+    if (Pitaya::Graphic::GetTextureCubemap(setup.IrradianceHandle, cubemap))
         { sceneInfo.IrradianceHandle = cubemap.SamplerId; }
-    if (Pitaya::GPU::GetTextureCubemap(setup.PrefilteredHandle, cubemap))
+    if (Pitaya::Graphic::GetTextureCubemap(setup.PrefilteredHandle, cubemap))
         { sceneInfo.PrefilteredHandle = cubemap.SamplerId; }
-    Pitaya::GPU::Texture2D tex2D;
-    if (Pitaya::GPU::GetTexture2D(setup.BRDFLUTHandle, tex2D))
+    Pitaya::Graphic::Texture2D tex2D;
+    if (Pitaya::Graphic::GetTexture2D(setup.BRDFLUTHandle, tex2D))
         { sceneInfo.BRDFLUTHandle = tex2D.SamplerId; }
-    Pitaya::GPU::UniformBuffer ubo;
-    if (Pitaya::GPU::GetUniformBuffer(renderKit.SceneInfoUBO.Handle, ubo))
+    Pitaya::Graphic::UniformBuffer ubo;
+    if (Pitaya::Graphic::GetUniformBuffer(renderKit.SceneInfoUBO.Handle, ubo))
     {
         glNamedBufferSubData(ubo.Id, 0, sizeof(Pitaya::Render::SceneInfo), &sceneInfo);
     }
@@ -255,7 +255,7 @@ void Pitaya::Render::Renderer::ExecuteCommand(const Pitaya::Render::BeginShadowP
     if (!command) { return; }
 
     // 选择 atlas
-    Pitaya::Core::SlotMap<Pitaya::GPU::Texture2DArray>::Handle atlasTextureHandle;
+    Pitaya::Core::SlotMap<Pitaya::Graphic::Texture2DArray>::Handle atlasTextureHandle;
     uint32_t LayerCapacity = 0;
     switch (command->LightType)
     {
@@ -279,10 +279,10 @@ void Pitaya::Render::Renderer::ExecuteCommand(const Pitaya::Render::BeginShadowP
     if (LayerCapacity == 0) { return; }
 
     // 通过 Handle 获取 Texture2DArray 和 Shadow FBO
-    Pitaya::GPU::Texture2DArray texArray;
-    Pitaya::GPU::FrameBuffer shadowFbo;
-    if (Pitaya::GPU::GetTexture2DArray(atlasTextureHandle, texArray) &&
-        Pitaya::GPU::GetFrameBuffer(renderKit.Specific.ShadowFBO, shadowFbo))
+    Pitaya::Graphic::Texture2DArray texArray;
+    Pitaya::Graphic::FrameBuffer shadowFbo;
+    if (Pitaya::Graphic::GetTexture2DArray(atlasTextureHandle, texArray) &&
+        Pitaya::Graphic::GetFrameBuffer(renderKit.Specific.ShadowFBO, shadowFbo))
     {
         // 绑定 Shadow FBO + 挂指定 layer 为 depth attachment
         glBindFramebuffer(GL_FRAMEBUFFER, shadowFbo.Id);
@@ -321,8 +321,8 @@ void Pitaya::Render::Renderer::ExecuteCommand(const Pitaya::Render::BeginShadowP
         camBlock.ViewProjection = command->ShadowViewProjection;
         camBlock.Position = glm::vec4(0.0f);
 
-        Pitaya::GPU::UniformBuffer cameraUbo;
-        if (Pitaya::GPU::GetUniformBuffer(renderKit.CameraSnapshotUBO.Handle, cameraUbo))
+        Pitaya::Graphic::UniformBuffer cameraUbo;
+        if (Pitaya::Graphic::GetUniformBuffer(renderKit.CameraSnapshotUBO.Handle, cameraUbo))
         {
             glNamedBufferSubData(cameraUbo.Id, 0, sizeof(ShadowCameraBlock), &camBlock);
         }
@@ -332,16 +332,16 @@ void Pitaya::Render::Renderer::ExecuteCommand(const Pitaya::Render::DrawSkyboxCo
 {
     if (!command) { return; }
 
-    Pitaya::GPU::Shader skyboxShader;
-    if (!Pitaya::GPU::GetShader(renderKit.SkyBox.ShaderHandle, skyboxShader))
+    Pitaya::Graphic::Shader skyboxShader;
+    if (!Pitaya::Graphic::GetShader(renderKit.SkyBox.ShaderHandle, skyboxShader))
     { return; }
 
     glUseProgram(skyboxShader.Id);
     glDepthFunc(GL_LEQUAL);
     glDisable(GL_CULL_FACE);
 
-    Pitaya::GPU::VertexArray vao;
-    if (Pitaya::GPU::GetVertexArray(renderKit.Fallback.VAOHandle, vao))  // Fallback VAO 为立方体
+    Pitaya::Graphic::VertexArray vao;
+    if (Pitaya::Graphic::GetVertexArray(renderKit.Fallback.VAOHandle, vao))  // Fallback VAO 为立方体
     {
         glBindVertexArray(vao.Id);
         glDrawElements(GL_TRIANGLES, 36, GL_UNSIGNED_INT, nullptr);
@@ -362,18 +362,18 @@ void Pitaya::Render::Renderer::ExecuteCommand(const Pitaya::Render::BeginPassCom
     glStencilMask(0xFF);
 
     // 更新 Camera UBO
-    Pitaya::GPU::UniformBuffer cameraUbo;
-    if (Pitaya::GPU::GetUniformBuffer(renderKit.CameraSnapshotUBO.Handle, cameraUbo))
+    Pitaya::Graphic::UniformBuffer cameraUbo;
+    if (Pitaya::Graphic::GetUniformBuffer(renderKit.CameraSnapshotUBO.Handle, cameraUbo))
     {
         glNamedBufferSubData(cameraUbo.Id, 0, sizeof(Pitaya::Core::CameraSnapshot), &command->CameraSnapshot);
     }
 
     // 每 Pass 刷新光源 SSBO
-    Pitaya::GPU::ShaderStorageBuffer lightsSSBO;
-    if (Pitaya::GPU::GetShaderStorageBuffer(renderKit.SceneLightsSSBO.Handle, lightsSSBO))
+    Pitaya::Graphic::ShaderStorageBuffer lightsSSBO;
+    if (Pitaya::Graphic::GetShaderStorageBuffer(renderKit.SceneLightsSSBO.Handle, lightsSSBO))
     {
         glBindBufferBase(GL_SHADER_STORAGE_BUFFER,
-            static_cast<uint32_t>(Pitaya::GPU::SSBOBindPoint::SceneLights),
+            static_cast<uint32_t>(Pitaya::Graphic::SSBOBindPoint::SceneLights),
             lightsSSBO.Id);
 
         // 写入 Header (16 字节对齐：1个有效uint + 3个padding)
@@ -391,8 +391,8 @@ void Pitaya::Render::Renderer::ExecuteCommand(const Pitaya::Render::BeginPassCom
     }
 
     // FBO 切换与 Clear
-    Pitaya::GPU::FrameBuffer fbo;
-    if (Pitaya::GPU::GetFrameBuffer(command->SceneFrameBufferHandle, fbo))
+    Pitaya::Graphic::FrameBuffer fbo;
+    if (Pitaya::Graphic::GetFrameBuffer(command->SceneFrameBufferHandle, fbo))
     {
         glBindFramebuffer(GL_FRAMEBUFFER, fbo.Id);
         glViewport(command->Rect.Position.x, command->Rect.Position.y, command->Rect.Size.x, command->Rect.Size.y);
@@ -438,14 +438,14 @@ void Pitaya::Render::Renderer::ExecuteCommand(const Pitaya::Render::InstancedDra
         glDisable(GL_BLEND);
     }
 
-    Pitaya::GPU::Shader shader;
-    if (Pitaya::GPU::GetShader(command->ShaderHandle, shader))
+    Pitaya::Graphic::Shader shader;
+    if (Pitaya::Graphic::GetShader(command->ShaderHandle, shader))
     {
         glUseProgram(shader.Id);
     }
 
-    Pitaya::GPU::VertexArray vaterxArray;
-    if (Pitaya::GPU::GetVertexArray(command->VertexArrayHandle, vaterxArray))
+    Pitaya::Graphic::VertexArray vaterxArray;
+    if (Pitaya::Graphic::GetVertexArray(command->VertexArrayHandle, vaterxArray))
     {
         glBindVertexArray(vaterxArray.Id);
 
@@ -468,8 +468,8 @@ void Pitaya::Render::Renderer::ExecuteCommand(const Pitaya::Render::PostProcessC
     // 更新后处理 Uniform 参数
     if (command->PostProcessStep.Size > 0)
     {
-        Pitaya::GPU::UniformBuffer ubo;
-        if (Pitaya::GPU::GetUniformBuffer(renderKit.PostProcessParamsUBO.Handle, ubo))
+        Pitaya::Graphic::UniformBuffer ubo;
+        if (Pitaya::Graphic::GetUniformBuffer(renderKit.PostProcessParamsUBO.Handle, ubo))
         {
             glNamedBufferSubData(ubo.Id, 0, command->PostProcessStep.Size, &command->PostProcessStep.ShaderParams);
         }
@@ -478,8 +478,8 @@ void Pitaya::Render::Renderer::ExecuteCommand(const Pitaya::Render::PostProcessC
     // 执行 MSAA Resolve 从多采样 FBO 解析到普通纹理 FBO
     if (command->ResolveMSAA)
     {
-        Pitaya::GPU::FrameBuffer resolveFbo;
-        if (Pitaya::GPU::GetFrameBuffer(command->ResolveFrameBufferHandle, resolveFbo))
+        Pitaya::Graphic::FrameBuffer resolveFbo;
+        if (Pitaya::Graphic::GetFrameBuffer(command->ResolveFrameBufferHandle, resolveFbo))
         {
             //读：MSAA FBO
             glBindFramebuffer(GL_READ_FRAMEBUFFER, resolveFbo.Id);
@@ -496,12 +496,12 @@ void Pitaya::Render::Renderer::ExecuteCommand(const Pitaya::Render::PostProcessC
     }
 
     // 执行后处理着色器渲染
-    Pitaya::GPU::Shader shader;
-    Pitaya::GPU::FrameBuffer readFbo;
-    Pitaya::GPU::FrameBuffer writeFbo;
-    if (Pitaya::GPU::GetShader(command->ProcessShaderHandle, shader) &&
-        Pitaya::GPU::GetFrameBuffer(command->ReadFrameBufferHandle, readFbo) &&
-        Pitaya::GPU::GetFrameBuffer(command->WriteFrameBufferHandle, writeFbo))
+    Pitaya::Graphic::Shader shader;
+    Pitaya::Graphic::FrameBuffer readFbo;
+    Pitaya::Graphic::FrameBuffer writeFbo;
+    if (Pitaya::Graphic::GetShader(command->ProcessShaderHandle, shader) &&
+        Pitaya::Graphic::GetFrameBuffer(command->ReadFrameBufferHandle, readFbo) &&
+        Pitaya::Graphic::GetFrameBuffer(command->WriteFrameBufferHandle, writeFbo))
     {
         // 绑定写入目标 
         glBindFramebuffer(GL_FRAMEBUFFER, writeFbo.Id);
@@ -521,8 +521,8 @@ void Pitaya::Render::Renderer::ExecuteCommand(const Pitaya::Render::PostProcessC
         glBindTexture(GL_TEXTURE_2D, textureToRead);
 
         // 绘制全屏三角形
-        Pitaya::GPU::VertexArray emptyVao;
-        if (Pitaya::GPU::GetVertexArray(renderKit.Specific.EmptyVAOHandle, emptyVao))
+        Pitaya::Graphic::VertexArray emptyVao;
+        if (Pitaya::Graphic::GetVertexArray(renderKit.Specific.EmptyVAOHandle, emptyVao))
         {
             glBindVertexArray(emptyVao.Id);
             glDrawArrays(GL_TRIANGLES, 0, 3);
@@ -543,12 +543,12 @@ void Pitaya::Render::Renderer::ExecuteCommand(const Pitaya::Render::BlitToScreen
     glViewport(0, 0, command->Size.x, command->Size.y);
     glClear(GL_COLOR_BUFFER_BIT | GL_DEPTH_BUFFER_BIT | GL_STENCIL_BUFFER_BIT);
 
-    Pitaya::GPU::Shader blitShader;
-    Pitaya::GPU::FrameBuffer finalFbo;
-    Pitaya::GPU::VertexArray vao;
-    if (Pitaya::GPU::GetShader(renderKit.PostProcessShader.BlitShaderHandle, blitShader) &&
-        Pitaya::GPU::GetFrameBuffer(renderKit.MainDisplayRenderTarget.FinalFrameBufferHandle, finalFbo) &&
-        Pitaya::GPU::GetVertexArray(renderKit.Specific.EmptyVAOHandle, vao))
+    Pitaya::Graphic::Shader blitShader;
+    Pitaya::Graphic::FrameBuffer finalFbo;
+    Pitaya::Graphic::VertexArray vao;
+    if (Pitaya::Graphic::GetShader(renderKit.PostProcessShader.BlitShaderHandle, blitShader) &&
+        Pitaya::Graphic::GetFrameBuffer(renderKit.MainDisplayRenderTarget.FinalFrameBufferHandle, finalFbo) &&
+        Pitaya::Graphic::GetVertexArray(renderKit.Specific.EmptyVAOHandle, vao))
     {
         glUseProgram(blitShader.Id);
         glActiveTexture(GL_TEXTURE0);
@@ -563,20 +563,20 @@ void Pitaya::Render::Renderer::ExecuteCommand(const Pitaya::Render::BlitToScreen
 
 bool Pitaya::Render::Renderer::Bake(const Pitaya::Render::IBLBakeInput& input) const
 {
-    Pitaya::GPU::VertexArray emptyVAO;
-    Pitaya::GPU::Shader equirectShader, irradianceShader, prefilterShader;
-    Pitaya::GPU::FrameBuffer bakeFbo;
-    Pitaya::GPU::Texture2D equirectTex;
-    Pitaya::GPU::TextureCubemap envCubemap, irradianceCubemap, prefilteredCubemap;
-    if (!Pitaya::GPU::GetShader(renderKit.IBL.EquirectToCubemapShaderHandle, equirectShader) ||
-        !Pitaya::GPU::GetShader(renderKit.IBL.IrradianceShaderHandle, irradianceShader) ||
-        !Pitaya::GPU::GetShader(renderKit.IBL.PrefilterShaderHandle, prefilterShader) ||
-        !Pitaya::GPU::GetFrameBuffer(renderKit.IBL.BakeFBOHandle, bakeFbo) ||
-        !Pitaya::GPU::GetTexture2D(input.Equirect, equirectTex) ||
-        !Pitaya::GPU::GetTextureCubemap(input.EnvCubemap, envCubemap) ||
-        !Pitaya::GPU::GetTextureCubemap(input.Irradiance, irradianceCubemap) ||
-        !Pitaya::GPU::GetTextureCubemap(input.Prefiltered, prefilteredCubemap) || 
-        !Pitaya::GPU::GetVertexArray(renderKit.Specific.EmptyVAOHandle, emptyVAO))
+    Pitaya::Graphic::VertexArray emptyVAO;
+    Pitaya::Graphic::Shader equirectShader, irradianceShader, prefilterShader;
+    Pitaya::Graphic::FrameBuffer bakeFbo;
+    Pitaya::Graphic::Texture2D equirectTex;
+    Pitaya::Graphic::TextureCubemap envCubemap, irradianceCubemap, prefilteredCubemap;
+    if (!Pitaya::Graphic::GetShader(renderKit.IBL.EquirectToCubemapShaderHandle, equirectShader) ||
+        !Pitaya::Graphic::GetShader(renderKit.IBL.IrradianceShaderHandle, irradianceShader) ||
+        !Pitaya::Graphic::GetShader(renderKit.IBL.PrefilterShaderHandle, prefilterShader) ||
+        !Pitaya::Graphic::GetFrameBuffer(renderKit.IBL.BakeFBOHandle, bakeFbo) ||
+        !Pitaya::Graphic::GetTexture2D(input.Equirect, equirectTex) ||
+        !Pitaya::Graphic::GetTextureCubemap(input.EnvCubemap, envCubemap) ||
+        !Pitaya::Graphic::GetTextureCubemap(input.Irradiance, irradianceCubemap) ||
+        !Pitaya::Graphic::GetTextureCubemap(input.Prefiltered, prefilteredCubemap) ||
+        !Pitaya::Graphic::GetVertexArray(renderKit.Specific.EmptyVAOHandle, emptyVAO))
     { return false; }
 
     glBindVertexArray(emptyVAO.Id);
@@ -653,14 +653,14 @@ bool Pitaya::Render::Renderer::Bake(const Pitaya::Render::IBLBakeInput& input) c
 }
 bool Pitaya::Render::Renderer::Bake(const Pitaya::Render::BRDFLUTBakeInput& input) const
 {
-    Pitaya::GPU::VertexArray emptyVAO;
-    Pitaya::GPU::Shader shader;
-    Pitaya::GPU::FrameBuffer fbo;
-    Pitaya::GPU::Texture2D lutTex;
-    if (!Pitaya::GPU::GetShader(renderKit.IBL.BRDFLUTGenShaderHandle, shader) ||
-        !Pitaya::GPU::GetFrameBuffer(renderKit.IBL.BakeFBOHandle, fbo) ||
-        !Pitaya::GPU::GetTexture2D(input.Output, lutTex) || 
-        !Pitaya::GPU::GetVertexArray(renderKit.Specific.EmptyVAOHandle, emptyVAO))
+    Pitaya::Graphic::VertexArray emptyVAO;
+    Pitaya::Graphic::Shader shader;
+    Pitaya::Graphic::FrameBuffer fbo;
+    Pitaya::Graphic::Texture2D lutTex;
+    if (!Pitaya::Graphic::GetShader(renderKit.IBL.BRDFLUTGenShaderHandle, shader) ||
+        !Pitaya::Graphic::GetFrameBuffer(renderKit.IBL.BakeFBOHandle, fbo) ||
+        !Pitaya::Graphic::GetTexture2D(input.Output, lutTex) ||
+        !Pitaya::Graphic::GetVertexArray(renderKit.Specific.EmptyVAOHandle, emptyVAO))
     { return false; }
 
     glBindVertexArray(emptyVAO.Id);

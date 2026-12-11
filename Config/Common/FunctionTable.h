@@ -2,7 +2,7 @@
 
 #include<Context/Context.h>
 #include<Render/Common/API.h>
-#include<GPU/Common/FrameBufferSpecification.h>
+#include<Graphic/Common/FrameBufferSpecification.h>
 #include<stdexcept>
 
 namespace Pitaya::Engine 
@@ -49,15 +49,15 @@ namespace Pitaya::Engine
 		{
 			return OnGetEnableVSync();
 		}
-		inline Pitaya::GPU::FrameBufferSpecification InvokeOnGetMainSceneSpec() const noexcept
+		inline Pitaya::Graphic::FrameBufferSpecification InvokeOnGetMainSceneSpec() const noexcept
 		{
 			return OnGetMainSceneSpec();
 		}
-		inline Pitaya::GPU::FrameBufferSpecification InvokeOnGetMainPingPongSpec() const noexcept
+		inline Pitaya::Graphic::FrameBufferSpecification InvokeOnGetMainPingPongSpec() const noexcept
 		{
 			return OnGetMainPingPongSpec();
 		}
-		inline Pitaya::GPU::FrameBufferSpecification InvokeOnGetMainFinalSpec() const noexcept
+		inline Pitaya::Graphic::FrameBufferSpecification InvokeOnGetMainFinalSpec() const noexcept
 		{
 			return OnGetMainFinalSpec();
 		}
@@ -65,9 +65,9 @@ namespace Pitaya::Engine
 	private:
 		Pitaya::Render::API (ENGINE_CALL *OnGetRenderAPI)() noexcept = nullptr;
 		bool (ENGINE_CALL *OnGetEnableVSync)() noexcept = nullptr;
-		Pitaya::GPU::FrameBufferSpecification (ENGINE_CALL *OnGetMainSceneSpec)() noexcept = nullptr;
-		Pitaya::GPU::FrameBufferSpecification (ENGINE_CALL *OnGetMainPingPongSpec)() noexcept = nullptr;
-		Pitaya::GPU::FrameBufferSpecification (ENGINE_CALL *OnGetMainFinalSpec)() noexcept = nullptr;
+		Pitaya::Graphic::FrameBufferSpecification (ENGINE_CALL *OnGetMainSceneSpec)() noexcept = nullptr;
+		Pitaya::Graphic::FrameBufferSpecification (ENGINE_CALL *OnGetMainPingPongSpec)() noexcept = nullptr;
+		Pitaya::Graphic::FrameBufferSpecification (ENGINE_CALL *OnGetMainFinalSpec)() noexcept = nullptr;
 	};
 }
 
@@ -81,15 +81,15 @@ namespace Pitaya::Config
 	{
 		return Pitaya::Engine::Context::Instance().GetFuncTable<Pitaya::Config::Configurator>().InvokeOnGetEnableVSync();
 	}
-	inline Pitaya::GPU::FrameBufferSpecification GetMainSceneSpec() noexcept
+	inline Pitaya::Graphic::FrameBufferSpecification GetMainSceneSpec() noexcept
 	{
 		return Pitaya::Engine::Context::Instance().GetFuncTable<Pitaya::Config::Configurator>().InvokeOnGetMainSceneSpec();
 	}
-	inline Pitaya::GPU::FrameBufferSpecification GetMainPingPongSpec() noexcept
+	inline Pitaya::Graphic::FrameBufferSpecification GetMainPingPongSpec() noexcept
 	{
 		return Pitaya::Engine::Context::Instance().GetFuncTable<Pitaya::Config::Configurator>().InvokeOnGetMainPingPongSpec();
 	}
-	inline Pitaya::GPU::FrameBufferSpecification GetMainFinalSpec() noexcept
+	inline Pitaya::Graphic::FrameBufferSpecification GetMainFinalSpec() noexcept
 	{
 		return Pitaya::Engine::Context::Instance().GetFuncTable<Pitaya::Config::Configurator>().InvokeOnGetMainFinalSpec();
 	}

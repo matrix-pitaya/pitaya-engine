@@ -5,7 +5,7 @@
 #include<Context/Common/FuncTable.h>
 #include<Asset/Common/FuncTable.h>
 #include<Config/Common/FunctionTable.h>
-#include<GPU/Common/FuncTable.h>
+#include<Graphic/Common/FuncTable.h>
 #include<Event/Common/FuncTable.h>
 #include<Task/Common/FuncTable.h>
 #include<Input/Common/FuncTable.h>

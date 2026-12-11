@@ -1,6 +1,6 @@
 #pragma once
 
-#include<GPU/Common/Identifier.h>
+#include<Graphic/Common/Identifier.h>
 #include<Render/Common/PostProcessType.h>
 #include<Render/Common/PostProcessParams.h>
 

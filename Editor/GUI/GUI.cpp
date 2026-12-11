@@ -5,7 +5,7 @@
 #include<Editor/GUI/IconFontCppHeaders/IconsFontAwesome6.h>
 #include<Editor/StateMachine/StateMachine.h>
 #include<Editor/Editor.h>
-#include<GPU/Common/FuncTable.h>
+#include<Graphic/Common/FuncTable.h>
 #include<Log/Common/FuncTable.h>
 #include<Core/Color/Color.h>
 #include<Core/Utils/Memory.h>
@@ -139,7 +139,7 @@ bool Pitaya::Editor::GUI::Initialize_Main(void* nativeWindow)
 	while (!isRenderReady.load(std::memory_order_acquire)){ std::this_thread::yield(); }
 	return drawer.Initialize(nativeWindow);
 }
-bool Pitaya::Editor::GUI::Initialize_Render(Pitaya::Core::SlotMap<Pitaya::GPU::FrameBuffer>::Handle gameRtHandle, Pitaya::Core::SlotMap<Pitaya::GPU::FrameBuffer>::Handle editorRtHandle)
+bool Pitaya::Editor::GUI::Initialize_Render(Pitaya::Core::SlotMap<Pitaya::Graphic::FrameBuffer>::Handle gameRtHandle, Pitaya::Core::SlotMap<Pitaya::Graphic::FrameBuffer>::Handle editorRtHandle)
 {
 	ImGuiContext* context = nullptr;
 	while (!(context = imGuiContext.load(std::memory_order_acquire))) { std::this_thread::yield(); }
@@ -148,10 +148,10 @@ bool Pitaya::Editor::GUI::Initialize_Render(Pitaya::Core::SlotMap<Pitaya::GPU::F
 	ImGui_ImplOpenGL3_Init("#version 130");
 	ImGui_ImplOpenGL3_CreateDeviceObjects();
 #endif
-	Pitaya::GPU::FrameBuffer gameRtFrambuffer;
-	Pitaya::GPU::FrameBuffer editorRtFrambuffer;
-	if (!Pitaya::GPU::GetFrameBuffer(gameRtHandle, gameRtFrambuffer) || 
-		!Pitaya::GPU::GetFrameBuffer(editorRtHandle, editorRtFrambuffer))
+	Pitaya::Graphic::FrameBuffer gameRtFrambuffer;
+	Pitaya::Graphic::FrameBuffer editorRtFrambuffer;
+	if (!Pitaya::Graphic::GetFrameBuffer(gameRtHandle, gameRtFrambuffer) ||
+		!Pitaya::Graphic::GetFrameBuffer(editorRtHandle, editorRtFrambuffer))
 	{ return false; }
 	panels.gameViewportPanel.textureId = reinterpret_cast<void*>(static_cast<uint64_t>(gameRtFrambuffer.ColorAttachmentId));
 	panels.sceneViewportPanel.textureId = reinterpret_cast<void*>(static_cast<uint64_t>(editorRtFrambuffer.ColorAttachmentId));

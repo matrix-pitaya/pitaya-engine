@@ -1,7 +1,7 @@
 #pragma once
 
 #include<Core/Container/SlotMap.h>
-#include<GPU/Common/GPUObjectType.h>
+#include<Graphic/Common/GraphicResource.h>
 
 #include<glm.hpp>
 
@@ -11,8 +11,8 @@ namespace Pitaya::Render
 {
 	struct DrawCommand
 	{
-	    Pitaya::Core::SlotMap<Pitaya::GPU::VertexArray>::Handle VertexArrayHandle;
-	    Pitaya::Core::SlotMap<Pitaya::GPU::Shader>::Handle ShaderHandle;
+	    Pitaya::Core::SlotMap<Pitaya::Graphic::VertexArray>::Handle VertexArrayHandle;
+	    Pitaya::Core::SlotMap<Pitaya::Graphic::Shader>::Handle ShaderHandle;
 
 		uint64_t SortKey = 0;
 

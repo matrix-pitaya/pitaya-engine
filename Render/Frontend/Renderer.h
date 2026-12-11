@@ -39,12 +39,12 @@
 #include<Render/Specific/SceneInfoSetup.h>
 #include<Render/Specific/SceneEnv.h>
 
-#include<GPU/Common/FuncTable.h>
-#include<GPU/Common/TextureType.h>
-#include<GPU/Common/BindPoint.h>
-#include<GPU/Frontend/Buffer/VertexBuffer.h>
-#include<GPU/Frontend/Buffer/VertexArray.h>
-#include<GPU/Frontend/Buffer/FrameBuffer.h>
+#include<Graphic/Common/FuncTable.h>
+#include<Graphic/Common/TextureType.h>
+#include<Graphic/Common/BindPoint.h>
+#include<Graphic/Frontend/Buffer/VertexBuffer.h>
+#include<Graphic/Frontend/Buffer/VertexArray.h>
+#include<Graphic/Frontend/Buffer/FrameBuffer.h>
 
 #include<Asset/Common/FuncTable.h>
 #include<Asset/Common/Shader.h>
@@ -109,52 +109,52 @@ namespace Pitaya::Render
             //Specific
             struct Specific
             {
-                Pitaya::Core::SlotMap<Pitaya::GPU::VertexArray>::Handle EmptyVAOHandle;
-                Pitaya::Core::SlotMap<Pitaya::GPU::FrameBuffer>::Handle ShadowFBO;
-                Pitaya::Core::SlotMap<Pitaya::GPU::Shader>::Handle DepthOnlyStaticShaderHandle;
-                Pitaya::Core::SlotMap<Pitaya::GPU::Shader>::Handle DepthOnlySkinnedShaderHandle;
+                Pitaya::Core::SlotMap<Pitaya::Graphic::VertexArray>::Handle EmptyVAOHandle;
+                Pitaya::Core::SlotMap<Pitaya::Graphic::FrameBuffer>::Handle ShadowFBO;
+                Pitaya::Core::SlotMap<Pitaya::Graphic::Shader>::Handle DepthOnlyStaticShaderHandle;
+                Pitaya::Core::SlotMap<Pitaya::Graphic::Shader>::Handle DepthOnlySkinnedShaderHandle;
             } Specific;
             //Fallback
             struct Fallback
             {
-                Pitaya::Core::SlotMap<Pitaya::GPU::VertexArray>::Handle VAOHandle;
-                Pitaya::Core::SlotMap<Pitaya::GPU::Shader>::Handle ShaderHandle;
-                Pitaya::Core::SlotMap<Pitaya::GPU::Texture2D>::Handle TextureHandle;
+                Pitaya::Core::SlotMap<Pitaya::Graphic::VertexArray>::Handle VAOHandle;
+                Pitaya::Core::SlotMap<Pitaya::Graphic::Shader>::Handle ShaderHandle;
+                Pitaya::Core::SlotMap<Pitaya::Graphic::Texture2D>::Handle TextureHandle;
             } Fallback;
             //SkyBox
             struct SkyBox
             {
-                Pitaya::Core::SlotMap<Pitaya::GPU::Shader>::Handle ShaderHandle;
+                Pitaya::Core::SlotMap<Pitaya::Graphic::Shader>::Handle ShaderHandle;
             } SkyBox;
             //PostProcess Shader
             struct PostProcessShader
             {
-                Pitaya::Core::SlotMap<Pitaya::GPU::Shader>::Handle BlitShaderHandle;
-                Pitaya::Core::SlotMap<Pitaya::GPU::Shader>::Handle GammaCorrectionShaderHandle;
-                Pitaya::Core::SlotMap<Pitaya::GPU::Shader>::Handle ToneMappingShaderHandle;
+                Pitaya::Core::SlotMap<Pitaya::Graphic::Shader>::Handle BlitShaderHandle;
+                Pitaya::Core::SlotMap<Pitaya::Graphic::Shader>::Handle GammaCorrectionShaderHandle;
+                Pitaya::Core::SlotMap<Pitaya::Graphic::Shader>::Handle ToneMappingShaderHandle;
             } PostProcessShader;
             //Uniform Buffer
             struct UBO
             {
-                Pitaya::Core::SlotMap<Pitaya::GPU::UniformBuffer>::Handle Handle;
+                Pitaya::Core::SlotMap<Pitaya::Graphic::UniformBuffer>::Handle Handle;
             } CameraSnapshotUBO, PostProcessParamsUBO, SceneInfoUBO;
             //ShaderStorageBuffer
             struct SSBO
             {
-                Pitaya::Core::SlotMap<Pitaya::GPU::ShaderStorageBuffer>::Handle Handle;
+                Pitaya::Core::SlotMap<Pitaya::Graphic::ShaderStorageBuffer>::Handle Handle;
                 size_t Capacity = 0;	//记录当前显存缓冲区的大小
             } InstanceModelTransformSSBO, BoneInverseMatriceSSBO, MaterialSSBO, SceneLightsSSBO, ShadowSSBO;
             //MainDisplayRT
             struct RenderTarget
             {
-                Pitaya::Core::SlotMap<Pitaya::GPU::FrameBuffer>::Handle SceneFrameBufferHandle;
-                Pitaya::Core::SlotMap<Pitaya::GPU::FrameBuffer>::Handle PingPongFrameBufferHandles[2] = { };
-                Pitaya::Core::SlotMap<Pitaya::GPU::FrameBuffer>::Handle FinalFrameBufferHandle;
+                Pitaya::Core::SlotMap<Pitaya::Graphic::FrameBuffer>::Handle SceneFrameBufferHandle;
+                Pitaya::Core::SlotMap<Pitaya::Graphic::FrameBuffer>::Handle PingPongFrameBufferHandles[2] = { };
+                Pitaya::Core::SlotMap<Pitaya::Graphic::FrameBuffer>::Handle FinalFrameBufferHandle;
             } MainDisplayRenderTarget;
             //Shadow
             struct ShadowAtlas
             {
-                Pitaya::Core::SlotMap<Pitaya::GPU::Texture2DArray>::Handle TextureHandle;
+                Pitaya::Core::SlotMap<Pitaya::Graphic::Texture2DArray>::Handle TextureHandle;
                 uint32_t LayerCapacity = 0;
 
                 inline static constexpr const uint32_t CSMResolution = 2048;
@@ -164,49 +164,49 @@ namespace Pitaya::Render
             //IBL
             struct IBL
             {
-                Pitaya::Core::SlotMap<Pitaya::GPU::Shader>::Handle EquirectToCubemapShaderHandle;
-                Pitaya::Core::SlotMap<Pitaya::GPU::Shader>::Handle IrradianceShaderHandle;
-                Pitaya::Core::SlotMap<Pitaya::GPU::Shader>::Handle PrefilterShaderHandle;
-                Pitaya::Core::SlotMap<Pitaya::GPU::Shader>::Handle BRDFLUTGenShaderHandle;
-                Pitaya::Core::SlotMap<Pitaya::GPU::Texture2D>::Handle BRDFLUTHandle;
-                Pitaya::Core::SlotMap<Pitaya::GPU::FrameBuffer>::Handle BakeFBOHandle;
+                Pitaya::Core::SlotMap<Pitaya::Graphic::Shader>::Handle EquirectToCubemapShaderHandle;
+                Pitaya::Core::SlotMap<Pitaya::Graphic::Shader>::Handle IrradianceShaderHandle;
+                Pitaya::Core::SlotMap<Pitaya::Graphic::Shader>::Handle PrefilterShaderHandle;
+                Pitaya::Core::SlotMap<Pitaya::Graphic::Shader>::Handle BRDFLUTGenShaderHandle;
+                Pitaya::Core::SlotMap<Pitaya::Graphic::Texture2D>::Handle BRDFLUTHandle;
+                Pitaya::Core::SlotMap<Pitaya::Graphic::FrameBuffer>::Handle BakeFBOHandle;
             } IBL;
 
             inline void Build(Pitaya::Core::PassKey<Pitaya::Render::Renderer>, const Pitaya::Render::Renderer const* renderer)
             {
-                Specific.EmptyVAOHandle = Pitaya::GPU::CreateVertexArray();  PITAYA_CHECK(Specific.EmptyVAOHandle)
-                CameraSnapshotUBO.Handle = Pitaya::GPU::CreateUniformBuffer(sizeof(Pitaya::Core::CameraSnapshot), 
-                    static_cast<uint32_t>(Pitaya::GPU::UBOBindPoint::CameraSnapshot));  PITAYA_CHECK(CameraSnapshotUBO.Handle)
-                PostProcessParamsUBO.Handle = Pitaya::GPU::CreateUniformBuffer(Pitaya::Render::PostProcessStep::UniformBufferBytes,
-                    static_cast<uint32_t>(Pitaya::GPU::UBOBindPoint::PostProcessUBO));  PITAYA_CHECK(PostProcessParamsUBO.Handle)
-                SceneInfoUBO.Handle = Pitaya::GPU::CreateUniformBuffer(sizeof(Pitaya::Render::SceneInfo),
-                    static_cast<uint32_t>(Pitaya::GPU::UBOBindPoint::SceneInfo));   PITAYA_CHECK(SceneInfoUBO.Handle)
+                Specific.EmptyVAOHandle = Pitaya::Graphic::CreateVertexArray();  PITAYA_CHECK(Specific.EmptyVAOHandle)
+                CameraSnapshotUBO.Handle = Pitaya::Graphic::CreateUniformBuffer(sizeof(Pitaya::Core::CameraSnapshot),
+                    static_cast<uint32_t>(Pitaya::Graphic::UBOBindPoint::CameraSnapshot));  PITAYA_CHECK(CameraSnapshotUBO.Handle)
+                PostProcessParamsUBO.Handle = Pitaya::Graphic::CreateUniformBuffer(Pitaya::Render::PostProcessStep::UniformBufferBytes,
+                    static_cast<uint32_t>(Pitaya::Graphic::UBOBindPoint::PostProcessUBO));  PITAYA_CHECK(PostProcessParamsUBO.Handle)
+                SceneInfoUBO.Handle = Pitaya::Graphic::CreateUniformBuffer(sizeof(Pitaya::Render::SceneInfo),
+                    static_cast<uint32_t>(Pitaya::Graphic::UBOBindPoint::SceneInfo));   PITAYA_CHECK(SceneInfoUBO.Handle)
                 
                 // 初始分配1024个位置
                 InstanceModelTransformSSBO.Capacity = 1024 * sizeof(InstanceInfo);  
-                InstanceModelTransformSSBO.Handle = Pitaya::GPU::CreateShaderStorageBuffer(InstanceModelTransformSSBO.Capacity, 
-                    static_cast<uint32_t>(Pitaya::GPU::SSBOBindPoint::InstanceModelTransform)); PITAYA_CHECK(InstanceModelTransformSSBO.Handle)
+                InstanceModelTransformSSBO.Handle = Pitaya::Graphic::CreateShaderStorageBuffer(InstanceModelTransformSSBO.Capacity,
+                    static_cast<uint32_t>(Pitaya::Graphic::SSBOBindPoint::InstanceModelTransform)); PITAYA_CHECK(InstanceModelTransformSSBO.Handle)
 
                 // 初始分配一段骨骼容量
                 BoneInverseMatriceSSBO.Capacity = 4096 * sizeof(glm::mat4);
-                BoneInverseMatriceSSBO.Handle = Pitaya::GPU::CreateShaderStorageBuffer(BoneInverseMatriceSSBO.Capacity, 
-                    static_cast<uint32_t>(Pitaya::GPU::SSBOBindPoint::BoneInverseMatrice)); PITAYA_CHECK(BoneInverseMatriceSSBO.Handle)
+                BoneInverseMatriceSSBO.Handle = Pitaya::Graphic::CreateShaderStorageBuffer(BoneInverseMatriceSSBO.Capacity,
+                    static_cast<uint32_t>(Pitaya::Graphic::SSBOBindPoint::BoneInverseMatrice)); PITAYA_CHECK(BoneInverseMatriceSSBO.Handle)
 
                 // 预分配材质容量
                 MaterialSSBO.Capacity = 4096 * sizeof(float);
-                MaterialSSBO.Handle = Pitaya::GPU::CreateShaderStorageBuffer(static_cast<uint32_t>(MaterialSSBO.Capacity), 
-                    static_cast<uint32_t>(Pitaya::GPU::SSBOBindPoint::Material)); PITAYA_CHECK(MaterialSSBO.Handle)
+                MaterialSSBO.Handle = Pitaya::Graphic::CreateShaderStorageBuffer(static_cast<uint32_t>(MaterialSSBO.Capacity),
+                    static_cast<uint32_t>(Pitaya::Graphic::SSBOBindPoint::Material)); PITAYA_CHECK(MaterialSSBO.Handle)
 
                 // 初始分配10个光源位置
                 SceneLightsSSBO.Capacity = 10 * sizeof(Pitaya::Render::LightInfo);
-                SceneLightsSSBO.Handle = Pitaya::GPU::CreateShaderStorageBuffer(SceneLightsSSBO.Capacity, 
-                    static_cast<uint32_t>(Pitaya::GPU::SSBOBindPoint::SceneLights)); PITAYA_CHECK(SceneLightsSSBO.Handle)
+                SceneLightsSSBO.Handle = Pitaya::Graphic::CreateShaderStorageBuffer(SceneLightsSSBO.Capacity,
+                    static_cast<uint32_t>(Pitaya::Graphic::SSBOBindPoint::SceneLights)); PITAYA_CHECK(SceneLightsSSBO.Handle)
 
                 // blit
                 {
                     auto vs = Pitaya::Core::LoadBuiltInRC(IDR_BLIT_VERTEX_SHADER); PITAYA_CHECK(vs)
                     auto fs = Pitaya::Core::LoadBuiltInRC(IDR_BLIT_FRAGMENT_SHADER); PITAYA_CHECK(fs)
-                    PostProcessShader.BlitShaderHandle = Pitaya::GPU::CreateShader(
+                    PostProcessShader.BlitShaderHandle = Pitaya::Graphic::CreateShader(
                         static_cast<const char*>(vs.data), vs.size,
                         static_cast<const char*>(fs.data), fs.size);
                     PITAYA_CHECK(PostProcessShader.BlitShaderHandle)
@@ -215,7 +215,7 @@ namespace Pitaya::Render
                 {
                     auto vs = Pitaya::Core::LoadBuiltInRC(IDR_GAMMA_CORRECTION_VERTEX_SHADER); PITAYA_CHECK(vs)
                     auto fs = Pitaya::Core::LoadBuiltInRC(IDR_GAMMA_CORRECTION_FRAGMENT_SHADER); PITAYA_CHECK(fs)
-                    PostProcessShader.GammaCorrectionShaderHandle = Pitaya::GPU::CreateShader(
+                    PostProcessShader.GammaCorrectionShaderHandle = Pitaya::Graphic::CreateShader(
                         static_cast<const char*>(vs.data), vs.size,
                         static_cast<const char*>(fs.data), fs.size);
                     PITAYA_CHECK(PostProcessShader.GammaCorrectionShaderHandle)
@@ -224,54 +224,54 @@ namespace Pitaya::Render
                 {
                     auto vs = Pitaya::Core::LoadBuiltInRC(IDR_TONEMAPPING_VERTEX_SHADER); PITAYA_CHECK(vs)
                     auto fs = Pitaya::Core::LoadBuiltInRC(IDR_TONEMAPPING_FRAGMENT_SHADER); PITAYA_CHECK(fs)
-                    PostProcessShader.ToneMappingShaderHandle = Pitaya::GPU::CreateShader(
+                    PostProcessShader.ToneMappingShaderHandle = Pitaya::Graphic::CreateShader(
                         static_cast<const char*>(vs.data), vs.size,
                         static_cast<const char*>(fs.data), fs.size);
                     PITAYA_CHECK(PostProcessShader.ToneMappingShaderHandle)
                 }
 
-                Fallback.VAOHandle = Pitaya::GPU::CreateVertexArray(); PITAYA_CHECK(Fallback.VAOHandle)
+                Fallback.VAOHandle = Pitaya::Graphic::CreateVertexArray(); PITAYA_CHECK(Fallback.VAOHandle)
                 auto fallbackVboData = Pitaya::Core::LoadBuiltInRC(IDR_ERROR_VERTICES); PITAYA_CHECK(fallbackVboData)
                 auto fallbackIboData = Pitaya::Core::LoadBuiltInRC(IDR_ERROR_INDICES); PITAYA_CHECK(fallbackIboData)
-                auto fallbackVBOHandle = Pitaya::GPU::CreateVertexBuffer(
+                auto fallbackVBOHandle = Pitaya::Graphic::CreateVertexBuffer(
                     static_cast<const float*>(fallbackVboData.data), fallbackVboData.size,
                     {
-                        { Pitaya::GPU::ShaderVariableType::Float3, 0 },     // Position
-                        { Pitaya::GPU::ShaderVariableType::Float3, 1 },     // Normal
-                        { Pitaya::GPU::ShaderVariableType::Float2, 2 },     // UV
-                        { Pitaya::GPU::ShaderVariableType::Float4, 3 }      // Tangent
+                        { Pitaya::Graphic::ShaderVariableType::Float3, 0 },     // Position
+                        { Pitaya::Graphic::ShaderVariableType::Float3, 1 },     // Normal
+                        { Pitaya::Graphic::ShaderVariableType::Float2, 2 },     // UV
+                        { Pitaya::Graphic::ShaderVariableType::Float4, 3 }      // Tangent
                     }); PITAYA_CHECK(fallbackVBOHandle)
-                auto fallbackIBOHandle = Pitaya::GPU::CreateIndexBuffer(
+                auto fallbackIBOHandle = Pitaya::Graphic::CreateIndexBuffer(
                     static_cast<const uint32_t*>(fallbackIboData.data), 36); PITAYA_CHECK(fallbackIBOHandle)
-                PITAYA_CHECK(Pitaya::GPU::LinkVertexArray(Fallback.VAOHandle, fallbackVBOHandle, fallbackIBOHandle))
+                PITAYA_CHECK(Pitaya::Graphic::LinkVertexArray(Fallback.VAOHandle, fallbackVBOHandle, fallbackIBOHandle))
 
                 auto errTex = Pitaya::Core::LoadBuiltInRC(IDR_ERROR_TEXTURE); PITAYA_CHECK(errTex)
-                Fallback.TextureHandle = Pitaya::GPU::CreateTexture2D(errTex.data, 32, 32,
-                    Pitaya::GPU::PixelFormat::RGBA8, false, true); PITAYA_CHECK(Fallback.TextureHandle)
+                Fallback.TextureHandle = Pitaya::Graphic::CreateTexture2D(errTex.data, 32, 32,
+                    Pitaya::Graphic::PixelFormat::RGBA8, false, true); PITAYA_CHECK(Fallback.TextureHandle)
                 {
                     auto vs = Pitaya::Core::LoadBuiltInRC(IDR_ERROR_VERTEX_SHADER); PITAYA_CHECK(vs)
                     auto fs = Pitaya::Core::LoadBuiltInRC(IDR_ERROR_FRAGMENT_SHADER); PITAYA_CHECK(fs)
-                    Fallback.ShaderHandle = Pitaya::GPU::CreateShader(
+                    Fallback.ShaderHandle = Pitaya::Graphic::CreateShader(
                         static_cast<const char*>(vs.data), vs.size,
                         static_cast<const char*>(fs.data), fs.size);
                     PITAYA_CHECK(Fallback.ShaderHandle)
                 }
 
                 //MainDisplayRenderTarget
-                Pitaya::GPU::FrameBufferSpecification mainSceneSpec = Pitaya::Config::GetMainSceneSpec();
-                Pitaya::GPU::FrameBufferSpecification mainPingPongSpec = Pitaya::Config::GetMainPingPongSpec();
-                Pitaya::GPU::FrameBufferSpecification mainFinalSpec = Pitaya::Config::GetMainFinalSpec();
-                MainDisplayRenderTarget.SceneFrameBufferHandle = Pitaya::GPU::CreateFrameBuffer(mainSceneSpec); PITAYA_CHECK(MainDisplayRenderTarget.SceneFrameBufferHandle)
-                MainDisplayRenderTarget.PingPongFrameBufferHandles[0] = Pitaya::GPU::CreateFrameBuffer(mainPingPongSpec); PITAYA_CHECK(MainDisplayRenderTarget.PingPongFrameBufferHandles[0])
-                MainDisplayRenderTarget.PingPongFrameBufferHandles[1] = Pitaya::GPU::CreateFrameBuffer(mainPingPongSpec); PITAYA_CHECK(MainDisplayRenderTarget.PingPongFrameBufferHandles[1])
-                MainDisplayRenderTarget.FinalFrameBufferHandle = Pitaya::GPU::CreateFrameBuffer(mainFinalSpec); PITAYA_CHECK(MainDisplayRenderTarget.FinalFrameBufferHandle)
+                Pitaya::Graphic::FrameBufferSpecification mainSceneSpec = Pitaya::Config::GetMainSceneSpec();
+                Pitaya::Graphic::FrameBufferSpecification mainPingPongSpec = Pitaya::Config::GetMainPingPongSpec();
+                Pitaya::Graphic::FrameBufferSpecification mainFinalSpec = Pitaya::Config::GetMainFinalSpec();
+                MainDisplayRenderTarget.SceneFrameBufferHandle = Pitaya::Graphic::CreateFrameBuffer(mainSceneSpec); PITAYA_CHECK(MainDisplayRenderTarget.SceneFrameBufferHandle)
+                MainDisplayRenderTarget.PingPongFrameBufferHandles[0] = Pitaya::Graphic::CreateFrameBuffer(mainPingPongSpec); PITAYA_CHECK(MainDisplayRenderTarget.PingPongFrameBufferHandles[0])
+                MainDisplayRenderTarget.PingPongFrameBufferHandles[1] = Pitaya::Graphic::CreateFrameBuffer(mainPingPongSpec); PITAYA_CHECK(MainDisplayRenderTarget.PingPongFrameBufferHandles[1])
+                MainDisplayRenderTarget.FinalFrameBufferHandle = Pitaya::Graphic::CreateFrameBuffer(mainFinalSpec); PITAYA_CHECK(MainDisplayRenderTarget.FinalFrameBufferHandle)
 
                 // Shadow
-                Specific.ShadowFBO = Pitaya::GPU::CreateEmptyFrameBuffer(); PITAYA_CHECK(Specific.ShadowFBO)
+                Specific.ShadowFBO = Pitaya::Graphic::CreateEmptyFrameBuffer(); PITAYA_CHECK(Specific.ShadowFBO)
                 {
                     auto vs = Pitaya::Core::LoadBuiltInRC(IDR_SHADOW_STATIC_VERTEX_SHADER); PITAYA_CHECK(vs)
                     auto fs = Pitaya::Core::LoadBuiltInRC(IDR_SHADOW_STATIC_FRAGMENT_SHADER); PITAYA_CHECK(fs)
-                    Specific.DepthOnlyStaticShaderHandle = Pitaya::GPU::CreateShader(
+                    Specific.DepthOnlyStaticShaderHandle = Pitaya::Graphic::CreateShader(
                         static_cast<const char*>(vs.data), vs.size,
                         static_cast<const char*>(fs.data), fs.size);
                     PITAYA_CHECK(Specific.DepthOnlyStaticShaderHandle)
@@ -279,35 +279,35 @@ namespace Pitaya::Render
                 {
                     auto vs = Pitaya::Core::LoadBuiltInRC(IDR_SHADOW_SKINNED_VERTEX_SHADER); PITAYA_CHECK(vs)
                     auto fs = Pitaya::Core::LoadBuiltInRC(IDR_SHADOW_SKINNED_FRAGMENT_SHADER); PITAYA_CHECK(fs)
-                    Specific.DepthOnlySkinnedShaderHandle = Pitaya::GPU::CreateShader(
+                    Specific.DepthOnlySkinnedShaderHandle = Pitaya::Graphic::CreateShader(
                         static_cast<const char*>(vs.data), vs.size,
                         static_cast<const char*>(fs.data), fs.size);
                     PITAYA_CHECK(Specific.DepthOnlySkinnedShaderHandle)
                 }
                 ShadowSSBO.Capacity = 4096;
-                ShadowSSBO.Handle = Pitaya::GPU::CreateShaderStorageBuffer(static_cast<uint32_t>(ShadowSSBO.Capacity), 
-                    static_cast<uint32_t>(Pitaya::GPU::SSBOBindPoint::Shadow)); PITAYA_CHECK(ShadowSSBO.Handle)
+                ShadowSSBO.Handle = Pitaya::Graphic::CreateShaderStorageBuffer(static_cast<uint32_t>(ShadowSSBO.Capacity),
+                    static_cast<uint32_t>(Pitaya::Graphic::SSBOBindPoint::Shadow)); PITAYA_CHECK(ShadowSSBO.Handle)
 
                 // 预分配 Shadow Atlas
                 CSMAtlas.LayerCapacity = 4;
-                CSMAtlas.TextureHandle = Pitaya::GPU::CreateTexture2DArray(
+                CSMAtlas.TextureHandle = Pitaya::Graphic::CreateTexture2DArray(
                     CSMAtlas.CSMResolution, CSMAtlas.CSMResolution,
-                    CSMAtlas.LayerCapacity, Pitaya::GPU::PixelFormat::Depth32F); PITAYA_CHECK(CSMAtlas.TextureHandle)
+                    CSMAtlas.LayerCapacity, Pitaya::Graphic::PixelFormat::Depth32F); PITAYA_CHECK(CSMAtlas.TextureHandle)
                 SpotShadowAtlas.LayerCapacity = 4;
-                SpotShadowAtlas.TextureHandle = Pitaya::GPU::CreateTexture2DArray(
+                SpotShadowAtlas.TextureHandle = Pitaya::Graphic::CreateTexture2DArray(
                     SpotShadowAtlas.SpotResolution, SpotShadowAtlas.SpotResolution, 
-                    SpotShadowAtlas.LayerCapacity, Pitaya::GPU::PixelFormat::Depth32F); PITAYA_CHECK(SpotShadowAtlas.TextureHandle)
+                    SpotShadowAtlas.LayerCapacity, Pitaya::Graphic::PixelFormat::Depth32F); PITAYA_CHECK(SpotShadowAtlas.TextureHandle)
                 PointShadowAtlas.LayerCapacity = 6;
-                PointShadowAtlas.TextureHandle = Pitaya::GPU::CreateTexture2DArray(
+                PointShadowAtlas.TextureHandle = Pitaya::Graphic::CreateTexture2DArray(
                     PointShadowAtlas.PointResolution, PointShadowAtlas.PointResolution,
-                    PointShadowAtlas.LayerCapacity, Pitaya::GPU::PixelFormat::Depth32F); PITAYA_CHECK(PointShadowAtlas.TextureHandle)
+                    PointShadowAtlas.LayerCapacity, Pitaya::Graphic::PixelFormat::Depth32F); PITAYA_CHECK(PointShadowAtlas.TextureHandle)
 
                 // IBL
-                IBL.BakeFBOHandle = Pitaya::GPU::CreateEmptyFrameBuffer(); PITAYA_CHECK(IBL.BakeFBOHandle)
+                IBL.BakeFBOHandle = Pitaya::Graphic::CreateEmptyFrameBuffer(); PITAYA_CHECK(IBL.BakeFBOHandle)
                 {
                     auto vs = Pitaya::Core::LoadBuiltInRC(IDR_IBL_EQUIRECT_TO_CUBEMAP_VERTEX_SHADER); PITAYA_CHECK(vs)
                     auto fs = Pitaya::Core::LoadBuiltInRC(IDR_IBL_EQUIRECT_TO_CUBEMAP_FRAGMENT_SHADER); PITAYA_CHECK(fs)
-                    IBL.EquirectToCubemapShaderHandle = Pitaya::GPU::CreateShader(
+                    IBL.EquirectToCubemapShaderHandle = Pitaya::Graphic::CreateShader(
                         static_cast<const char*>(vs.data), vs.size,
                         static_cast<const char*>(fs.data), fs.size);
                     PITAYA_CHECK(IBL.EquirectToCubemapShaderHandle)
@@ -315,7 +315,7 @@ namespace Pitaya::Render
                 {
                     auto vs = Pitaya::Core::LoadBuiltInRC(IDR_IBL_IRRADIANCE_CONVOLUTION_VERTEX_SHADER); PITAYA_CHECK(vs)
                     auto fs = Pitaya::Core::LoadBuiltInRC(IDR_IBL_IRRADIANCE_CONVOLUTION_FRAGMENT_SHADER); PITAYA_CHECK(fs)
-                    IBL.IrradianceShaderHandle = Pitaya::GPU::CreateShader(
+                    IBL.IrradianceShaderHandle = Pitaya::Graphic::CreateShader(
                         static_cast<const char*>(vs.data), vs.size,
                         static_cast<const char*>(fs.data), fs.size);
                     PITAYA_CHECK(IBL.IrradianceShaderHandle)
@@ -323,7 +323,7 @@ namespace Pitaya::Render
                 {
                     auto vs = Pitaya::Core::LoadBuiltInRC(IDR_IBL_GGX_PREFILTER_VERTEX_SHADER); PITAYA_CHECK(vs)
                     auto fs = Pitaya::Core::LoadBuiltInRC(IDR_IBL_GGX_PREFILTER_FRAGMENT_SHADER); PITAYA_CHECK(fs)
-                    IBL.PrefilterShaderHandle = Pitaya::GPU::CreateShader(
+                    IBL.PrefilterShaderHandle = Pitaya::Graphic::CreateShader(
                         static_cast<const char*>(vs.data), vs.size,
                         static_cast<const char*>(fs.data), fs.size);
                     PITAYA_CHECK(IBL.PrefilterShaderHandle)
@@ -331,15 +331,15 @@ namespace Pitaya::Render
                 {
                     auto vs = Pitaya::Core::LoadBuiltInRC(IDR_IBL_BRDF_LUT_GEN_VERTEX_SHADER); PITAYA_CHECK(vs)
                     auto fs = Pitaya::Core::LoadBuiltInRC(IDR_IBL_BRDF_LUT_GEN_FRAGMENT_SHADER); PITAYA_CHECK(fs)
-                    IBL.BRDFLUTGenShaderHandle = Pitaya::GPU::CreateShader(
+                    IBL.BRDFLUTGenShaderHandle = Pitaya::Graphic::CreateShader(
                         static_cast<const char*>(vs.data), vs.size,
                         static_cast<const char*>(fs.data), fs.size);
                     PITAYA_CHECK(IBL.BRDFLUTGenShaderHandle)
                 }
                 {
                     // 创建 RG16F 空贴图，实际数据由 Build 末尾调用 renderer->Bake(BRDFLUTBakeInput) 现场烘培填充
-                    IBL.BRDFLUTHandle = Pitaya::GPU::CreateTexture2D(
-                        nullptr, 512, 512, Pitaya::GPU::PixelFormat::RG16F, false, true); PITAYA_CHECK(IBL.BRDFLUTHandle)
+                    IBL.BRDFLUTHandle = Pitaya::Graphic::CreateTexture2D(
+                        nullptr, 512, 512, Pitaya::Graphic::PixelFormat::RG16F, false, true); PITAYA_CHECK(IBL.BRDFLUTHandle)
                     PITAYA_CHECK(renderer->Bake({ IBL.BRDFLUTHandle, 512 })) //实时烘培 BRDFLUT，覆盖刚才创建的空贴图
                 }
 
@@ -347,7 +347,7 @@ namespace Pitaya::Render
                 {
                     auto vs = Pitaya::Core::LoadBuiltInRC(IDR_SKYBOX_VERTEX_SHADER); PITAYA_CHECK(vs)
                     auto fs = Pitaya::Core::LoadBuiltInRC(IDR_SKYBOX_FRAGMENT_SHADER); PITAYA_CHECK(fs)
-                    SkyBox.ShaderHandle = Pitaya::GPU::CreateShader(
+                    SkyBox.ShaderHandle = Pitaya::Graphic::CreateShader(
                         static_cast<const char*>(vs.data), vs.size,
                         static_cast<const char*>(fs.data), fs.size);
                     PITAYA_CHECK(SkyBox.ShaderHandle)
@@ -589,7 +589,7 @@ namespace Pitaya::Render
                                 buffers[writeIndex].MaterialParams.resize(baseSize + layout.TotalBytes);
                                 auto* block = buffers[writeIndex].MaterialParams.data() + baseSize;
 
-                                Pitaya::Core::SlotMap<Pitaya::GPU::Texture2D>::Handle tex2Dhandle;  //用于将Index转化为Handle
+                                Pitaya::Core::SlotMap<Pitaya::Graphic::Texture2D>::Handle tex2Dhandle;  //用于将Index转化为Handle
                                 for (const auto& slot : layout.Slots)
                                 {
                                     switch (slot.Type)
@@ -605,7 +605,7 @@ namespace Pitaya::Render
                                             break;
 
                                         case Pitaya::Asset::ParamType::Texture:
-                                            tex2Dhandle = (slot.Index < cmd.MaterialPtr->Textures.size() && cmd.MaterialPtr->Textures[slot.Index].IsReady() && cmd.MaterialPtr->Textures[slot.Index]->Type == Pitaya::GPU::TextureType::Texture2D) ?
+                                            tex2Dhandle = (slot.Index < cmd.MaterialPtr->Textures.size() && cmd.MaterialPtr->Textures[slot.Index].IsReady() && cmd.MaterialPtr->Textures[slot.Index]->Type == Pitaya::Graphic::TextureType::Texture2D) ?
                                                 cmd.MaterialPtr->Textures[slot.Index]->Texture2DHandle : renderer->renderKit.Fallback.TextureHandle;
                                             std::memcpy(block + slot.Offset, &tex2Dhandle, sizeof(tex2Dhandle));
                                             buffers[writeIndex].MaterialTexturePatches.push_back(matByteOffset + slot.Offset);
@@ -760,7 +760,7 @@ namespace Pitaya::Render
             }
 
             INVOKE_PRERENDERCONTEXTINRELEASED_HOOK
-            Pitaya::GPU::DestroyAllGPUResource();
+            Pitaya::Graphic::DestroyAllGPUResource();
             ReleaseRenderContext();
         }
 
@@ -801,9 +801,9 @@ namespace Pitaya::Render
             }
             else
             {
-                setup.EnvCubemapHandle = Pitaya::Core::SlotMap<Pitaya::GPU::TextureCubemap>::Handle::Invalid;
-                setup.IrradianceHandle = Pitaya::Core::SlotMap<Pitaya::GPU::TextureCubemap>::Handle::Invalid;
-                setup.PrefilteredHandle = Pitaya::Core::SlotMap<Pitaya::GPU::TextureCubemap>::Handle::Invalid;
+                setup.EnvCubemapHandle = Pitaya::Core::SlotMap<Pitaya::Graphic::TextureCubemap>::Handle::Invalid;
+                setup.IrradianceHandle = Pitaya::Core::SlotMap<Pitaya::Graphic::TextureCubemap>::Handle::Invalid;
+                setup.PrefilteredHandle = Pitaya::Core::SlotMap<Pitaya::Graphic::TextureCubemap>::Handle::Invalid;
             }
         }
         inline void SubmitLightShadow(Pitaya::Core::PassKey<RenderPipeline>, const LightShadowSetup& setup)
@@ -931,7 +931,7 @@ namespace Pitaya::Render
             }
             else
             {
-                Pitaya::GPU::FrameBufferSpecification mainSceneSpec = Pitaya::Config::GetMainSceneSpec();
+                Pitaya::Graphic::FrameBufferSpecification mainSceneSpec = Pitaya::Config::GetMainSceneSpec();
                 beginPassCommand.SceneFrameBufferHandle = renderKit.MainDisplayRenderTarget.SceneFrameBufferHandle;
                 beginPassCommand.ClearColor = Pitaya::Core::Color::SkyBlue;
                 beginPassCommand.Rect = { {0.0f, 0.0f}, { mainSceneSpec.Width, mainSceneSpec.Height } };
@@ -958,7 +958,7 @@ namespace Pitaya::Render
             Pitaya::Render::DrawCommand cmd;
             cmd.ReceiveShadow = item.ReceiveShadow;
             cmd.ModelMatrix = item.Model;
-            if (mesh && mesh->VertexArrayHandle != Pitaya::Core::SlotMap<Pitaya::GPU::VertexArray>::Handle::Invalid &&
+            if (mesh && mesh->VertexArrayHandle != Pitaya::Core::SlotMap<Pitaya::Graphic::VertexArray>::Handle::Invalid &&
                 submeshIndex < mesh->SubMeshs.size())
             {
                 cmd.VertexArrayHandle = mesh->VertexArrayHandle;
@@ -1021,7 +1021,7 @@ namespace Pitaya::Render
                 };
 
             if (material && material->Shader.IsReady() &&
-                material->Shader->ShaderHandle != Pitaya::Core::SlotMap<Pitaya::GPU::Shader>::Handle::Invalid)
+                material->Shader->ShaderHandle != Pitaya::Core::SlotMap<Pitaya::Graphic::Shader>::Handle::Invalid)
             {
                 cmd.ShaderHandle = material->Shader->ShaderHandle;
                 cmd.MaterialId = material->SortId;

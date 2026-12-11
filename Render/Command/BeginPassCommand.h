@@ -6,7 +6,7 @@
 #include<Core/Container/SlotMap.h>
 #include<Render/Common/RenderCommandType.h>
 #include<Render/Common/PostProcessSetting.h>
-#include<GPU/Common/GPUObjectType.h>
+#include<Graphic/Common/GraphicResource.h>
 #include<glm.hpp>
 
 namespace Pitaya::Render
@@ -16,7 +16,7 @@ namespace Pitaya::Render
 		inline static constexpr const RenderCommandType Type = RenderCommandType::BeginPass;
 
 		Pitaya::Core::CameraSnapshot CameraSnapshot;
-		Pitaya::Core::SlotMap<Pitaya::GPU::FrameBuffer>::Handle SceneFrameBufferHandle;
+		Pitaya::Core::SlotMap<Pitaya::Graphic::FrameBuffer>::Handle SceneFrameBufferHandle;
 		Pitaya::Core::Color ClearColor = Pitaya::Core::Color::SkyBlue;
 		Pitaya::Core::Rect Rect;
 		uint32_t LightDataOffset = 0;

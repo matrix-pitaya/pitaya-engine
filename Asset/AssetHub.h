@@ -11,7 +11,7 @@
 #include<Asset/Common/FuncTable.h>
 #include<Log/Common/FuncTable.h>
 #include<Task/Common/FuncTable.h>
-#include<GPU/Common/ShaderType.h>
+#include<Graphic/Common/ShaderType.h>
 #include<Import/TextureImporter/Frontend/TextureImporter.h>
 #include<Import/ShaderImporter/ShaderImporter.h>
 #include<Asset/Common/AssetOperate.h>
@@ -357,7 +357,7 @@ namespace Pitaya::Asset
     private:
         bool CheckIsValidTexture2DFile(const std::filesystem::path& file) const;
         bool CheckIsValidTextureCubeMapFolder(const std::filesystem::path& folder, std::vector<std::filesystem::path>& out) const;
-        bool CheckIsValidShaderFloder(const std::filesystem::path& folder, std::unordered_map<Pitaya::GPU::ShaderType, std::filesystem::path>& out) const;
+        bool CheckIsValidShaderFloder(const std::filesystem::path& folder, std::unordered_map<Pitaya::Graphic::ShaderType, std::filesystem::path>& out) const;
         bool CheckIsValidMaterialFile(const std::filesystem::path&) const;
         bool CheckIsValidRenderTargetFile(const std::filesystem::path&) const;
         bool CheckIsValidMeshFile(const std::filesystem::path& file) const;

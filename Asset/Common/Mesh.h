@@ -3,8 +3,8 @@
 #include<Core/Math/AABB.h>
 #include<Core/Identifier/GUID.h>
 #include<Core/Container/SlotMap.h>
-#include<GPU/Common/Identifier.h>
-#include<GPU/Common/MeshType.h>
+#include<Graphic/Common/Identifier.h>
+#include<Graphic/Common/MeshType.h>
 #include<Asset/Common/Material.h>
 
 #include<vector>
@@ -23,12 +23,12 @@ namespace Pitaya::Asset
 			Pitaya::Core::AABB BoundingBox;
 		};
 
-		Pitaya::Core::SlotMap<Pitaya::GPU::VertexArray>::Handle VertexArrayHandle;
+		Pitaya::Core::SlotMap<Pitaya::Graphic::VertexArray>::Handle VertexArrayHandle;
 		std::vector<SubMesh> SubMeshs;
 		Pitaya::Core::AABB BoundingBox;
 
 		std::vector<Pitaya::Core::AssetRef<Pitaya::Asset::Material>> Materials;
-		Pitaya::GPU::MeshType Type = Pitaya::GPU::MeshType::Static;
+		Pitaya::Graphic::MeshType Type = Pitaya::Graphic::MeshType::Static;
 
 		//骨骼数据专属
 		uint32_t BoneCount = 0;

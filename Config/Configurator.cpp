@@ -59,14 +59,14 @@ void Pitaya::Config::Configurator::ConfigInfo::Serialize(Pitaya::Serialize::Seri
 		default:							renderer.Write("API", "OpenGL");	break;	
 	}
 	renderer.Write("EnableVSync", EnableVSync);
-	auto SerializeFrameBufferSpecification = [](Pitaya::Serialize::SerializeContext& context, const std::string& name, const Pitaya::GPU::FrameBufferSpecification& spec)
+	auto SerializeFrameBufferSpecification = [](Pitaya::Serialize::SerializeContext& context, const std::string& name, const Pitaya::Graphic::FrameBufferSpecification& spec)
 		{
 			auto& subContext = context.GetSubContext(name);
 			subContext.Write("Width", spec.Width);
 			subContext.Write("Height", spec.Height);
 			subContext.Write("Samples", spec.Samples);
-			subContext.Write("ColorFormat", std::string(Pitaya::GPU::ToString(spec.ColorFormat)));
-			subContext.Write("DepthFormat", std::string(Pitaya::GPU::ToString(spec.DepthFormat)));
+			subContext.Write("ColorFormat", std::string(Pitaya::Graphic::ToString(spec.ColorFormat)));
+			subContext.Write("DepthFormat", std::string(Pitaya::Graphic::ToString(spec.DepthFormat)));
 		};
 	SerializeFrameBufferSpecification(renderer, "MainSceneSpec", MainSceneSpec);
 	SerializeFrameBufferSpecification(renderer, "MainPingPongSpec", MainPingPongSpec);
@@ -135,7 +135,7 @@ void Pitaya::Config::Configurator::ConfigInfo::Deserialize(const Pitaya::Seriali
 		{
 			EnableVSync = out_bool;
 		}
-		auto DeserializeFrameBufferSpecification = [](const Pitaya::Serialize::DeserializeContext& context, const std::string& name, Pitaya::GPU::FrameBufferSpecification& spec)
+		auto DeserializeFrameBufferSpecification = [](const Pitaya::Serialize::DeserializeContext& context, const std::string& name, Pitaya::Graphic::FrameBufferSpecification& spec)
 			{
 				if (context.HasSubContext(name))
 				{
@@ -144,8 +144,8 @@ void Pitaya::Config::Configurator::ConfigInfo::Deserialize(const Pitaya::Seriali
 					if (subContext.Read("Width", out_int)) { spec.Width = out_int; }
 					if (subContext.Read("Height", out_int)) { spec.Height = out_int; }
 					if (subContext.Read("Samples", out_int)) { spec.Samples = out_int; }
-					if (subContext.Read("ColorFormat", out_fmt)) { spec.ColorFormat = Pitaya::GPU::ToEnum<Pitaya::GPU::PixelFormat>(out_fmt); }
-					if (subContext.Read("DepthFormat", out_fmt)) { spec.DepthFormat = Pitaya::GPU::ToEnum<Pitaya::GPU::PixelFormat>(out_fmt); }
+					if (subContext.Read("ColorFormat", out_fmt)) { spec.ColorFormat = Pitaya::Graphic::ToEnum<Pitaya::Graphic::PixelFormat>(out_fmt); }
+					if (subContext.Read("DepthFormat", out_fmt)) { spec.DepthFormat = Pitaya::Graphic::ToEnum<Pitaya::Graphic::PixelFormat>(out_fmt); }
 				}
 			};
 		DeserializeFrameBufferSpecification(renderer, "MainSceneSpec", MainSceneSpec);

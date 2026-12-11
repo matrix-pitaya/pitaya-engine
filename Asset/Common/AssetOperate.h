@@ -7,7 +7,7 @@ namespace Pitaya::Asset
 {
 	struct Texture2DUnloadRequire
 	{
-		Pitaya::Core::SlotMap<Pitaya::GPU::Texture2D>::Handle Texture2DHandle;
+		Pitaya::Core::SlotMap<Pitaya::Graphic::Texture2D>::Handle Texture2DHandle;
 	};
 
 	struct AssetOperate

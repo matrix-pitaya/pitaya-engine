@@ -2,7 +2,7 @@
 #include<Task/TaskScheduler.h>
 #include<Log/Logger.h>
 #include<Thread/ThreadTracker.h>
-#include<GPU/RHIDevice.h>
+#include<Graphic/RHIDevice.h>
 #include<Time/Chronometer.h>
 #include<Input/InputMonitor.h>
 #include<Event/EventDispatcher.h>
@@ -186,15 +186,15 @@ namespace
     {
         return Pitaya::Engine::Context::Instance().GetModule<Pitaya::Config::Configurator>()->GetEnableVSync();
     }
-    Pitaya::GPU::FrameBufferSpecification OnGetMainSceneSpec() noexcept
+    Pitaya::Graphic::FrameBufferSpecification OnGetMainSceneSpec() noexcept
     {
         return Pitaya::Engine::Context::Instance().GetModule<Pitaya::Config::Configurator>()->GetMainSceneSpec();
     }
-    Pitaya::GPU::FrameBufferSpecification OnGetMainPingPongSpec() noexcept
+    Pitaya::Graphic::FrameBufferSpecification OnGetMainPingPongSpec() noexcept
     {
         return Pitaya::Engine::Context::Instance().GetModule<Pitaya::Config::Configurator>()->GetMainPingPongSpec();
     }
-    Pitaya::GPU::FrameBufferSpecification OnGetMainFinalSpec() noexcept
+    Pitaya::Graphic::FrameBufferSpecification OnGetMainFinalSpec() noexcept
     {
         return Pitaya::Engine::Context::Instance().GetModule<Pitaya::Config::Configurator>()->GetMainFinalSpec();
     }
@@ -213,151 +213,151 @@ namespace
 #pragma endregion
 
 
-#pragma region GPU
+#pragma region Graphic
     void ENGINE_CALL OnDestroyAllGPUResource()
     {
-        Pitaya::Engine::Context::Instance().GetModule<Pitaya::GPU::RHIDevice>()->DestroyAllGPUResource();
+        Pitaya::Engine::Context::Instance().GetModule<Pitaya::Graphic::RHIDevice>()->DestroyAllGPUResource();
     }
 
-    bool ENGINE_CALL OnLinkVertexArray(Pitaya::Core::SlotMap<Pitaya::GPU::VertexArray>::Handle vaoHandle,
-        Pitaya::Core::SlotMap<Pitaya::GPU::VertexBuffer>::Handle vboHandle, Pitaya::Core::SlotMap<Pitaya::GPU::IndexBuffer>::Handle eboHandle)
+    bool ENGINE_CALL OnLinkVertexArray(Pitaya::Core::SlotMap<Pitaya::Graphic::VertexArray>::Handle vaoHandle,
+        Pitaya::Core::SlotMap<Pitaya::Graphic::VertexBuffer>::Handle vboHandle, Pitaya::Core::SlotMap<Pitaya::Graphic::IndexBuffer>::Handle eboHandle)
     {
-        return Pitaya::Engine::Context::Instance().GetModule<Pitaya::GPU::RHIDevice>()->LinkVertexArray(vaoHandle, vboHandle, eboHandle);
+        return Pitaya::Engine::Context::Instance().GetModule<Pitaya::Graphic::RHIDevice>()->LinkVertexArray(vaoHandle, vboHandle, eboHandle);
     }
 
-    Pitaya::Core::SlotMap<Pitaya::GPU::VertexArray>::Handle ENGINE_CALL OnCreateVertexArray()
+    Pitaya::Core::SlotMap<Pitaya::Graphic::VertexArray>::Handle ENGINE_CALL OnCreateVertexArray()
     {
-        return Pitaya::Engine::Context::Instance().GetModule<Pitaya::GPU::RHIDevice>()->Create<Pitaya::GPU::VertexArray>();
+        return Pitaya::Engine::Context::Instance().GetModule<Pitaya::Graphic::RHIDevice>()->Create<Pitaya::Graphic::VertexArray>();
     }
-    Pitaya::Core::SlotMap<Pitaya::GPU::VertexBuffer>::Handle ENGINE_CALL OnCreateVertexBuffer(const float* vertices, uint32_t size, Pitaya::GPU::BufferLayout layout)
+    Pitaya::Core::SlotMap<Pitaya::Graphic::VertexBuffer>::Handle ENGINE_CALL OnCreateVertexBuffer(const float* vertices, uint32_t size, Pitaya::Graphic::BufferLayout layout)
     {
-        return Pitaya::Engine::Context::Instance().GetModule<Pitaya::GPU::RHIDevice>()->Create<Pitaya::GPU::VertexBuffer>(vertices, size, layout);
+        return Pitaya::Engine::Context::Instance().GetModule<Pitaya::Graphic::RHIDevice>()->Create<Pitaya::Graphic::VertexBuffer>(vertices, size, layout);
     }
-    Pitaya::Core::SlotMap<Pitaya::GPU::IndexBuffer>::Handle ENGINE_CALL OnCreateIndexBuffer(const uint32_t* indices, uint32_t count)
+    Pitaya::Core::SlotMap<Pitaya::Graphic::IndexBuffer>::Handle ENGINE_CALL OnCreateIndexBuffer(const uint32_t* indices, uint32_t count)
     {
-        return Pitaya::Engine::Context::Instance().GetModule<Pitaya::GPU::RHIDevice>()->Create<Pitaya::GPU::IndexBuffer>(indices, count);
+        return Pitaya::Engine::Context::Instance().GetModule<Pitaya::Graphic::RHIDevice>()->Create<Pitaya::Graphic::IndexBuffer>(indices, count);
     }
-    Pitaya::Core::SlotMap<Pitaya::GPU::Shader>::Handle ENGINE_CALL OnCreateShaderVF(const char* vertexSource, size_t vertexSize, const char* fragmentSource, size_t fragmentSize)
+    Pitaya::Core::SlotMap<Pitaya::Graphic::Shader>::Handle ENGINE_CALL OnCreateShaderVF(const char* vertexSource, size_t vertexSize, const char* fragmentSource, size_t fragmentSize)
     {
-        return Pitaya::Engine::Context::Instance().GetModule<Pitaya::GPU::RHIDevice>()->Create<Pitaya::GPU::Shader>(vertexSource, vertexSize, fragmentSource, fragmentSize);
+        return Pitaya::Engine::Context::Instance().GetModule<Pitaya::Graphic::RHIDevice>()->Create<Pitaya::Graphic::Shader>(vertexSource, vertexSize, fragmentSource, fragmentSize);
     }
-    Pitaya::Core::SlotMap<Pitaya::GPU::Shader>::Handle ENGINE_CALL OnCreateShaderVFG(const char* vertexSource, size_t vertexSize, const char* fragmentSource, size_t fragmentSize, const char* geometrySource, size_t geometrySize)
+    Pitaya::Core::SlotMap<Pitaya::Graphic::Shader>::Handle ENGINE_CALL OnCreateShaderVFG(const char* vertexSource, size_t vertexSize, const char* fragmentSource, size_t fragmentSize, const char* geometrySource, size_t geometrySize)
     {
-        return Pitaya::Engine::Context::Instance().GetModule<Pitaya::GPU::RHIDevice>()->Create<Pitaya::GPU::Shader>(vertexSource, vertexSize, fragmentSource, fragmentSize, geometrySource, geometrySize);
+        return Pitaya::Engine::Context::Instance().GetModule<Pitaya::Graphic::RHIDevice>()->Create<Pitaya::Graphic::Shader>(vertexSource, vertexSize, fragmentSource, fragmentSize, geometrySource, geometrySize);
     }
-    Pitaya::Core::SlotMap<Pitaya::GPU::Texture2D>::Handle ENGINE_CALL OnCreateTexture2D(const void* data, int width, int height, Pitaya::GPU::PixelFormat format, bool isGenerateMipmap, bool isNearest)
+    Pitaya::Core::SlotMap<Pitaya::Graphic::Texture2D>::Handle ENGINE_CALL OnCreateTexture2D(const void* data, int width, int height, Pitaya::Graphic::PixelFormat format, bool isGenerateMipmap, bool isNearest)
     {
-        return Pitaya::Engine::Context::Instance().GetModule<Pitaya::GPU::RHIDevice>()->Create<Pitaya::GPU::Texture2D>(data, width, height, format, isGenerateMipmap, isNearest);
+        return Pitaya::Engine::Context::Instance().GetModule<Pitaya::Graphic::RHIDevice>()->Create<Pitaya::Graphic::Texture2D>(data, width, height, format, isGenerateMipmap, isNearest);
     }
-    Pitaya::Core::SlotMap<Pitaya::GPU::TextureCubemap>::Handle ENGINE_CALL OnCreateTextureCubemap(const void** datas, const int* widths, const int* heights, Pitaya::GPU::PixelFormat format, bool isGenerateMipmap, bool isNearest)
+    Pitaya::Core::SlotMap<Pitaya::Graphic::TextureCubemap>::Handle ENGINE_CALL OnCreateTextureCubemap(const void** datas, const int* widths, const int* heights, Pitaya::Graphic::PixelFormat format, bool isGenerateMipmap, bool isNearest)
     {
-        return Pitaya::Engine::Context::Instance().GetModule<Pitaya::GPU::RHIDevice>()->Create<Pitaya::GPU::TextureCubemap>(datas, widths, heights, format, isGenerateMipmap, isNearest);
+        return Pitaya::Engine::Context::Instance().GetModule<Pitaya::Graphic::RHIDevice>()->Create<Pitaya::Graphic::TextureCubemap>(datas, widths, heights, format, isGenerateMipmap, isNearest);
     }
-    Pitaya::Core::SlotMap<Pitaya::GPU::TextureCubemap>::Handle ENGINE_CALL OnCreateEmptyTextureCubemap(int size, int mipLevels, Pitaya::GPU::PixelFormat format)
+    Pitaya::Core::SlotMap<Pitaya::Graphic::TextureCubemap>::Handle ENGINE_CALL OnCreateEmptyTextureCubemap(int size, int mipLevels, Pitaya::Graphic::PixelFormat format)
     {
-        return Pitaya::Engine::Context::Instance().GetModule<Pitaya::GPU::RHIDevice>()->Create<Pitaya::GPU::TextureCubemap>(size, mipLevels, format);
+        return Pitaya::Engine::Context::Instance().GetModule<Pitaya::Graphic::RHIDevice>()->Create<Pitaya::Graphic::TextureCubemap>(size, mipLevels, format);
     }
-    Pitaya::Core::SlotMap<Pitaya::GPU::Texture2DArray>::Handle ENGINE_CALL OnCreateTexture2DArray(int width, int height, int layers, Pitaya::GPU::PixelFormat format)
+    Pitaya::Core::SlotMap<Pitaya::Graphic::Texture2DArray>::Handle ENGINE_CALL OnCreateTexture2DArray(int width, int height, int layers, Pitaya::Graphic::PixelFormat format)
     {
-        return Pitaya::Engine::Context::Instance().GetModule<Pitaya::GPU::RHIDevice>()->Create<Pitaya::GPU::Texture2DArray>(width, height, layers, format);
+        return Pitaya::Engine::Context::Instance().GetModule<Pitaya::Graphic::RHIDevice>()->Create<Pitaya::Graphic::Texture2DArray>(width, height, layers, format);
     }
-    Pitaya::Core::SlotMap<Pitaya::GPU::UniformBuffer>::Handle ENGINE_CALL OnCreateUniformBuffer(uint32_t size, uint32_t bindingPoint)
+    Pitaya::Core::SlotMap<Pitaya::Graphic::UniformBuffer>::Handle ENGINE_CALL OnCreateUniformBuffer(uint32_t size, uint32_t bindingPoint)
     {
-        return Pitaya::Engine::Context::Instance().GetModule<Pitaya::GPU::RHIDevice>()->Create<Pitaya::GPU::UniformBuffer>(size, bindingPoint);
+        return Pitaya::Engine::Context::Instance().GetModule<Pitaya::Graphic::RHIDevice>()->Create<Pitaya::Graphic::UniformBuffer>(size, bindingPoint);
     }
-    Pitaya::Core::SlotMap<Pitaya::GPU::FrameBuffer>::Handle ENGINE_CALL OnCreateFrameBuffer(const Pitaya::GPU::FrameBufferSpecification& spec)
+    Pitaya::Core::SlotMap<Pitaya::Graphic::FrameBuffer>::Handle ENGINE_CALL OnCreateFrameBuffer(const Pitaya::Graphic::FrameBufferSpecification& spec)
     {
-        return Pitaya::Engine::Context::Instance().GetModule<Pitaya::GPU::RHIDevice>()->Create<Pitaya::GPU::FrameBuffer>(spec);
+        return Pitaya::Engine::Context::Instance().GetModule<Pitaya::Graphic::RHIDevice>()->Create<Pitaya::Graphic::FrameBuffer>(spec);
     }
-    Pitaya::Core::SlotMap<Pitaya::GPU::FrameBuffer>::Handle ENGINE_CALL OnCreateEmptyFrameBuffer()
+    Pitaya::Core::SlotMap<Pitaya::Graphic::FrameBuffer>::Handle ENGINE_CALL OnCreateEmptyFrameBuffer()
     {
-        return Pitaya::Engine::Context::Instance().GetModule<Pitaya::GPU::RHIDevice>()->Create<Pitaya::GPU::FrameBuffer>();
+        return Pitaya::Engine::Context::Instance().GetModule<Pitaya::Graphic::RHIDevice>()->Create<Pitaya::Graphic::FrameBuffer>();
     }
-    Pitaya::Core::SlotMap<Pitaya::GPU::ShaderStorageBuffer>::Handle ENGINE_CALL OnCreateShaderStorageBuffer(uint32_t size, uint32_t bindingPoint)
+    Pitaya::Core::SlotMap<Pitaya::Graphic::ShaderStorageBuffer>::Handle ENGINE_CALL OnCreateShaderStorageBuffer(uint32_t size, uint32_t bindingPoint)
     {
-        return Pitaya::Engine::Context::Instance().GetModule<Pitaya::GPU::RHIDevice>()->Create<Pitaya::GPU::ShaderStorageBuffer>(size, bindingPoint);
-    }
-
-    bool ENGINE_CALL OnDestroyVertexArray(Pitaya::Core::SlotMap<Pitaya::GPU::VertexArray>::Handle handle)
-    {
-        return Pitaya::Engine::Context::Instance().GetModule<Pitaya::GPU::RHIDevice>()->Destroy<Pitaya::GPU::VertexArray>(handle);
-    }
-    bool ENGINE_CALL OnDestroyVertexBuffer(Pitaya::Core::SlotMap<Pitaya::GPU::VertexBuffer>::Handle handle)
-    {
-        return Pitaya::Engine::Context::Instance().GetModule<Pitaya::GPU::RHIDevice>()->Destroy<Pitaya::GPU::VertexBuffer>(handle);
-    }
-    bool ENGINE_CALL OnDestroyIndexBuffer(Pitaya::Core::SlotMap<Pitaya::GPU::IndexBuffer>::Handle handle)
-    {
-        return Pitaya::Engine::Context::Instance().GetModule<Pitaya::GPU::RHIDevice>()->Destroy<Pitaya::GPU::IndexBuffer>(handle);
-    }
-    bool ENGINE_CALL OnDestroyShader(Pitaya::Core::SlotMap<Pitaya::GPU::Shader>::Handle handle)
-    {
-        return Pitaya::Engine::Context::Instance().GetModule<Pitaya::GPU::RHIDevice>()->Destroy<Pitaya::GPU::Shader>(handle);
-    }
-    bool ENGINE_CALL OnDestroyTexture2D(Pitaya::Core::SlotMap<Pitaya::GPU::Texture2D>::Handle handle)
-    {
-        return Pitaya::Engine::Context::Instance().GetModule<Pitaya::GPU::RHIDevice>()->Destroy<Pitaya::GPU::Texture2D>(handle);
-    }
-    bool ENGINE_CALL OnDestroyTextureCubemap(Pitaya::Core::SlotMap<Pitaya::GPU::TextureCubemap>::Handle handle)
-    {
-        return Pitaya::Engine::Context::Instance().GetModule<Pitaya::GPU::RHIDevice>()->Destroy<Pitaya::GPU::TextureCubemap>(handle);
-    }
-    bool ENGINE_CALL OnDestroyTexture2DArray(Pitaya::Core::SlotMap<Pitaya::GPU::Texture2DArray>::Handle handle)
-    {
-        return Pitaya::Engine::Context::Instance().GetModule<Pitaya::GPU::RHIDevice>()->Destroy<Pitaya::GPU::Texture2DArray>(handle);
-    }
-    bool ENGINE_CALL OnDestroyUniformBuffer(Pitaya::Core::SlotMap<Pitaya::GPU::UniformBuffer>::Handle handle)
-    {
-        return Pitaya::Engine::Context::Instance().GetModule<Pitaya::GPU::RHIDevice>()->Destroy<Pitaya::GPU::UniformBuffer>(handle);
-    }
-    bool ENGINE_CALL OnDestroyFrameBuffer(Pitaya::Core::SlotMap<Pitaya::GPU::FrameBuffer>::Handle handle)
-    {
-        return Pitaya::Engine::Context::Instance().GetModule<Pitaya::GPU::RHIDevice>()->Destroy<Pitaya::GPU::FrameBuffer>(handle);
-    }
-    bool ENGINE_CALL OnDestroyShaderStorageBuffer(Pitaya::Core::SlotMap<Pitaya::GPU::ShaderStorageBuffer>::Handle handle)
-    {
-        return Pitaya::Engine::Context::Instance().GetModule<Pitaya::GPU::RHIDevice>()->Destroy<Pitaya::GPU::ShaderStorageBuffer>(handle);
+        return Pitaya::Engine::Context::Instance().GetModule<Pitaya::Graphic::RHIDevice>()->Create<Pitaya::Graphic::ShaderStorageBuffer>(size, bindingPoint);
     }
 
-    bool ENGINE_CALL OnGetVertexArray(Pitaya::Core::SlotMap<Pitaya::GPU::VertexArray>::Handle handle, Pitaya::GPU::VertexArray& outItem)
+    bool ENGINE_CALL OnDestroyVertexArray(Pitaya::Core::SlotMap<Pitaya::Graphic::VertexArray>::Handle handle)
     {
-        return Pitaya::Engine::Context::Instance().GetModule<Pitaya::GPU::RHIDevice>()->Get<Pitaya::GPU::VertexArray>(handle, outItem);
+        return Pitaya::Engine::Context::Instance().GetModule<Pitaya::Graphic::RHIDevice>()->Destroy<Pitaya::Graphic::VertexArray>(handle);
     }
-    bool ENGINE_CALL OnGetVertexBuffer(Pitaya::Core::SlotMap<Pitaya::GPU::VertexBuffer>::Handle handle, Pitaya::GPU::VertexBuffer& outItem)
+    bool ENGINE_CALL OnDestroyVertexBuffer(Pitaya::Core::SlotMap<Pitaya::Graphic::VertexBuffer>::Handle handle)
     {
-        return Pitaya::Engine::Context::Instance().GetModule<Pitaya::GPU::RHIDevice>()->Get<Pitaya::GPU::VertexBuffer>(handle, outItem);
+        return Pitaya::Engine::Context::Instance().GetModule<Pitaya::Graphic::RHIDevice>()->Destroy<Pitaya::Graphic::VertexBuffer>(handle);
     }
-    bool ENGINE_CALL OnGetIndexBuffer(Pitaya::Core::SlotMap<Pitaya::GPU::IndexBuffer>::Handle handle, Pitaya::GPU::IndexBuffer& outItem)
+    bool ENGINE_CALL OnDestroyIndexBuffer(Pitaya::Core::SlotMap<Pitaya::Graphic::IndexBuffer>::Handle handle)
     {
-        return Pitaya::Engine::Context::Instance().GetModule<Pitaya::GPU::RHIDevice>()->Get<Pitaya::GPU::IndexBuffer>(handle, outItem);
+        return Pitaya::Engine::Context::Instance().GetModule<Pitaya::Graphic::RHIDevice>()->Destroy<Pitaya::Graphic::IndexBuffer>(handle);
     }
-    bool ENGINE_CALL OnGetShader(Pitaya::Core::SlotMap<Pitaya::GPU::Shader>::Handle handle, Pitaya::GPU::Shader& outItem)
+    bool ENGINE_CALL OnDestroyShader(Pitaya::Core::SlotMap<Pitaya::Graphic::Shader>::Handle handle)
     {
-        return Pitaya::Engine::Context::Instance().GetModule<Pitaya::GPU::RHIDevice>()->Get<Pitaya::GPU::Shader>(handle, outItem);
+        return Pitaya::Engine::Context::Instance().GetModule<Pitaya::Graphic::RHIDevice>()->Destroy<Pitaya::Graphic::Shader>(handle);
     }
-    bool ENGINE_CALL OnGetTexture2D(Pitaya::Core::SlotMap<Pitaya::GPU::Texture2D>::Handle handle, Pitaya::GPU::Texture2D& outItem)
+    bool ENGINE_CALL OnDestroyTexture2D(Pitaya::Core::SlotMap<Pitaya::Graphic::Texture2D>::Handle handle)
     {
-        return Pitaya::Engine::Context::Instance().GetModule<Pitaya::GPU::RHIDevice>()->Get<Pitaya::GPU::Texture2D>(handle, outItem);
+        return Pitaya::Engine::Context::Instance().GetModule<Pitaya::Graphic::RHIDevice>()->Destroy<Pitaya::Graphic::Texture2D>(handle);
     }
-    bool ENGINE_CALL OnGetTextureCubemap(Pitaya::Core::SlotMap<Pitaya::GPU::TextureCubemap>::Handle handle, Pitaya::GPU::TextureCubemap& outItem)
+    bool ENGINE_CALL OnDestroyTextureCubemap(Pitaya::Core::SlotMap<Pitaya::Graphic::TextureCubemap>::Handle handle)
     {
-        return Pitaya::Engine::Context::Instance().GetModule<Pitaya::GPU::RHIDevice>()->Get<Pitaya::GPU::TextureCubemap>(handle, outItem);
+        return Pitaya::Engine::Context::Instance().GetModule<Pitaya::Graphic::RHIDevice>()->Destroy<Pitaya::Graphic::TextureCubemap>(handle);
     }
-    bool ENGINE_CALL OnGetTexture2DArray(Pitaya::Core::SlotMap<Pitaya::GPU::Texture2DArray>::Handle handle, Pitaya::GPU::Texture2DArray& outItem)
+    bool ENGINE_CALL OnDestroyTexture2DArray(Pitaya::Core::SlotMap<Pitaya::Graphic::Texture2DArray>::Handle handle)
     {
-        return Pitaya::Engine::Context::Instance().GetModule<Pitaya::GPU::RHIDevice>()->Get<Pitaya::GPU::Texture2DArray>(handle, outItem);
+        return Pitaya::Engine::Context::Instance().GetModule<Pitaya::Graphic::RHIDevice>()->Destroy<Pitaya::Graphic::Texture2DArray>(handle);
     }
-    bool ENGINE_CALL OnGetUniformBuffer(Pitaya::Core::SlotMap<Pitaya::GPU::UniformBuffer>::Handle handle, Pitaya::GPU::UniformBuffer& outItem)
+    bool ENGINE_CALL OnDestroyUniformBuffer(Pitaya::Core::SlotMap<Pitaya::Graphic::UniformBuffer>::Handle handle)
     {
-        return Pitaya::Engine::Context::Instance().GetModule<Pitaya::GPU::RHIDevice>()->Get<Pitaya::GPU::UniformBuffer>(handle, outItem);
+        return Pitaya::Engine::Context::Instance().GetModule<Pitaya::Graphic::RHIDevice>()->Destroy<Pitaya::Graphic::UniformBuffer>(handle);
     }
-    bool ENGINE_CALL OnGetFrameBuffer(Pitaya::Core::SlotMap<Pitaya::GPU::FrameBuffer>::Handle handle, Pitaya::GPU::FrameBuffer& outItem)
+    bool ENGINE_CALL OnDestroyFrameBuffer(Pitaya::Core::SlotMap<Pitaya::Graphic::FrameBuffer>::Handle handle)
     {
-        return Pitaya::Engine::Context::Instance().GetModule<Pitaya::GPU::RHIDevice>()->Get<Pitaya::GPU::FrameBuffer>(handle, outItem);
+        return Pitaya::Engine::Context::Instance().GetModule<Pitaya::Graphic::RHIDevice>()->Destroy<Pitaya::Graphic::FrameBuffer>(handle);
     }
-    bool ENGINE_CALL OnGetShaderStorageBuffer(Pitaya::Core::SlotMap<Pitaya::GPU::ShaderStorageBuffer>::Handle handle, Pitaya::GPU::ShaderStorageBuffer& outItem)
+    bool ENGINE_CALL OnDestroyShaderStorageBuffer(Pitaya::Core::SlotMap<Pitaya::Graphic::ShaderStorageBuffer>::Handle handle)
     {
-        return Pitaya::Engine::Context::Instance().GetModule<Pitaya::GPU::RHIDevice>()->Get<Pitaya::GPU::ShaderStorageBuffer>(handle, outItem);
+        return Pitaya::Engine::Context::Instance().GetModule<Pitaya::Graphic::RHIDevice>()->Destroy<Pitaya::Graphic::ShaderStorageBuffer>(handle);
+    }
+
+    bool ENGINE_CALL OnGetVertexArray(Pitaya::Core::SlotMap<Pitaya::Graphic::VertexArray>::Handle handle, Pitaya::Graphic::VertexArray& outItem)
+    {
+        return Pitaya::Engine::Context::Instance().GetModule<Pitaya::Graphic::RHIDevice>()->Get<Pitaya::Graphic::VertexArray>(handle, outItem);
+    }
+    bool ENGINE_CALL OnGetVertexBuffer(Pitaya::Core::SlotMap<Pitaya::Graphic::VertexBuffer>::Handle handle, Pitaya::Graphic::VertexBuffer& outItem)
+    {
+        return Pitaya::Engine::Context::Instance().GetModule<Pitaya::Graphic::RHIDevice>()->Get<Pitaya::Graphic::VertexBuffer>(handle, outItem);
+    }
+    bool ENGINE_CALL OnGetIndexBuffer(Pitaya::Core::SlotMap<Pitaya::Graphic::IndexBuffer>::Handle handle, Pitaya::Graphic::IndexBuffer& outItem)
+    {
+        return Pitaya::Engine::Context::Instance().GetModule<Pitaya::Graphic::RHIDevice>()->Get<Pitaya::Graphic::IndexBuffer>(handle, outItem);
+    }
+    bool ENGINE_CALL OnGetShader(Pitaya::Core::SlotMap<Pitaya::Graphic::Shader>::Handle handle, Pitaya::Graphic::Shader& outItem)
+    {
+        return Pitaya::Engine::Context::Instance().GetModule<Pitaya::Graphic::RHIDevice>()->Get<Pitaya::Graphic::Shader>(handle, outItem);
+    }
+    bool ENGINE_CALL OnGetTexture2D(Pitaya::Core::SlotMap<Pitaya::Graphic::Texture2D>::Handle handle, Pitaya::Graphic::Texture2D& outItem)
+    {
+        return Pitaya::Engine::Context::Instance().GetModule<Pitaya::Graphic::RHIDevice>()->Get<Pitaya::Graphic::Texture2D>(handle, outItem);
+    }
+    bool ENGINE_CALL OnGetTextureCubemap(Pitaya::Core::SlotMap<Pitaya::Graphic::TextureCubemap>::Handle handle, Pitaya::Graphic::TextureCubemap& outItem)
+    {
+        return Pitaya::Engine::Context::Instance().GetModule<Pitaya::Graphic::RHIDevice>()->Get<Pitaya::Graphic::TextureCubemap>(handle, outItem);
+    }
+    bool ENGINE_CALL OnGetTexture2DArray(Pitaya::Core::SlotMap<Pitaya::Graphic::Texture2DArray>::Handle handle, Pitaya::Graphic::Texture2DArray& outItem)
+    {
+        return Pitaya::Engine::Context::Instance().GetModule<Pitaya::Graphic::RHIDevice>()->Get<Pitaya::Graphic::Texture2DArray>(handle, outItem);
+    }
+    bool ENGINE_CALL OnGetUniformBuffer(Pitaya::Core::SlotMap<Pitaya::Graphic::UniformBuffer>::Handle handle, Pitaya::Graphic::UniformBuffer& outItem)
+    {
+        return Pitaya::Engine::Context::Instance().GetModule<Pitaya::Graphic::RHIDevice>()->Get<Pitaya::Graphic::UniformBuffer>(handle, outItem);
+    }
+    bool ENGINE_CALL OnGetFrameBuffer(Pitaya::Core::SlotMap<Pitaya::Graphic::FrameBuffer>::Handle handle, Pitaya::Graphic::FrameBuffer& outItem)
+    {
+        return Pitaya::Engine::Context::Instance().GetModule<Pitaya::Graphic::RHIDevice>()->Get<Pitaya::Graphic::FrameBuffer>(handle, outItem);
+    }
+    bool ENGINE_CALL OnGetShaderStorageBuffer(Pitaya::Core::SlotMap<Pitaya::Graphic::ShaderStorageBuffer>::Handle handle, Pitaya::Graphic::ShaderStorageBuffer& outItem)
+    {
+        return Pitaya::Engine::Context::Instance().GetModule<Pitaya::Graphic::RHIDevice>()->Get<Pitaya::Graphic::ShaderStorageBuffer>(handle, outItem);
     }
 #pragma endregion
 
@@ -368,6 +368,7 @@ namespace
         return Pitaya::Engine::Context::Instance().GetModule<Pitaya::Game::GameWorld>()->GetActiveScene();
     }
 #pragma endregion
+
 
 #pragma region Render
     bool ENGINE_CALL OnBakeIBL(const Pitaya::Render::IBLBakeInput& input)
@@ -492,7 +493,7 @@ bool Pitaya::Engine::Engine::Initialize()
 #pragma endregion
 
 
-#pragma region GPU
+#pragma region Graphic
 		// inject gpu functables
         this->funcTables.RHIDevice.OnDestroyAllGPUResource = OnDestroyAllGPUResource;
 

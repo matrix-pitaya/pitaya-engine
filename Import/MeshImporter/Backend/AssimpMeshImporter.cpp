@@ -185,7 +185,7 @@ bool Pitaya::Import::AssimpMeshImporter::Import(Pitaya::Core::GUID guid, const s
         out.SubMeshPreloadResults.emplace_back(std::move(currentSubPreload));
     }
 
-    out.Type = out.HasBones ? Pitaya::GPU::MeshType::SkinnedMesh : Pitaya::GPU::MeshType::Static;
+    out.Type = out.HasBones ? Pitaya::Graphic::MeshType::SkinnedMesh : Pitaya::Graphic::MeshType::Static;
     out.IsValid = true;
     return true;
 }
@@ -211,10 +211,10 @@ bool Pitaya::Import::AssimpMeshImporter::Import(Pitaya::Core::GUID guid, const s
 
     // Shader 中统一写: layout(location=0) in vec3 Pos; ... layout(location=3) in vec4 Tan;
     out.VertexLayout = {
-        { Pitaya::GPU::ShaderVariableType::Float3, 0 },     // Position
-        { Pitaya::GPU::ShaderVariableType::Float3, 1 },     // Normal
-        { Pitaya::GPU::ShaderVariableType::Float2, 2 },     // UV
-        { Pitaya::GPU::ShaderVariableType::Float4, 3 }};    // Tangent
+        { Pitaya::Graphic::ShaderVariableType::Float3, 0 },     // Position
+        { Pitaya::Graphic::ShaderVariableType::Float3, 1 },     // Normal
+        { Pitaya::Graphic::ShaderVariableType::Float2, 2 },     // UV
+        { Pitaya::Graphic::ShaderVariableType::Float4, 3 }};    // Tangent
 
     // 计算包围盒初始值
     out.BoundingBox.Min = glm::vec3(FLT_MAX);
@@ -337,7 +337,7 @@ bool Pitaya::Import::AssimpMeshImporter::Import(Pitaya::Core::GUID guid, const s
 }
 bool Pitaya::Import::AssimpMeshImporter::Import(Pitaya::Core::GUID guid, const std::filesystem::path& file, const Pitaya::Import::MeshPreloadResult& preload, Pitaya::Import::SkinnedMeshImportResult& out)
 {
-    if (!preload.IsValid || preload.Type != Pitaya::GPU::MeshType::SkinnedMesh)
+    if (!preload.IsValid || preload.Type != Pitaya::Graphic::MeshType::SkinnedMesh)
     {
         Pitaya::Log::Error("Mesh is invalid or type error, GUID:" + guid.ToString() + " , path:" + file.string());
         out.IsValid = false;
@@ -365,12 +365,12 @@ bool Pitaya::Import::AssimpMeshImporter::Import(Pitaya::Core::GUID guid, const s
     // 定义固定布局 (Fixed Layout) - Skinned
     out.GUID = guid;
     out.VertexLayout = {
-        { Pitaya::GPU::ShaderVariableType::Float3, 0 },         // Position
-        { Pitaya::GPU::ShaderVariableType::Float3, 1 },         // Normal
-        { Pitaya::GPU::ShaderVariableType::Float2, 2 },         // UV
-        { Pitaya::GPU::ShaderVariableType::Float4, 3 },         // Tangent
-        { Pitaya::GPU::ShaderVariableType::Float4, 4, true },   // Weights (Normalized)
-        { Pitaya::GPU::ShaderVariableType::Float4, 5 }};          // Indices (存储在float buffer中)
+        { Pitaya::Graphic::ShaderVariableType::Float3, 0 },         // Position
+        { Pitaya::Graphic::ShaderVariableType::Float3, 1 },         // Normal
+        { Pitaya::Graphic::ShaderVariableType::Float2, 2 },         // UV
+        { Pitaya::Graphic::ShaderVariableType::Float4, 3 },         // Tangent
+        { Pitaya::Graphic::ShaderVariableType::Float4, 4, true },   // Weights (Normalized)
+        { Pitaya::Graphic::ShaderVariableType::Float4, 5 }};          // Indices (存储在float buffer中)
         // 注意：如果是 Int4，通常需要单独的整数 Buffer，但这里复用 Vertices(float vector)，
         // 所以 Layout 建议配合 Float4 使用，或者 Shader 侧做 float->int 转换。
 

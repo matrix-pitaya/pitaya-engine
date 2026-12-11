@@ -7,7 +7,7 @@
 #include<Render/Common/API.h>
 #include<Physics/Common/API.h>
 #include<Window/Common/Platform.h>
-#include<GPU/Common/FrameBufferSpecification.h>
+#include<Graphic/Common/FrameBufferSpecification.h>
 #include<Event/Common/Event.h>
 #include<Config/Common/FunctionTable.h>
 
@@ -59,9 +59,9 @@ namespace Pitaya::Config
 
 			//Render
 			Pitaya::Render::API RenderAPI = Pitaya::Render::API::OpenGL;
-			Pitaya::GPU::FrameBufferSpecification MainSceneSpec = { 1600, 900, 4, Pitaya::GPU::PixelFormat::RGBA16F, Pitaya::GPU::PixelFormat::Depth24_Stencil8 };
-			Pitaya::GPU::FrameBufferSpecification MainPingPongSpec = { 1600, 900, 1, Pitaya::GPU::PixelFormat::RGBA16F, Pitaya::GPU::PixelFormat::Invalid };
-			Pitaya::GPU::FrameBufferSpecification MainFinalSpec = { 1600, 900, 1, Pitaya::GPU::PixelFormat::RGBA8,    Pitaya::GPU::PixelFormat::Invalid };
+			Pitaya::Graphic::FrameBufferSpecification MainSceneSpec = { 1600, 900, 4, Pitaya::Graphic::PixelFormat::RGBA16F, Pitaya::Graphic::PixelFormat::Depth24_Stencil8 };
+			Pitaya::Graphic::FrameBufferSpecification MainPingPongSpec = { 1600, 900, 1, Pitaya::Graphic::PixelFormat::RGBA16F, Pitaya::Graphic::PixelFormat::Invalid };
+			Pitaya::Graphic::FrameBufferSpecification MainFinalSpec = { 1600, 900, 1, Pitaya::Graphic::PixelFormat::RGBA8,    Pitaya::Graphic::PixelFormat::Invalid };
 			bool EnableVSync = true;
 
 			//Window
@@ -105,15 +105,15 @@ namespace Pitaya::Config
 		{
 			return info.WindowPlatform;
 		}
-		inline Pitaya::GPU::FrameBufferSpecification GetMainSceneSpec() const noexcept
+		inline Pitaya::Graphic::FrameBufferSpecification GetMainSceneSpec() const noexcept
 		{
 			return info.MainSceneSpec;
 		}
-		inline Pitaya::GPU::FrameBufferSpecification GetMainPingPongSpec() const noexcept
+		inline Pitaya::Graphic::FrameBufferSpecification GetMainPingPongSpec() const noexcept
 		{
 			return info.MainPingPongSpec;
 		}
-		inline Pitaya::GPU::FrameBufferSpecification GetMainFinalSpec() const noexcept
+		inline Pitaya::Graphic::FrameBufferSpecification GetMainFinalSpec() const noexcept
 		{
 			return info.MainFinalSpec;
 		}

@@ -3,21 +3,21 @@
 #include<Core/Color/Color.h>
 #include<Core/Identifier/GUID.h>
 #include<Core/Container/SlotMap.h>
-#include<GPU/Frontend/Buffer/FrameBuffer.h>
+#include<Graphic/Frontend/Buffer/FrameBuffer.h>
 #include<Serialize/Serializable.h>
 
 namespace Pitaya::Asset
 {
 	struct RenderTarget : public Pitaya::Serialize::Serializable
 	{
-        Pitaya::Core::SlotMap<Pitaya::GPU::FrameBuffer>::Handle SceneFrameBufferHandle;
-		Pitaya::GPU::FrameBufferSpecification SceneFrameBufferSpecification = { 1600, 900, 4, Pitaya::GPU::PixelFormat::RGBA16F, Pitaya::GPU::PixelFormat::Depth24_Stencil8 };
+        Pitaya::Core::SlotMap<Pitaya::Graphic::FrameBuffer>::Handle SceneFrameBufferHandle;
+		Pitaya::Graphic::FrameBufferSpecification SceneFrameBufferSpecification = { 1600, 900, 4, Pitaya::Graphic::PixelFormat::RGBA16F, Pitaya::Graphic::PixelFormat::Depth24_Stencil8 };
 
-		Pitaya::Core::SlotMap<Pitaya::GPU::FrameBuffer>::Handle PingPongFrameBufferHandles[2] = { };
-		Pitaya::GPU::FrameBufferSpecification PingPongFrameBufferSpecification = { 1600, 900, 1, Pitaya::GPU::PixelFormat::RGBA16F, Pitaya::GPU::PixelFormat::Invalid };
+		Pitaya::Core::SlotMap<Pitaya::Graphic::FrameBuffer>::Handle PingPongFrameBufferHandles[2] = { };
+		Pitaya::Graphic::FrameBufferSpecification PingPongFrameBufferSpecification = { 1600, 900, 1, Pitaya::Graphic::PixelFormat::RGBA16F, Pitaya::Graphic::PixelFormat::Invalid };
 
-		Pitaya::Core::SlotMap<Pitaya::GPU::FrameBuffer>::Handle FinalFrameBufferHandle;
-		Pitaya::GPU::FrameBufferSpecification FinalFrameBufferSpecification = { 1600, 900, 1, Pitaya::GPU::PixelFormat::RGBA8,    Pitaya::GPU::PixelFormat::Invalid };
+		Pitaya::Core::SlotMap<Pitaya::Graphic::FrameBuffer>::Handle FinalFrameBufferHandle;
+		Pitaya::Graphic::FrameBufferSpecification FinalFrameBufferSpecification = { 1600, 900, 1, Pitaya::Graphic::PixelFormat::RGBA8,    Pitaya::Graphic::PixelFormat::Invalid };
 
 		Pitaya::Core::Color ClearColor = Pitaya::Core::Color::SkyBlue;
 		bool ClearDepth = true;
@@ -26,14 +26,14 @@ namespace Pitaya::Asset
     private:
         void Serialize(Pitaya::Serialize::SerializeContext& context) const override
         {
-            auto SerializeFrameBufferSpecification = [](Pitaya::Serialize::SerializeContext& context, const std::string& name, const Pitaya::GPU::FrameBufferSpecification& spec)
+            auto SerializeFrameBufferSpecification = [](Pitaya::Serialize::SerializeContext& context, const std::string& name, const Pitaya::Graphic::FrameBufferSpecification& spec)
                 {
                     auto& subContext = context.GetSubContext(name);
                     subContext.Write("Width", spec.Width);
                     subContext.Write("Height", spec.Height);
                     subContext.Write("Samples", spec.Samples);
-                    subContext.Write("ColorFormat", std::string(Pitaya::GPU::ToString(spec.ColorFormat)));
-                    subContext.Write("DepthFormat", std::string(Pitaya::GPU::ToString(spec.DepthFormat)));
+                    subContext.Write("ColorFormat", std::string(Pitaya::Graphic::ToString(spec.ColorFormat)));
+                    subContext.Write("DepthFormat", std::string(Pitaya::Graphic::ToString(spec.DepthFormat)));
                 };
             SerializeFrameBufferSpecification(context, "SceneSpec", SceneFrameBufferSpecification);
             SerializeFrameBufferSpecification(context, "PingPongSpec", PingPongFrameBufferSpecification);
@@ -46,7 +46,7 @@ namespace Pitaya::Asset
         }
         void Deserialize(const Pitaya::Serialize::DeserializeContext& context) override
         {
-            auto DeserializeFrameBufferSpecification = [](const Pitaya::Serialize::DeserializeContext& context, const std::string& name, Pitaya::GPU::FrameBufferSpecification& spec)
+            auto DeserializeFrameBufferSpecification = [](const Pitaya::Serialize::DeserializeContext& context, const std::string& name, Pitaya::Graphic::FrameBufferSpecification& spec)
                 {
                     if (context.HasSubContext(name))
                     {
@@ -55,8 +55,8 @@ namespace Pitaya::Asset
                         if (subContext.Read("Width", out_int)) { spec.Width = out_int; }
                         if (subContext.Read("Height", out_int)) { spec.Height = out_int; }
                         if (subContext.Read("Samples", out_int)) { spec.Samples = out_int; }
-                        if (subContext.Read("ColorFormat", out_fmt)) { spec.ColorFormat = Pitaya::GPU::ToEnum<Pitaya::GPU::PixelFormat>(out_fmt); }
-                        if (subContext.Read("DepthFormat", out_fmt)) { spec.DepthFormat = Pitaya::GPU::ToEnum<Pitaya::GPU::PixelFormat>(out_fmt); }
+                        if (subContext.Read("ColorFormat", out_fmt)) { spec.ColorFormat = Pitaya::Graphic::ToEnum<Pitaya::Graphic::PixelFormat>(out_fmt); }
+                        if (subContext.Read("DepthFormat", out_fmt)) { spec.DepthFormat = Pitaya::Graphic::ToEnum<Pitaya::Graphic::PixelFormat>(out_fmt); }
                     }
                 };
             DeserializeFrameBufferSpecification(context, "SceneSpec", SceneFrameBufferSpecification);

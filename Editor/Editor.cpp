@@ -43,7 +43,7 @@ void Pitaya::Editor::Editor::HookFunc::PostRendererRelease()
 {
 	Pitaya::Editor::Editor::Instance().Release_Main();
 }
-void Pitaya::Editor::Editor::HookFunc::PostRenderContextInitialized(Pitaya::Core::SlotMap<Pitaya::GPU::FrameBuffer>::Handle rtHandle)
+void Pitaya::Editor::Editor::HookFunc::PostRenderContextInitialized(Pitaya::Core::SlotMap<Pitaya::Graphic::FrameBuffer>::Handle rtHandle)
 {
 	PITAYA_CHECK(Pitaya::Editor::Editor::Instance().Initialize_Render(rtHandle))
 }
@@ -138,7 +138,7 @@ bool Pitaya::Editor::Editor::Initialize_Main(void* nativeWindow)
 	
 	return camera.Initialize_Main() && gui.Initialize_Main(nativeWindow);
 }
-bool Pitaya::Editor::Editor::Initialize_Render(Pitaya::Core::SlotMap<Pitaya::GPU::FrameBuffer>::Handle rtHandle)
+bool Pitaya::Editor::Editor::Initialize_Render(Pitaya::Core::SlotMap<Pitaya::Graphic::FrameBuffer>::Handle rtHandle)
 {
 	return camera.Initialize_Render() && gui.Initialize_Render(rtHandle, camera.renderTarget.FinalFrameBufferHandle);
 }

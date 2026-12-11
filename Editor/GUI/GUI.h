@@ -195,7 +195,7 @@ namespace Pitaya::Editor
 
 	private:
 		bool Initialize_Main(void* nativeWindow);
-		bool Initialize_Render(Pitaya::Core::SlotMap<Pitaya::GPU::FrameBuffer>::Handle gameRtHandle, Pitaya::Core::SlotMap<Pitaya::GPU::FrameBuffer>::Handle editorRtHandle);
+		bool Initialize_Render(Pitaya::Core::SlotMap<Pitaya::Graphic::FrameBuffer>::Handle gameRtHandle, Pitaya::Core::SlotMap<Pitaya::Graphic::FrameBuffer>::Handle editorRtHandle);
 		void Release_Main();
 		void Release_Render();
 

@@ -1,6 +1,6 @@
 #pragma once
 
-#include<GPU/Common/PixelFormat.h>
+#include<Graphic/Common/PixelFormat.h>
 #include<cstdint>
 
 namespace Pitaya::Asset
@@ -15,15 +15,15 @@ namespace Pitaya::Asset
 		Invalid
 	};
 
-	inline Pitaya::GPU::PixelFormat TextureUsageToPixelFormat(TextureUsage usage) noexcept
+	inline Pitaya::Graphic::PixelFormat TextureUsageToPixelFormat(TextureUsage usage) noexcept
 	{
 		switch (usage)
 		{
-			case TextureUsage::Color:	return Pitaya::GPU::PixelFormat::SRGB8_A8;
-			case TextureUsage::Linear:	return Pitaya::GPU::PixelFormat::RGBA8;
-			case TextureUsage::HDR:		return Pitaya::GPU::PixelFormat::RGBA16F;
-			case TextureUsage::Invalid:	return Pitaya::GPU::PixelFormat::Invalid;
-			default:					return Pitaya::GPU::PixelFormat::Invalid;
+			case TextureUsage::Color:	return Pitaya::Graphic::PixelFormat::SRGB8_A8;
+			case TextureUsage::Linear:	return Pitaya::Graphic::PixelFormat::RGBA8;
+			case TextureUsage::HDR:		return Pitaya::Graphic::PixelFormat::RGBA16F;
+			case TextureUsage::Invalid:	return Pitaya::Graphic::PixelFormat::Invalid;
+			default:					return Pitaya::Graphic::PixelFormat::Invalid;
 		}
 	}
 }

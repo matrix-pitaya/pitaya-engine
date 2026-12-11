@@ -1,5 +1,5 @@
 #include<Import/ShaderImporter/ShaderImporter.h>
-#include<GPU/Frontend/Shader/Shader.h>
+#include<Graphic/Frontend/Shader/Shader.h>
 #include<Core/Utils/File.h>
 #include<Log/Common/FuncTable.h>
 
@@ -23,7 +23,7 @@ bool Pitaya::Import::ShaderImporter::Import(Pitaya::Core::GUID guid, const std::
 	}
 
 	out.GUID = guid;
-	out.Type = Pitaya::GPU::Shader::VF;
+	out.Type = Pitaya::Graphic::Shader::VF;
 	return true;
 }
 bool Pitaya::Import::ShaderImporter::Import(Pitaya::Core::GUID guid, const std::filesystem::path& folder, const std::filesystem::path& vertexPath, const std::filesystem::path& fragmentPath, const std::filesystem::path& geometryPath, Pitaya::Import::ShaderImportResult& out)
@@ -51,7 +51,7 @@ bool Pitaya::Import::ShaderImporter::Import(Pitaya::Core::GUID guid, const std::
 	}
 
 	out.GUID = guid;
-	out.Type = Pitaya::GPU::Shader::VFG;
+	out.Type = Pitaya::Graphic::Shader::VFG;
 	return true;
 }
 

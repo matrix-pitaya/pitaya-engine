@@ -4,11 +4,11 @@
 #include<Core/Identifier/GUID.h>
 #include<Core/StateFlags/StateFlags.h>
 
-#include<GPU/Common/Identifier.h>
-#include<GPU/Common/MeshType.h>
-#include<GPU/Layout/BufferLayout.h>
-#include<GPU/Layout/BufferElement.h>
-#include<GPU/Frontend/Buffer/FrameBuffer.h>
+#include<Graphic/Common/Identifier.h>
+#include<Graphic/Common/MeshType.h>
+#include<Graphic/Layout/BufferLayout.h>
+#include<Graphic/Layout/BufferElement.h>
+#include<Graphic/Frontend/Buffer/FrameBuffer.h>
 #include<Asset/Common/Mesh.h>
 #include<Asset/Common/TextureUsage.h>
 
@@ -45,7 +45,7 @@ namespace Pitaya::Import
 		std::string VertexSource;
 		std::string FragmentSource;
 		std::string GeometrySource;
-		Pitaya::Core::StateFlags<Pitaya::GPU::ShaderType> Type = GPU::ShaderType::Empty;
+		Pitaya::Core::StateFlags<Pitaya::Graphic::ShaderType> Type = Graphic::ShaderType::Empty;
 		Pitaya::Core::GUID GUID;
 	};
 
@@ -73,7 +73,7 @@ namespace Pitaya::Import
 		bool IsValid = false;
 		bool HasBones = false; 
 
-		Pitaya::GPU::MeshType Type = Pitaya::GPU::MeshType::Unknwon;
+		Pitaya::Graphic::MeshType Type = Pitaya::Graphic::MeshType::Unknwon;
 
 		uint32_t SubMeshCount = 0;
 		std::vector<SubMeshPreloadResult> SubMeshPreloadResults;
@@ -88,7 +88,7 @@ namespace Pitaya::Import
 		Pitaya::Core::GUID GUID;
 		std::vector<float> Vertices;							//顶点数据 VertexBuffer
 		std::vector<uint32_t> Indices;							//索引数据 IndexBuffer
-		Pitaya::GPU::BufferLayout VertexLayout;					//顶点布局 VertexBuffer::SetLayout
+		Pitaya::Graphic::BufferLayout VertexLayout;					//顶点布局 VertexBuffer::SetLayout
 		std::vector<Pitaya::Asset::Mesh::SubMesh> SubMeshs;
 		std::vector<Pitaya::Core::GUID> MaterialGUIDs;
 		Pitaya::Core::AABB BoundingBox;
@@ -99,7 +99,7 @@ namespace Pitaya::Import
 		Pitaya::Core::GUID GUID;
 		std::vector<float> Vertices;
 		std::vector<uint32_t> Indices;
-		Pitaya::GPU::BufferLayout VertexLayout;
+		Pitaya::Graphic::BufferLayout VertexLayout;
 		std::vector<Pitaya::Asset::Mesh::SubMesh> SubMeshs;
 		std::vector<Pitaya::Core::GUID> MaterialGUIDs;
 		Pitaya::Core::AABB BoundingBox;

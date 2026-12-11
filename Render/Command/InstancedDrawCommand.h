@@ -2,7 +2,7 @@
 
 #include<Core/Container/SlotMap.h>
 #include<Render/Common/RenderCommandType.h>
-#include<GPU/Common/GPUObjectType.h>
+#include<Graphic/Common/GraphicResource.h>
 
 namespace Pitaya::Render
 {
@@ -10,8 +10,8 @@ namespace Pitaya::Render
     {
         inline static constexpr const RenderCommandType Type = RenderCommandType::InstanceDraw;
 
-        Pitaya::Core::SlotMap<Pitaya::GPU::VertexArray>::Handle VertexArrayHandle;
-        Pitaya::Core::SlotMap<Pitaya::GPU::Shader>::Handle ShaderHandle;
+        Pitaya::Core::SlotMap<Pitaya::Graphic::VertexArray>::Handle VertexArrayHandle;
+        Pitaya::Core::SlotMap<Pitaya::Graphic::Shader>::Handle ShaderHandle;
 
         //渲染状态
         bool DepthTest = true;

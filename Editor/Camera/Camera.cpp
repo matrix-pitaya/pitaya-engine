@@ -2,7 +2,7 @@
 #include<Asset/Common/FuncTable.h>
 #include<Input/Common/FuncTable.h>
 #include<Time/Common/FuncTable.h>
-#include<GPU/Common/FuncTable.h>
+#include<Graphic/Common/FuncTable.h>
 #include<Core/Utils/File.h>
 #include<thread>
 
@@ -32,10 +32,10 @@ void Pitaya::Editor::Camera::Release_Main()
 bool Pitaya::Editor::Camera::Initialize_Render()
 {
 	while (!falg.load(std::memory_order_acquire)) { std::this_thread::yield(); }
-	renderTarget.SceneFrameBufferHandle = Pitaya::GPU::CreateFrameBuffer(renderTarget.SceneFrameBufferSpecification);
-	renderTarget.PingPongFrameBufferHandles[0] = Pitaya::GPU::CreateFrameBuffer(renderTarget.PingPongFrameBufferSpecification);
-	renderTarget.PingPongFrameBufferHandles[1] = Pitaya::GPU::CreateFrameBuffer(renderTarget.PingPongFrameBufferSpecification);
-	renderTarget.FinalFrameBufferHandle = Pitaya::GPU::CreateFrameBuffer(renderTarget.FinalFrameBufferSpecification);
+	renderTarget.SceneFrameBufferHandle = Pitaya::Graphic::CreateFrameBuffer(renderTarget.SceneFrameBufferSpecification);
+	renderTarget.PingPongFrameBufferHandles[0] = Pitaya::Graphic::CreateFrameBuffer(renderTarget.PingPongFrameBufferSpecification);
+	renderTarget.PingPongFrameBufferHandles[1] = Pitaya::Graphic::CreateFrameBuffer(renderTarget.PingPongFrameBufferSpecification);
+	renderTarget.FinalFrameBufferHandle = Pitaya::Graphic::CreateFrameBuffer(renderTarget.FinalFrameBufferSpecification);
 	falg.store(false, std::memory_order_release);
 	return true;
 }

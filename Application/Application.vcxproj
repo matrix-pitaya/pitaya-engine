@@ -111,7 +111,7 @@
       <SubSystem>Windows</SubSystem>
       <GenerateDebugInformation>true</GenerateDebugInformation>
       <AdditionalLibraryDirectories>$(SolutionDir)thirdparty\ASSIMP\lib\;$(SolutionDir)thirdparty\GLEW\lib\Release\x64\;$(SolutionDir)thirdparty\GLFW\lib\;$(SolutionDir)thirdparty\bullet\lib\;$(SolutionDir)thirdparty\yaml\lib\;$(SolutionDir)thirdparty\mimalloc\lib\;$(SolutionDir)thirdparty\eastl\lib\;$(SolutionDir)library\$(Platform)\$(Configuration)\;%(AdditionalLibraryDirectories)</AdditionalLibraryDirectories>
-      <AdditionalDependencies>mimalloc.dll.lib;glew32s.lib;glfw3.lib;Opengl32.lib;EASTL.lib;assimp-vc143-mt.lib;BulletCollision.lib;BulletDynamics.lib;LinearMath.lib;yaml-cpp.lib;Core.lib;Context.lib;Serialize.lib;Import.lib;Time.lib;Log.lib;Thread.lib;Event.lib;Input.lib;Task.lib;Config.lib;GPU.lib;Asset.lib;Physics.lib;Render.lib;Window.lib;Profiler.lib;Script.lib;Game.lib;Project.lib;Editor.lib;Engine.lib;%(AdditionalDependencies)</AdditionalDependencies>
+      <AdditionalDependencies>mimalloc.dll.lib;glew32s.lib;glfw3.lib;Opengl32.lib;EASTL.lib;assimp-vc143-mt.lib;BulletCollision.lib;BulletDynamics.lib;LinearMath.lib;yaml-cpp.lib;Core.lib;Context.lib;Serialize.lib;Import.lib;Time.lib;Log.lib;Thread.lib;Event.lib;Input.lib;Task.lib;Config.lib;Graphic.lib;Asset.lib;Physics.lib;Render.lib;Window.lib;Profiler.lib;Script.lib;Game.lib;Project.lib;Editor.lib;Engine.lib;%(AdditionalDependencies)</AdditionalDependencies>
       <IgnoreSpecificDefaultLibraries>
       </IgnoreSpecificDefaultLibraries>
       <DelayLoadDLLs>%(DelayLoadDLLs)</DelayLoadDLLs>
@@ -162,7 +162,7 @@
       <SubSystem>Windows</SubSystem>
       <GenerateDebugInformation>true</GenerateDebugInformation>
       <AdditionalLibraryDirectories>$(SolutionDir)thirdparty\ASSIMP\lib\;$(SolutionDir)thirdparty\GLEW\lib\Release\x64\;$(SolutionDir)thirdparty\GLFW\lib\;$(SolutionDir)thirdparty\bullet\lib\;$(SolutionDir)thirdparty\yaml\lib\;$(SolutionDir)thirdparty\mimalloc\lib\;$(SolutionDir)thirdparty\eastl\lib\;$(SolutionDir)library\$(Platform)\$(Configuration)\;%(AdditionalLibraryDirectories)</AdditionalLibraryDirectories>
-      <AdditionalDependencies>mimalloc.dll.lib;glew32s.lib;glfw3.lib;Opengl32.lib;EASTL.lib;assimp-vc143-mt.lib;BulletCollision.lib;BulletDynamics.lib;LinearMath.lib;yaml-cpp.lib;Core.lib;Context.lib;Serialize.lib;Import.lib;Time.lib;Log.lib;Thread.lib;Event.lib;Input.lib;Task.lib;Config.lib;GPU.lib;Asset.lib;Physics.lib;Render.lib;Window.lib;Profiler.lib;Script.lib;Game.lib;Project.lib;Editor.lib;Engine.lib;%(AdditionalDependencies)</AdditionalDependencies>
+      <AdditionalDependencies>mimalloc.dll.lib;glew32s.lib;glfw3.lib;Opengl32.lib;EASTL.lib;assimp-vc143-mt.lib;BulletCollision.lib;BulletDynamics.lib;LinearMath.lib;yaml-cpp.lib;Core.lib;Context.lib;Serialize.lib;Import.lib;Time.lib;Log.lib;Thread.lib;Event.lib;Input.lib;Task.lib;Config.lib;Graphic.lib;Asset.lib;Physics.lib;Render.lib;Window.lib;Profiler.lib;Script.lib;Game.lib;Project.lib;Editor.lib;Engine.lib;%(AdditionalDependencies)</AdditionalDependencies>
       <IgnoreSpecificDefaultLibraries>
       </IgnoreSpecificDefaultLibraries>
       <DelayLoadDLLs>%(DelayLoadDLLs)</DelayLoadDLLs>
