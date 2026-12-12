@@ -13,7 +13,7 @@
 #include<Render/Frontend/Renderer.h>
 #include<Render/RenderPipeline.h>
 #include<Asset/AssetHub.h>
-#include<Script/ScriptRuntime.h>
+#include<Runtime/Frontend/VirtualMachine.h>
 #include<Game/GameWorld.h>
 #include<Game/Scene/Scene.h>
 #include<Game/Component/Transform.h>
@@ -37,6 +37,10 @@ namespace
     float ENGINE_CALL Ondelta() noexcept
     {
         return Pitaya::Engine::Context::Instance().GetModule<Pitaya::Time::Chronometer>()->Getdelta();
+    }
+    float ENGINE_CALL OnFixedDelta() noexcept
+    {
+        return Pitaya::Physics::PhysicsSimulator::FixedTimestep;
     }
     float ENGINE_CALL OnUnscaledDelta() noexcept
     {
@@ -438,6 +442,7 @@ bool Pitaya::Engine::Engine::Initialize()
 #pragma region Time
 		// inject time functables
         this->funcTables.Chronometer.Ondelta = Ondelta;
+        this->funcTables.Chronometer.OnFixedDelta = OnFixedDelta;
         this->funcTables.Chronometer.OnUnscaledDelta = OnUnscaledDelta;
         this->funcTables.Chronometer.OnTimeScale = OnTimeScale;
         this->funcTables.Chronometer.OnFramerate = OnFramerate;
@@ -579,26 +584,14 @@ bool Pitaya::Engine::Engine::Initialize()
         if (!this->modules.Window.Create()) { throw std::runtime_error("Engine [Module] [Window] Create Fail!"); }
         if (!this->modules.PhysicsSimulator.Create()) { throw std::runtime_error("Engine [Module] [PhysicsSimulator] Create Fail!"); }
         if (!this->modules.GameWorld.Create()) { throw std::runtime_error("Engine [Module] [GameWorld] Create Fail!"); }
-        if (!this->modules.ScriptRuntime.Create()) { throw std::runtime_error("Engine [Module] [ScriptRuntime] Create Fail!"); }
+        if (!this->modules.VirtualMachine.Create()) { throw std::runtime_error("Engine [Module] [VirtualMachine] Create Fail!"); }
     } while (false);
     
     // verify modules
-    do
-    {
-        if (!this->modules.Configurator) { throw std::runtime_error("Engine [Module] Miss [Configurator]!"); }
-        if (!this->modules.EventDispatcher) { throw std::runtime_error("Engine [Module] Miss [EventDispatcher]!"); }
-        if (!this->modules.InputMonitor) { throw std::runtime_error("Engine [Module] Miss [InputMonitor]!"); }
-        if (!this->modules.ThreadTracker) { throw std::runtime_error("Engine [Module] Miss [ThreadTracker]!"); }
-        if (!this->modules.Logger) { throw std::runtime_error("Engine [Module] Miss [Logger]!"); }
-        if (!this->modules.TaskScheduler) { throw std::runtime_error("Engine [Module] Miss [TaskScheduler]!"); }
-        if (!this->modules.AssetHub) { throw std::runtime_error("Engine [Module] Miss [AssetHub]!"); }
-        if (!this->modules.PhysicsSimulator) { throw std::runtime_error("Engine [Module] Miss [PhysicsSimulator]!"); }
-        if (!this->modules.RHIDevice) { throw std::runtime_error("Engine [Module] Miss [RHIDevice]!"); }
-        if (!this->modules.Window) { throw std::runtime_error("Engine [Module] Miss [Window]!"); }
-        if (!this->modules.Renderer) { throw std::runtime_error("Engine [Module] Miss [Renderer]!"); }
-        if (!this->modules.Chronometer) { throw std::runtime_error("Engine [Module] Miss [Chronometer]!"); }
-        if (!this->modules.RenderPipeline) { throw std::runtime_error("Engine [Module] Miss [RenderPipeline]!"); }
-    } while (false);
+#define MODULE(Namespace, Type) \
+    if (!this->modules.Type) { throw std::runtime_error("Engine [Module] Miss [" #Type "]!"); }
+#include<Context/Common/ModuleList.inc>
+#undef MODULE
 
     // initialize modules
     do
@@ -611,14 +604,17 @@ bool Pitaya::Engine::Engine::Initialize()
         if (!this->modules.TaskScheduler.Initialize()) { throw std::runtime_error("Engine [TaskScheduler] Module Initialize Fail!"); }
         if (!this->modules.AssetHub.Initialize()) { throw std::runtime_error("Engine [AssetHub] Module Initialize Fail!"); }
         if (!this->modules.GameWorld.Initialize()) { throw std::runtime_error("Engine [GameWorld] Module Initialize Fail!"); }
-        //if (!this->modules.ScriptRuntime.Initialize()) { throw std::runtime_error("Engine [ScriptRuntime] Module Initialize Fail!"); }
         if (!this->modules.RHIDevice.Initialize()) { throw std::runtime_error("Engine [RHIDevice] Module Initialize Fail!"); }
         if (!this->modules.Window.Initialize(this->modules.Configurator->GetWindowWidth(), this->modules.Configurator->GetWindowHeight(), this->modules.Configurator->GetWindowName().data())) { throw std::runtime_error("Engine [Window] Module Initialize Fail!"); }
         if (!this->modules.RenderPipeline.Initialize()) { throw std::runtime_error("[RenderPipeline] Module Initialize Fail!"); }
         if (!this->modules.Renderer.Initialize(this->modules.Window->GetNativeWindow())) { throw std::runtime_error("[Renderer] Module Initialize Fail!"); }
         if (!this->modules.PhysicsSimulator.Initialize()) { throw std::runtime_error("Engine [PhysicsSimulator] Module Initialize Fail!"); }
         if (!this->modules.Chronometer.Initialize()) { throw std::runtime_error("Engine [Chronometer] Module Initialize Fail!"); }
+        if (!this->modules.VirtualMachine.Initialize()) { throw std::runtime_error("Engine [VirtualMachine] Module Initialize Fail!"); }
     } while (false);
+
+    if (INVOKE_SHOULDRUNGAMEPLAY_HOOK)
+        this->modules.VirtualMachine->HandlePlayModeRequest(Pitaya::Core::PassKey<Pitaya::Engine::Engine>(), Pitaya::Engine::PlayModeRequest::Play);
 
     return true;
 }
@@ -637,18 +633,30 @@ void Pitaya::Engine::Engine::BeginFrame()
     this->modules.Window->PollEvents(Pitaya::Core::PassKey<Pitaya::Engine::Engine>());
     this->modules.InputMonitor->UpdateSnapshots(Pitaya::Core::PassKey<Pitaya::Engine::Engine>());
     this->modules.TaskScheduler->TuneThreadPool(Pitaya::Core::PassKey<Pitaya::Engine::Engine>());
+
+    // handling engine play mode request
+    const auto request = INVOKE_TAKEPLAYMODEREQUEST_HOOK;
+    if (request != Pitaya::Engine::PlayModeRequest::None)
+    {
+        const bool success = this->modules.VirtualMachine->HandlePlayModeRequest(Pitaya::Core::PassKey<Pitaya::Engine::Engine>(), request);
+        INVOKE_COMPLETEPLAYMODEREQUEST_HOOK(request, success)
+    }
+
+    if (INVOKE_SHOULDRUNGAMEPLAY_HOOK)
+        this->modules.VirtualMachine->InvokeFrameCallback(Pitaya::Core::PassKey<Pitaya::Engine::Engine>(),
+            Pitaya::Runtime::VirtualMachine::Callback::BeginFrame);
 }
 void Pitaya::Engine::Engine::FixedUpdate()
 {
-    const bool simulate = INVOKE_SHOULDPHYSICSSTEP_HOOK;
-    if (simulate)
+    const bool shouldRunGameplay = INVOKE_SHOULDRUNGAMEPLAY_HOOK;
+    if (shouldRunGameplay)
         INVOKE_PREFIXEDUPDATE_HOOK
 
     if (auto* scene = this->modules.GameWorld->GetActiveScene())
     {
         auto& ecs = scene->ECS;
         // root transforms are already in physics world space.
-        const auto submitBody = [this, simulate](entt::entity entity, const Pitaya::Game::Transform& transform,
+        const auto submitBody = [this, shouldRunGameplay](entt::entity entity, const Pitaya::Game::Transform& transform,
             const Pitaya::Game::RigidBody* rigidBody, const Pitaya::Game::BoxCollider* collider)
         {
             Pitaya::Physics::BodyDescription description;
@@ -678,7 +686,7 @@ void Pitaya::Engine::Engine::FixedUpdate()
                 description.InitialLinearVelocity = rigidBody->GetInitialLinearVelocity();
                 description.InitialAngularVelocity = rigidBody->GetInitialAngularVelocity();
             }
-            this->modules.PhysicsSimulator->SubmitBody(entt::to_integral(entity), description, simulate);
+            this->modules.PhysicsSimulator->SubmitBody(Pitaya::Core::PassKey<Pitaya::Engine::Engine>(), entt::to_integral(entity), description, shouldRunGameplay);
         };
 
         for (auto [entity, transform, rigidBody] : ecs.GetView<Pitaya::Game::Transform, Pitaya::Game::RigidBody>(
@@ -694,14 +702,24 @@ void Pitaya::Engine::Engine::FixedUpdate()
         }
     }
 
-    this->modules.PhysicsSimulator.FixedUpdate(simulate);
+    const auto scheduledSteps = this->modules.PhysicsSimulator.FixedUpdate(shouldRunGameplay);
+    if (shouldRunGameplay)
+    {
+        for (uint32_t step = 0; step < scheduledSteps; ++step)
+        {
+            this->modules.VirtualMachine->InvokeFrameCallback(Pitaya::Core::PassKey<Pitaya::Engine::Engine>(),
+                Pitaya::Runtime::VirtualMachine::Callback::FixedUpdate);
+        }
+    }
 }
 void Pitaya::Engine::Engine::Update()
 {
     // invoke pre-update hook
     INVOKE_PREUPDATE_HOOK
 
-	// invoke update
+    if (INVOKE_SHOULDRUNGAMEPLAY_HOOK)
+        this->modules.VirtualMachine->InvokeFrameCallback(Pitaya::Core::PassKey<Pitaya::Engine::Engine>(),
+            Pitaya::Runtime::VirtualMachine::Callback::Update);
 }
 void Pitaya::Engine::Engine::LateUpdate()
 {
@@ -712,12 +730,12 @@ void Pitaya::Engine::Engine::LateUpdate()
     if (auto* scene = this->modules.GameWorld->GetActiveScene())
     {
         auto& ecs = scene->ECS;
-        const auto poses = this->modules.PhysicsSimulator->ReadBodyTransforms();
+        const auto poses = this->modules.PhysicsSimulator->ReadBodyTransforms(Pitaya::Core::PassKey<Pitaya::Engine::Engine>());
         auto view = ecs.GetView<Pitaya::Game::Transform>(entt::exclude<Pitaya::Game::Disabled, Pitaya::Game::Parent>);
         for (auto [entity, rigidBody] : ecs.GetView<Pitaya::Game::RigidBody>().each())
         {
             rigidBody.SetNativeBodyHandle(view.contains(entity)
-                ? this->modules.PhysicsSimulator->GetBodyHandle(entt::to_integral(entity))
+                ? this->modules.PhysicsSimulator->GetBodyHandle(Pitaya::Core::PassKey<Pitaya::Engine::Engine>(), entt::to_integral(entity))
                 : Pitaya::Core::SlotMap<Pitaya::Physics::PhysicsBody>::Handle());
         }
         for (const auto& pose : poses)
@@ -737,6 +755,10 @@ void Pitaya::Engine::Engine::LateUpdate()
     }
 
 	// invoke late-update
+    if (INVOKE_SHOULDRUNGAMEPLAY_HOOK)
+        this->modules.VirtualMachine->InvokeFrameCallback(Pitaya::Core::PassKey<Pitaya::Engine::Engine>(),
+            Pitaya::Runtime::VirtualMachine::Callback::LateUpdate);
+
     this->modules.GameWorld.LateUpdate();
 }
 void Pitaya::Engine::Engine::Render()
@@ -824,6 +846,10 @@ void Pitaya::Engine::Engine::EndFrame()
     INVOKE_PREENDFRAME_HOOK
 
 	// invoke end-frame
+    if (INVOKE_SHOULDRUNGAMEPLAY_HOOK)
+        this->modules.VirtualMachine->InvokeFrameCallback(Pitaya::Core::PassKey<Pitaya::Engine::Engine>(),
+            Pitaya::Runtime::VirtualMachine::Callback::EndFrame);
+
     this->modules.GameWorld.EndFrame();
 }
 void Pitaya::Engine::Engine::FrameSync()
@@ -836,11 +862,11 @@ void Pitaya::Engine::Engine::Release()
     // release modules
     do
     {
+        this->modules.VirtualMachine.Release();
         this->modules.Configurator.Release();
         this->modules.Chronometer.Release();
         this->modules.InputMonitor.Release();
         this->modules.GameWorld.Release();
-        //this->modules.ScriptRuntime.Release();
         this->modules.PhysicsSimulator.Release();
         this->modules.TaskScheduler.Release();
         this->modules.RHIDevice.Release();
@@ -856,7 +882,7 @@ void Pitaya::Engine::Engine::Release()
     // destroy modules
     do
     {
-        this->modules.ScriptRuntime.Destroy();
+        this->modules.VirtualMachine.Destroy();
         this->modules.GameWorld.Destroy();
         this->modules.Chronometer.Destroy();
         this->modules.InputMonitor.Destroy();

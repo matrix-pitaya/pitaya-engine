@@ -60,6 +60,9 @@
     <ClInclude Include="Common\Lifecycle.h">
       <Filter>头文件</Filter>
     </ClInclude>
+    <ClInclude Include="Common\PlayModeRequest.h">
+      <Filter>头文件</Filter>
+    </ClInclude>
     <ClInclude Include="API\def.h">
       <Filter>头文件</Filter>
     </ClInclude>

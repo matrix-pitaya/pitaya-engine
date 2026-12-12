@@ -1,6 +1,7 @@
 #pragma once
 
 #include<Hook/Hook.h>
+#include<Engine/Common/PlayModeRequest.h>
 #include<Core/PassKey/PassKey.h>
 #include<Core/Container/SlotMap.h>
 #include<Log/Common/LogLevel.h>
@@ -33,8 +34,10 @@ namespace Pitaya::Engine
 	extern "C" ENGINE_API extern Hook<bool(ENGINE_CALL)()> Global_ShouldSubmitSceneCameraPass_Hook;
 	extern "C" ENGINE_API extern Hook<bool(ENGINE_CALL)()> Global_TerminateRenderPipelineSubmitFinalBlit_Hook;
 
-	//Physics
-	extern "C" ENGINE_API extern Hook<bool(ENGINE_CALL)()> Global_ShouldPhysicsStep_Hook;
+	//Play mode
+	extern "C" ENGINE_API extern Hook<PlayModeRequest(ENGINE_CALL)()> Global_TakePlayModeRequest_Hook;
+	extern "C" ENGINE_API extern Hook<void(ENGINE_CALL)(PlayModeRequest, bool)> Global_CompletePlayModeRequest_Hook;
+	extern "C" ENGINE_API extern Hook<bool(ENGINE_CALL)()> Global_ShouldRunGameplay_Hook;
 
 	//Time
 	extern "C" ENGINE_API extern Hook<void(ENGINE_CALL)()> Global_PostChronometerTick_Hook;

@@ -117,7 +117,7 @@ Project("{8BC9CEB8-8B4A-11D0-8D11-00A0C91BC942}") = "Game", "Game\Game.vcxproj",
 		{24E7FCFD-FA4D-4A43-91B1-FA63DDB819F8} = {24E7FCFD-FA4D-4A43-91B1-FA63DDB819F8}
 	EndProjectSection
 EndProject
-Project("{8BC9CEB8-8B4A-11D0-8D11-00A0C91BC942}") = "Script", "Script\Script.vcxproj", "{5F20E57D-3821-4462-BF9A-65A4C8673B04}"
+Project("{8BC9CEB8-8B4A-11D0-8D11-00A0C91BC942}") = "Runtime", "Runtime\Runtime.vcxproj", "{5F20E57D-3821-4462-BF9A-65A4C8673B04}"
 	ProjectSection(ProjectDependencies) = postProject
 		{24E7FCFD-FA4D-4A43-91B1-FA63DDB819F8} = {24E7FCFD-FA4D-4A43-91B1-FA63DDB819F8}
 	EndProjectSection
@@ -125,6 +125,8 @@ EndProject
 Project("{8BC9CEB8-8B4A-11D0-8D11-00A0C91BC942}") = "Hook", "Hook\Hook.vcxproj", "{D0A5DF8F-1D86-4C60-9784-D84706BBA43F}"
 EndProject
 Project("{8BC9CEB8-8B4A-11D0-8D11-00A0C91BC942}") = "Plugin", "Plugin\Plugin.vcxproj", "{77D04749-3226-404C-9268-40B22481AD2A}"
+EndProject
+Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "GameLogic", "GameLogic\GameLogic.csproj", "{61ED30B5-5BCB-4D4D-8C8D-29A09308BB14}"
 EndProject
 Global
 	GlobalSection(SolutionConfigurationPlatforms) = preSolution
@@ -318,6 +320,12 @@ Global
 		{77D04749-3226-404C-9268-40B22481AD2A}.Release|x64.Build.0 = Release|x64
 		{77D04749-3226-404C-9268-40B22481AD2A}.Release|x86.ActiveCfg = Release|Win32
 		{77D04749-3226-404C-9268-40B22481AD2A}.Release|x86.Build.0 = Release|Win32
+		{61ED30B5-5BCB-4D4D-8C8D-29A09308BB14}.Debug|x64.ActiveCfg = Debug|Any CPU
+		{61ED30B5-5BCB-4D4D-8C8D-29A09308BB14}.Debug|x64.Build.0 = Debug|Any CPU
+		{61ED30B5-5BCB-4D4D-8C8D-29A09308BB14}.Debug|x86.ActiveCfg = Debug|Any CPU
+		{61ED30B5-5BCB-4D4D-8C8D-29A09308BB14}.Release|x64.ActiveCfg = Release|Any CPU
+		{61ED30B5-5BCB-4D4D-8C8D-29A09308BB14}.Release|x64.Build.0 = Release|Any CPU
+		{61ED30B5-5BCB-4D4D-8C8D-29A09308BB14}.Release|x86.ActiveCfg = Release|Any CPU
 	EndGlobalSection
 	GlobalSection(SolutionProperties) = preSolution
 		HideSolutionNode = FALSE

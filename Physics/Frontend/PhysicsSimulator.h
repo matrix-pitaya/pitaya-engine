@@ -2,6 +2,7 @@
 
 #include<Core/Allocate/Allocate.h>
 #include<Core/Container/SlotMap.h>
+#include<Core/PassKey/PassKey.h>
 #include<Core/Storage/Storage.h>
 #include<Core/Thread/Thread.h>
 
@@ -62,9 +63,9 @@ namespace Pitaya::Physics
             {
                 physicsSimulator->Release();
             }
-            static void FixedUpdate(PhysicsSimulator* physicsSimulator, bool simulate)
+            static uint32_t FixedUpdate(PhysicsSimulator* physicsSimulator, bool simulate)
             {
-                physicsSimulator->FixedUpdate(simulate);
+                return physicsSimulator->FixedUpdate(simulate);
             }
         };
 
@@ -418,7 +419,7 @@ namespace Pitaya::Physics
                     if (pending == pendingBodyKeys.end())
                     {
                         if (result.Handle)
-                            simulator->Submit(DestroyBodyCommand{ result.Handle });
+                            simulator->physicsPacket.PushCommand(DestroyBodyCommand{ result.Handle });
 
                         continue;
                     }
@@ -561,7 +562,7 @@ namespace Pitaya::Physics
             wasSimulating = false;
             accumulator = 0.0f;
         }
-        inline void FixedUpdate(bool simulate)
+        inline uint32_t FixedUpdate(bool simulate)
         {
             // update the physics simulation
             bodyRegistry.FinishFrame(physicsPacket);
@@ -574,12 +575,14 @@ namespace Pitaya::Physics
             wasSimulating = simulate;
 
 			// notify the physics thread to execute any pending steps.
+            uint32_t scheduledSteps = 0;
             {
                 std::scoped_lock lock(mutex);
 
                 if (!simulate)
                     pendingSteps = 0;
 
+                const uint32_t previousPendingSteps = pendingSteps;
                 while (accumulator >= FixedTimestep && pendingSteps < MaxFixedUpdateExecuteTimes - (stepInProgress ? 1 : 0))
                 {
                     ++pendingSteps;
@@ -592,9 +595,12 @@ namespace Pitaya::Physics
 
                 physicsPacket.FlushCommands();
                 if (!physicsPacket.HasPendingCommands() && pendingSteps == 0)
-                    return;
+                    return 0;
+
+                scheduledSteps = pendingSteps - previousPendingSteps;
             }
             condition.notify_one();
+            return scheduledSteps;
         }
 
     private:
@@ -665,25 +671,25 @@ namespace Pitaya::Physics
         }
 
     public:
-        inline void Submit(const CreateBodyCommand& command)
+        inline void Submit(Pitaya::Core::PassKey<Pitaya::Engine::Engine>, const CreateBodyCommand& command)
         {
             physicsPacket.PushCommand(command, false);
         }
-        inline void Submit(const DestroyBodyCommand& command)
+        inline void Submit(Pitaya::Core::PassKey<Pitaya::Engine::Engine>, const DestroyBodyCommand& command)
         {
             physicsPacket.PushCommand(command);
         }
-        inline void Submit(const SetTransformCommand& command)
+        inline void Submit(Pitaya::Core::PassKey<Pitaya::Engine::Engine>, const SetTransformCommand& command)
         {
             physicsPacket.PushCommand(command);
         }
-        inline void SubmitBody(uint64_t key, const BodyDescription& description, bool simulate)
+        inline void SubmitBody(Pitaya::Core::PassKey<Pitaya::Engine::Engine>, uint64_t key, const BodyDescription& description, bool simulate)
         {
             bodyRegistry.SubmitBody(physicsPacket, key, description, simulate);
         }
 
     public:
-        inline void ReadResults(PhysicsSnapshot& snapshot, std::vector<PhysicsBodyCreateResult>& creates)
+        inline void ReadResults(Pitaya::Core::PassKey<Pitaya::Engine::Engine>, PhysicsSnapshot& snapshot, std::vector<PhysicsBodyCreateResult>& creates)
         {
             creates.clear();
             std::scoped_lock readLock(snapshotReadMutex);
@@ -702,11 +708,11 @@ namespace Pitaya::Physics
             snapshot.StepCompletionTime = latest.StepCompletionTime;
             snapshot.StepSequence = latest.StepSequence;
         }
-        inline Pitaya::Core::SlotMap<Pitaya::Physics::PhysicsBody>::Handle GetBodyHandle(uint64_t key) const
+        inline Pitaya::Core::SlotMap<Pitaya::Physics::PhysicsBody>::Handle GetBodyHandle(Pitaya::Core::PassKey<Pitaya::Engine::Engine>, uint64_t key) const
         {
             return bodyRegistry.GetBodyHandle(key);
         }
-        inline std::span<const BodyPose> ReadBodyTransforms()
+        inline std::span<const BodyPose> ReadBodyTransforms(Pitaya::Core::PassKey<Pitaya::Engine::Engine>)
         {
             std::unique_lock readLock(snapshotReadMutex, std::try_to_lock);
             if (!readLock.owns_lock())

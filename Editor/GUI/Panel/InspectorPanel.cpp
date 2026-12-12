@@ -1,5 +1,6 @@
 #include<Editor/GUI/Panel/InspectorPanel.h>
 #include<Editor/Editor.h>
+#include<Core/Utils/String.h>
 #include<Game/Component/Metadata.h>
 #include<Game/Component/Transform.h>
 #include<Game/Component/MeshRenderer.h>
@@ -742,21 +743,17 @@ namespace
         DrawComponentUI<Pitaya::Game::Script>(e, ICON_FA_FILE_CODE " Script",
             [](Pitaya::Game::Scene*, Pitaya::Game::Script* script)
             {
-                int scriptIndex = 0;
-                for (const auto& scriptInstance : script->GetScriptInstance())
-                {
-                    ImGui::PushID(scriptIndex);
-                    ImGuiTreeNodeFlags flags = ImGuiTreeNodeFlags_Framed | ImGuiTreeNodeFlags_DefaultOpen;
+                char classNameBuffer[Pitaya::Game::Script::MAX_STR_SIZE] = {};
+                Pitaya::Core::CopyStringToCharArray(script->GetScriptTypeName(), classNameBuffer);
 
-                    if (ImGui::TreeNodeEx("##ScriptInstanceNode", flags, "%s %s", ICON_FA_CODE, scriptInstance.ClassName.data()))
-                    {
-                        ImGui::TextDisabled("Serialization not implemented yet...");
-                        ImGui::TreePop();
-                    }
-                    ImGui::Spacing();
-                    ImGui::PopID();
-                    scriptIndex++;
-                }
+                ImGui::PushID(script);
+                ImGui::AlignTextToFramePadding();
+                ImGui::TextUnformatted("Type");
+                ImGui::SameLine();
+                ImGui::SetNextItemWidth(-1.0f);
+                if (ImGui::InputTextWithHint("##Type", "Namespace.ClassName", classNameBuffer, sizeof(classNameBuffer)))
+                    script->SetScriptTypeName(classNameBuffer);
+                ImGui::PopID();
             });
     }
     inline constexpr const auto ComponentItems = std::to_array<ComponentItem>({

@@ -1,5 +1,5 @@
 #include<Editor/GUI/GUI.h>
-#include<Editor/Common/EngineState.h>
+#include<Editor/Common/PlayMode.h>
 #include<Editor/GUI/ImGui/imgui.h>
 #include<Editor/GUI/ImGui/imgui_internal.h>
 #include<Editor/GUI/IconFontCppHeaders/IconsFontAwesome6.h>
@@ -514,31 +514,35 @@ void Pitaya::Editor::GUI::DrawToolbar()
 
 	auto& stateMachine = Pitaya::Editor::Editor::Instance().GetStateMachine();
 
-	//Play / Stop 按钮
-	bool isPlaying = (stateMachine.GetCurrentState() == EngineState::Play);
-	ImGui::PushStyleColor(ImGuiCol_Button, isPlaying ? toolActiveBg : bgNormal);
-	ImGui::PushStyleColor(ImGuiCol_ButtonHovered, isPlaying ? toolHoverBg : bgHover);
-	ImGui::PushStyleColor(ImGuiCol_ButtonActive, isPlaying ? toolActiveBg : bgActiveClick);
+	const auto playMode = stateMachine.GetPlayMode();
+	const bool inPlayMode = playMode != PlayMode::Edit;
+	const bool isPaused = playMode == PlayMode::Paused;
 
-	if (ImGui::Button(isPlaying ? ICON_FA_STOP : ICON_FA_PLAY, btnSize))
+	//Play / Stop 按钮
+	ImGui::PushStyleColor(ImGuiCol_Button, inPlayMode ? toolActiveBg : bgNormal);
+	ImGui::PushStyleColor(ImGuiCol_ButtonHovered, inPlayMode ? toolHoverBg : bgHover);
+	ImGui::PushStyleColor(ImGuiCol_ButtonActive, inPlayMode ? toolActiveBg : bgActiveClick);
+
+	if (ImGui::Button(inPlayMode ? ICON_FA_STOP : ICON_FA_PLAY, btnSize))
 	{
-		stateMachine.SwitchState(stateMachine.GetCurrentState() == EngineState::Edit ? EngineState::Play : EngineState::Edit);
-		context.ToolState.IsPaused = false;
+		stateMachine.RequestPlayMode(inPlayMode ? Pitaya::Engine::PlayModeRequest::Stop : Pitaya::Engine::PlayModeRequest::Play);
 	}
-	if (ImGui::IsItemHovered()) { ImGui::SetTooltip(isPlaying ? "Stop" : "Play"); }
+	if (ImGui::IsItemHovered()) { ImGui::SetTooltip(inPlayMode ? "Stop" : "Play"); }
 	ImGui::PopStyleColor(3);
 	ImGui::SameLine();
 
 	//禁用态逻辑 (未播放时不可暂停和单步)
-	bool canPauseOrStep = (stateMachine.GetCurrentState() == EngineState::Play);
-	if (!canPauseOrStep) { ImGui::BeginDisabled(); }
+	if (!inPlayMode) { ImGui::BeginDisabled(); }
 
 	//Pause 按钮
-	ImGui::PushStyleColor(ImGuiCol_Button, context.ToolState.IsPaused ? toolActiveBg : bgNormal);
-	ImGui::PushStyleColor(ImGuiCol_ButtonHovered, context.ToolState.IsPaused ? toolHoverBg : bgHover);
-	ImGui::PushStyleColor(ImGuiCol_ButtonActive, context.ToolState.IsPaused ? toolActiveBg : bgActiveClick);
-	if (ImGui::Button(ICON_FA_PAUSE, btnSize)) { context.ToolState.IsPaused = !context.ToolState.IsPaused; }
-	if (ImGui::IsItemHovered()) { ImGui::SetTooltip("Pause"); }
+	ImGui::PushStyleColor(ImGuiCol_Button, isPaused ? toolActiveBg : bgNormal);
+	ImGui::PushStyleColor(ImGuiCol_ButtonHovered, isPaused ? toolHoverBg : bgHover);
+	ImGui::PushStyleColor(ImGuiCol_ButtonActive, isPaused ? toolActiveBg : bgActiveClick);
+	if (ImGui::Button(ICON_FA_PAUSE, btnSize))
+	{
+		stateMachine.RequestPlayMode(isPaused ? Pitaya::Engine::PlayModeRequest::Resume : Pitaya::Engine::PlayModeRequest::Pause);
+	}
+	if (ImGui::IsItemHovered()) { ImGui::SetTooltip(isPaused ? "Resume" : "Pause"); }
 	ImGui::PopStyleColor(3);
 	ImGui::SameLine();
 
@@ -553,7 +557,7 @@ void Pitaya::Editor::GUI::DrawToolbar()
 	if (ImGui::IsItemHovered()) { ImGui::SetTooltip("Step Frame"); }
 	ImGui::PopStyleColor(3);
 
-	if (!canPauseOrStep) { ImGui::EndDisabled(); }
+	if (!inPlayMode) { ImGui::EndDisabled(); }
 
 	ImGui::PopStyleVar(); //弹出中部的间距
 

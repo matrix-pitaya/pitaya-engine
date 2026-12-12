@@ -114,7 +114,7 @@
       <PreprocessorDefinitions>PITAYA_DLL_BUILD;ENGINE_EXPORT;GLM_ENABLE_EXPERIMENTAL</PreprocessorDefinitions>
       <ConformanceMode>true</ConformanceMode>
       <LanguageStandard>stdcpp20</LanguageStandard>
-      <AdditionalIncludeDirectories>$(SolutionDir);$(SolutionDir)thirdparty\glm\;$(SolutionDir)thirdparty\entt\;$(SolutionDir)thirdparty\mimalloc\include\;$(SolutionDir)thirdparty\eastl\include\;$(SolutionDir)thirdparty\GLEW\include\;$(SolutionDir)thirdparty\GLFW\include\;$(SolutionDir)thirdparty\Mono\include\mono-2.0\;%(AdditionalIncludeDirectories)</AdditionalIncludeDirectories>
+      <AdditionalIncludeDirectories>$(SolutionDir);$(SolutionDir)thirdparty\glm\;$(SolutionDir)thirdparty\entt\;$(SolutionDir)thirdparty\mimalloc\include\;$(SolutionDir)thirdparty\eastl\include\;$(SolutionDir)thirdparty\GLEW\include\;$(SolutionDir)thirdparty\GLFW\include\;%(AdditionalIncludeDirectories)</AdditionalIncludeDirectories>
       <ObjectFileName>$(IntDir)%(RelativeDir)%(Filename).obj</ObjectFileName>
       <LanguageStandard_C>stdc17</LanguageStandard_C>
       <RuntimeLibrary>MultiThreadedDLL</RuntimeLibrary>
@@ -126,7 +126,7 @@
       <SubSystem>Windows</SubSystem>
       <GenerateDebugInformation>false</GenerateDebugInformation>
       <AdditionalLibraryDirectories>$(SolutionDir)thirdparty\mimalloc\lib\;$(SolutionDir)thirdparty\GLEW\lib\;$(SolutionDir)thirdparty\GLFW\lib\;$(SolutionDir)thirdparty\ASSIMP\lib\;$(SolutionDir)thirdparty\bullet\lib\;$(SolutionDir)thirdparty\yaml\lib\;$(SolutionDir)thirdparty\eastl\lib\;$(SolutionDir)thirdparty\Mono\lib\;$(SolutionDir)library\$(Platform)\$(Configuration)\;%(AdditionalLibraryDirectories)</AdditionalLibraryDirectories>
-      <AdditionalDependencies>mimalloc.dll.lib;ucrt.lib;msvcrt.lib;glew32.lib;glfw3dll.lib;Opengl32.lib;EASTL.lib;assimp-vc143-mt.lib;draco.lib;kubazip.lib;minizip.lib;poly2tri.lib;polyclipping.lib;pugixml.lib;zlib.lib;BulletCollision.lib;BulletDynamics.lib;LinearMath.lib;yaml-cpp.lib;mono-2.0-sgen.lib;Serialize.lib;Import.lib;Context.lib;Hook.lib;Time.lib;Log.lib;Thread.lib;Event.lib;Input.lib;Task.lib;Config.lib;Graphic.lib;Asset.lib;Physics.lib;Render.lib;Window.lib;Script.lib;Game.lib;%(AdditionalDependencies)</AdditionalDependencies>
+      <AdditionalDependencies>mimalloc.dll.lib;ucrt.lib;msvcrt.lib;glew32.lib;glfw3dll.lib;Opengl32.lib;EASTL.lib;assimp-vc143-mt.lib;draco.lib;kubazip.lib;minizip.lib;poly2tri.lib;polyclipping.lib;pugixml.lib;zlib.lib;BulletCollision.lib;BulletDynamics.lib;LinearMath.lib;yaml-cpp.lib;mono-2.0-sgen.lib;Serialize.lib;Import.lib;Context.lib;Hook.lib;Time.lib;Log.lib;Thread.lib;Event.lib;Input.lib;Task.lib;Config.lib;Graphic.lib;Asset.lib;Physics.lib;Render.lib;Window.lib;Runtime.lib;Game.lib;%(AdditionalDependencies)</AdditionalDependencies>
       <IgnoreSpecificDefaultLibraries>ucrt.lib;msvcrt.lib</IgnoreSpecificDefaultLibraries>
       <DelayLoadDLLs>%(DelayLoadDLLs)</DelayLoadDLLs>
       <EntryPointSymbol>
@@ -163,7 +163,7 @@
       <PreprocessorDefinitions>PITAYA_PROJECT_ENGINE</PreprocessorDefinitions>
       <ConformanceMode>true</ConformanceMode>
       <LanguageStandard>stdcpp20</LanguageStandard>
-      <AdditionalIncludeDirectories>$(SolutionDir);$(SolutionDir)thirdparty\glm\;$(SolutionDir)thirdparty\entt\;$(SolutionDir)thirdparty\mimalloc\include\;$(SolutionDir)thirdparty\eastl\include\;$(SolutionDir)thirdparty\GLEW\include\;$(SolutionDir)thirdparty\GLFW\include\;$(SolutionDir)thirdparty\bullet\include\;$(SolutionDir)thirdparty\Mono\include\mono-2.0\;$(ProjectDir)PCH;%(AdditionalIncludeDirectories)</AdditionalIncludeDirectories>
+      <AdditionalIncludeDirectories>$(SolutionDir);$(SolutionDir)thirdparty\glm\;$(SolutionDir)thirdparty\entt\;$(SolutionDir)thirdparty\mimalloc\include\;$(SolutionDir)thirdparty\eastl\include\;$(SolutionDir)thirdparty\GLEW\include\;$(SolutionDir)thirdparty\GLFW\include\;$(SolutionDir)thirdparty\bullet\include\;$(ProjectDir)PCH;%(AdditionalIncludeDirectories)</AdditionalIncludeDirectories>
       <ObjectFileName>$(IntDir)%(RelativeDir)%(Filename).obj</ObjectFileName>
       <LanguageStandard_C>stdc17</LanguageStandard_C>
       <RuntimeLibrary>MultiThreadedDLL</RuntimeLibrary>
@@ -175,7 +175,7 @@
       <SubSystem>Windows</SubSystem>
       <GenerateDebugInformation>DebugFull</GenerateDebugInformation>
       <AdditionalLibraryDirectories>$(SolutionDir)thirdparty\mimalloc\lib\;$(SolutionDir)thirdparty\GLEW\lib\;$(SolutionDir)thirdparty\GLFW\lib\;$(SolutionDir)thirdparty\ASSIMP\lib\;$(SolutionDir)thirdparty\bullet\lib\;$(SolutionDir)thirdparty\yaml\lib\;$(SolutionDir)thirdparty\eastl\lib\;$(SolutionDir)thirdparty\Mono\lib\;$(SolutionDir)library\$(Platform)\$(Configuration)\;%(AdditionalLibraryDirectories)</AdditionalLibraryDirectories>
-      <AdditionalDependencies>mimalloc.dll.lib;ucrt.lib;msvcrt.lib;glew32.lib;glfw3dll.lib;Opengl32.lib;EASTL.lib;assimp-vc143-mt.lib;draco.lib;kubazip.lib;minizip.lib;poly2tri.lib;polyclipping.lib;pugixml.lib;zlib.lib;BulletCollision.lib;BulletDynamics.lib;LinearMath.lib;yaml-cpp.lib;mono-2.0-sgen.lib;Serialize.lib;Import.lib;Context.lib;Hook.lib;Time.lib;Log.lib;Thread.lib;Event.lib;Input.lib;Task.lib;Config.lib;Graphic.lib;Asset.lib;Physics.lib;Render.lib;Window.lib;Script.lib;Game.lib;%(AdditionalDependencies)</AdditionalDependencies>
+      <AdditionalDependencies>mimalloc.dll.lib;ucrt.lib;msvcrt.lib;glew32.lib;glfw3dll.lib;Opengl32.lib;EASTL.lib;assimp-vc143-mt.lib;draco.lib;kubazip.lib;minizip.lib;poly2tri.lib;polyclipping.lib;pugixml.lib;zlib.lib;BulletCollision.lib;BulletDynamics.lib;LinearMath.lib;yaml-cpp.lib;mono-2.0-sgen.lib;Serialize.lib;Import.lib;Context.lib;Hook.lib;Time.lib;Log.lib;Thread.lib;Event.lib;Input.lib;Task.lib;Config.lib;Graphic.lib;Asset.lib;Physics.lib;Render.lib;Window.lib;Runtime.lib;Game.lib;%(AdditionalDependencies)</AdditionalDependencies>
       <IgnoreSpecificDefaultLibraries>ucrt.lib;msvcrt.lib</IgnoreSpecificDefaultLibraries>
       <DelayLoadDLLs>%(DelayLoadDLLs)</DelayLoadDLLs>
       <EntryPointSymbol>
@@ -188,6 +188,7 @@
     <ClInclude Include="API\func.h" />
     <ClInclude Include="API\def.h" />
     <ClInclude Include="Common\Lifecycle.h" />
+    <ClInclude Include="Common\PlayModeRequest.h" />
     <ClInclude Include="Config\def.h" />
     <ClInclude Include="Build-Options.h" />
     <ClInclude Include="Runtime\Context\APIdef.h" />

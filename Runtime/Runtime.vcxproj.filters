@@ -15,12 +15,12 @@
     </Filter>
   </ItemGroup>
   <ItemGroup>
-    <ClCompile Include="ScriptRuntime.cpp">
+    <ClCompile Include="Backend\Mono\MonoVirtualMachine.cpp">
       <Filter>源文件</Filter>
     </ClCompile>
   </ItemGroup>
   <ItemGroup>
-    <ClInclude Include="ScriptRuntime.h">
+    <ClInclude Include="Frontend\VirtualMachine.h">
       <Filter>头文件</Filter>
     </ClInclude>
   </ItemGroup>

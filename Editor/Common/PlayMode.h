@@ -4,9 +4,10 @@
 
 namespace Pitaya::Editor
 {
-	enum class EngineState : uint8_t
+	enum class PlayMode : uint8_t
 	{
 		Edit = 0,
-		Play
+		Play,
+		Paused
 	};
 }

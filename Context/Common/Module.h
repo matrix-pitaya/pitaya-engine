@@ -66,9 +66,9 @@ namespace Pitaya::Engine
 			T::Lifecycle::BeginFrame(kernel, std::forward<Args>(args)...);
 		}
 		template<typename... Args>
-		inline void FixedUpdate(Args&&... args)
+		inline decltype(auto) FixedUpdate(Args&&... args)
 		{
-			T::Lifecycle::FixedUpdate(kernel, std::forward<Args>(args)...);
+			return T::Lifecycle::FixedUpdate(kernel, std::forward<Args>(args)...);
 		}
 		template<typename... Args>
 		inline void Update(Args&&... args)

@@ -1,25 +1,31 @@
 #pragma once
 
-#include<vector>
-#include<string>
+#include<cstddef>
+#include<cstring>
+#include<string_view>
 
 namespace Pitaya::Game
 {
 	struct Script
 	{
-        struct ScriptInstance 
+    public:
+        inline std::string_view GetScriptTypeName() const noexcept
         {
-            std::string_view ClassName = "MonoBehaviour";     // 脚本名
-            void* MonoObject = nullptr;                       // 指向 C# 里 new 出来的实际对象
-        };
+            return className;
+        }
+        inline bool SetScriptTypeName(std::string_view name) noexcept
+        {
+            if (name.size() >= MAX_STR_SIZE || name.find('\0') != std::string_view::npos) { return false; }
+
+            if (!name.empty()) { std::memmove(className, name.data(), name.size()); }
+            className[name.size()] = '\0';
+            return true;
+        }
 
     public:
-        inline const std::vector<ScriptInstance>& GetScriptInstance() const noexcept
-        {
-            return scriptInstances;
-		}
+        inline static constexpr std::size_t MAX_STR_SIZE = 128;
 
     private:
-        std::vector<ScriptInstance> scriptInstances = { { "MonoBehaviour", nullptr} };  //TODO 测试UI用
-	};
+        char className[MAX_STR_SIZE] = {};
+    };
 }

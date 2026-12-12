@@ -24,6 +24,7 @@ namespace Pitaya::Engine
 		inline bool Verify() const
 		{
 			if (!Ondelta) { throw std::runtime_error("FuncTable miss [Time::delta] Function!"); }	
+			if (!OnFixedDelta) { throw std::runtime_error("FuncTable miss [Time::fixedDelta] Function!"); }
 			if (!OnUnscaledDelta) { throw std::runtime_error("FuncTable miss [Time::UnscaledDelta] Function!"); }
 			if (!OnTimeScale) { throw std::runtime_error("FuncTable miss [Time::TimeScale] Function!"); }
 			if (!OnFramerate) { throw std::runtime_error("FuncTable miss [Time::Framerate] Function!"); }
@@ -34,6 +35,7 @@ namespace Pitaya::Engine
 		inline void Nullify() noexcept
 		{
 			Ondelta = nullptr;
+			OnFixedDelta = nullptr;
 			OnUnscaledDelta = nullptr;
 			OnTimeScale = nullptr;
 			OnFramerate = nullptr;
@@ -45,6 +47,10 @@ namespace Pitaya::Engine
 		inline float InvokeOndelta() const noexcept
 		{
 			return Ondelta();
+		}
+		inline float InvokeOnFixedDelta() const noexcept
+		{
+			return OnFixedDelta();
 		}
 		inline float InvokeOnUnscaledDelta() const noexcept
 		{
@@ -69,6 +75,7 @@ namespace Pitaya::Engine
 
 	private:
 		float (ENGINE_CALL *Ondelta)() noexcept = nullptr;
+		float (ENGINE_CALL *OnFixedDelta)() noexcept = nullptr;
 		float (ENGINE_CALL *OnUnscaledDelta)() noexcept = nullptr;
 		float (ENGINE_CALL *OnTimeScale)() noexcept = nullptr;
 		float (ENGINE_CALL *OnFramerate)() noexcept = nullptr;
@@ -82,6 +89,10 @@ namespace Pitaya::Time
 	inline float delta() noexcept
 	{
 		return Pitaya::Engine::Context::Instance().GetFuncTable<Pitaya::Time::Chronometer>().InvokeOndelta();
+	}
+	inline float fixedDelta() noexcept
+	{
+		return Pitaya::Engine::Context::Instance().GetFuncTable<Pitaya::Time::Chronometer>().InvokeOnFixedDelta();
 	}
 	inline float UnscaledDelta() noexcept
 	{

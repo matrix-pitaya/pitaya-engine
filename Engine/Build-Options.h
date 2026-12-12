@@ -15,6 +15,9 @@
 // Physics Simulator Backend
 #define PITAYA_PHYSICS_BULLET
 
+// Virtual Machine Backend
+#define PITAYA_RUNTIME_MONO
+
 // Platform
 #if defined(_WIN32) || defined(_WIN64)
 	#define PITAYA_PLATFORM_WINDOWS

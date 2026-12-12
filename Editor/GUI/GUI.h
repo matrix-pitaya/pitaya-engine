@@ -156,7 +156,6 @@ namespace Pitaya::Editor
 			struct ToolState
 			{
 				TransformTool ActiveTool = TransformTool::Translate;
-				bool IsPaused = false;
 				bool IsLocal = true;
 			};
 			struct GizmoState

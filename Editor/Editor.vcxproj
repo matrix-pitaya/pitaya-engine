@@ -174,7 +174,7 @@
   <ItemGroup>
     <ClInclude Include="API\def.h" />
     <ClInclude Include="Camera\Camera.h" />
-    <ClInclude Include="Common\EngineState.h" />
+    <ClInclude Include="Common\PlayMode.h" />
     <ClInclude Include="Common\TransformTool.h" />
     <ClInclude Include="GUI\FileDialog\Tinyfiledialogs\tinyfiledialogs.h" />
     <ClInclude Include="GUI\IconFontCppHeaders\IconsFontAwesome6.h" />

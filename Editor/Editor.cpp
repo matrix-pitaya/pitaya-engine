@@ -108,16 +108,19 @@ void Pitaya::Editor::Editor::HookFunc::PostChronometerTick()
 }
 void Pitaya::Editor::Editor::HookFunc::PostLog(Pitaya::Log::LogLevel level, std::string_view message)
 {
-	if (level != Pitaya::Log::LogLevel::Info)
-	{
-		Pitaya::Editor::Editor::Instance().gui.panels.consolePanel.Console(level, message);
-	}
+	Pitaya::Editor::Editor::Instance().gui.panels.consolePanel.Console(level, message);
 }
-bool Pitaya::Editor::Editor::HookFunc::ShouldPhysicsStep()
+Pitaya::Engine::PlayModeRequest Pitaya::Editor::Editor::HookFunc::TakePlayModeRequest() noexcept
 {
-	auto& editor = Pitaya::Editor::Editor::Instance();
-	return editor.stateMachine.GetCurrentState() == Pitaya::Editor::EngineState::Play && 
-		!editor.gui.context.ToolState.IsPaused;
+	return Pitaya::Editor::Editor::Instance().stateMachine.TakePlayModeRequest();
+}
+void Pitaya::Editor::Editor::HookFunc::CompletePlayModeRequest(Pitaya::Engine::PlayModeRequest request, bool success) noexcept
+{
+	Pitaya::Editor::Editor::Instance().stateMachine.CompletePlayModeRequest(request, success);
+}
+bool Pitaya::Editor::Editor::HookFunc::ShouldRunGameplay() noexcept
+{
+	return Pitaya::Editor::Editor::Instance().stateMachine.GetPlayMode() == Pitaya::Editor::PlayMode::Play;
 }
 bool Pitaya::Editor::Editor::HookFunc::TerminateRenderPipelineSubmitFinalBlit()
 {
@@ -207,7 +210,9 @@ void Pitaya::Editor::Editor::AttachRuntimeEnv(int argc, char** argv)
 	MOUNT_POSTRENDERERPARSECOMMAND_HOOK(Pitaya::Editor::Editor::HookFunc::PostRendererParseCommand, "Editor::GUI::Draw | Editor::GUI::ReleaseBackDrawData")
 	MOUNT_POSTCHRONOMETERTICK_HOOK(Pitaya::Editor::Editor::HookFunc::PostChronometerTick, "Editor::Profiler::UploadTimeState")
 	MOUNT_POSTLOG_HOOK(Pitaya::Editor::Editor::HookFunc::PostLog, "Editor::GUI::Console")
-	MOUNT_SHOULDPHYSICSSTEP_HOOK(Pitaya::Editor::Editor::HookFunc::ShouldPhysicsStep, "Editor::StateMachine::IsPlaying")
+	MOUNT_TAKEPLAYMODEREQUEST_HOOK(Pitaya::Editor::Editor::HookFunc::TakePlayModeRequest, "Editor::StateMachine::TakePlayModeRequest")
+	MOUNT_COMPLETEPLAYMODEREQUEST_HOOK(Pitaya::Editor::Editor::HookFunc::CompletePlayModeRequest, "Editor::StateMachine::CompletePlayModeRequest")
+	MOUNT_SHOULDRUNGAMEPLAY_HOOK(Pitaya::Editor::Editor::HookFunc::ShouldRunGameplay, "Editor::ShouldRunGameplay")
 	MOUNT_TERMINATERENDERPIPELINESUBMITFINALBLIT_HOOK(Pitaya::Editor::Editor::HookFunc::TerminateRenderPipelineSubmitFinalBlit,"Editor::TerminateRenderPipelineSubmitFinalBlit")
 }
 

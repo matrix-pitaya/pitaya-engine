@@ -35,7 +35,9 @@ namespace Pitaya::Editor
 			static void PostRendererParseCommand();
 			static void PostChronometerTick();
 			static void PostLog(Pitaya::Log::LogLevel, std::string_view);
-			static bool ShouldPhysicsStep();
+			static Pitaya::Engine::PlayModeRequest TakePlayModeRequest() noexcept;
+			static void CompletePlayModeRequest(Pitaya::Engine::PlayModeRequest request, bool success) noexcept;
+			static bool ShouldRunGameplay() noexcept;
 			static bool TerminateRenderPipelineSubmitFinalBlit();
 		};
 

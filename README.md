@@ -80,7 +80,7 @@ Pitaya 采用严格的分层架构，确保核心逻辑与底层实现解耦：
     确保构建配置设为`Release` (x64)。
     
 4.  **运行项目:**
-    右键重新生成解决方案并将 `mono` 文件夹 和 以下 `dll` 拷贝到 `exe` 目录下，返回 `VS` 将 `Application` 设为启动项目并按 `F5` 运行。
+    将 `mono` 文件夹和以下 `dll` 放到 `exe/x64/Release`。重新生成解决方案时，`Application` 会把 `mono/bin` 中的原生 DLL 复制到 `Pitaya.exe` 旁边。将 `Application` 设为启动项目并按 `F5` 运行。
     
     ```
     thirdparty/mimalloc/dll  中的  mimalloc.dll 和 mimalloc-redirect.dll
@@ -99,6 +99,7 @@ Pitaya/
 ├── Modules/					# 引擎子模块层
 ├── Tools/						# 工具层
 ├── Core/            			# 核心层
+├── GameLogic/       			# C# 游戏脚本工程
 ├── exe/             			# 可执行程序输出目录
 ├── intermediate/    			# 中间产物，如编译文件、临时文件等
 ├── library/         			# 项目库文件

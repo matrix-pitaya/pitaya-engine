@@ -1,6 +1,9 @@
 #pragma once
 
-#include<Editor/Common/EngineState.h>
+#include<Editor/Common/PlayMode.h>
+#include<Engine/Common/PlayModeRequest.h>
+
+#include<utility>
 
 namespace Pitaya::Editor
 {
@@ -19,16 +22,45 @@ namespace Pitaya::Editor
 		StateMachine& operator=(StateMachine&&) = delete;
 
 	public:
-		inline EngineState GetCurrentState() const noexcept
+		inline PlayMode GetPlayMode() const noexcept
 		{
-			return state;
+			return playMode;
 		}
-		inline void SwitchState(EngineState state) noexcept
+		inline void RequestPlayMode(Pitaya::Engine::PlayModeRequest request) noexcept
 		{
-			this->state = state;
+			pendingRequest = request;
+		}
+		inline Pitaya::Engine::PlayModeRequest TakePlayModeRequest() noexcept
+		{
+			return std::exchange(pendingRequest, Pitaya::Engine::PlayModeRequest::None);
+		}
+		inline void CompletePlayModeRequest(Pitaya::Engine::PlayModeRequest request, bool success) noexcept
+		{
+			if (!success)
+				return;
+
+			switch (request)
+			{
+				case Pitaya::Engine::PlayModeRequest::Play:
+				case Pitaya::Engine::PlayModeRequest::Resume:
+					playMode = PlayMode::Play;
+					break;
+
+				case Pitaya::Engine::PlayModeRequest::Pause:
+					playMode = PlayMode::Paused;
+					break;
+
+				case Pitaya::Engine::PlayModeRequest::Stop:
+					playMode = PlayMode::Edit;
+					break;
+
+				case Pitaya::Engine::PlayModeRequest::None:
+					break;
+			}
 		}
 
 	private:
-		EngineState state = EngineState::Edit;
+		Pitaya::Editor::PlayMode playMode = Pitaya::Editor::PlayMode::Edit;
+		Pitaya::Engine::PlayModeRequest pendingRequest = Pitaya::Engine::PlayModeRequest::None;
 	};
 }
