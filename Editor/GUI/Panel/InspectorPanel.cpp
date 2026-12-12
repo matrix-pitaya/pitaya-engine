@@ -12,7 +12,9 @@
 
 #include<entt/entt.hpp>
 #include<glm.hpp>
+#include<array>
 #include<cmath>
+#include<limits>
 #include<type_traits>
 #include<gtc/type_ptr.hpp>
 
@@ -24,6 +26,7 @@ namespace
         const char* Name = nullptr;
         void(*AddFunc)(entt::entity) = nullptr;
         bool(*HasFunc)(entt::entity) = nullptr;
+        void(*DrawFunc)(entt::entity) = nullptr;
     };
     template<typename T>
     void AddComponentAction(entt::entity e)
@@ -39,15 +42,11 @@ namespace
         auto* scene = Pitaya::Game::GetActiveScene();
         return scene && scene->ECS.HasComponent<T>(e);
     }
-    inline constexpr const auto AvailableComponents = std::to_array<ComponentItem>({
-            { ICON_FA_LIGHTBULB,      "Light",                      AddComponentAction<Pitaya::Game::Light>,                    HasComponentAction<Pitaya::Game::Light> },
-            { ICON_FA_CAMERA,         "Camera",                     AddComponentAction<Pitaya::Game::Camera>,                   HasComponentAction<Pitaya::Game::Camera> },
-            { ICON_FA_CUBES,          "Mesh Renderer",              AddComponentAction<Pitaya::Game::MeshRenderer>,             HasComponentAction<Pitaya::Game::MeshRenderer> },
-            { ICON_FA_PAINT_ROLLER,   "Material Override",          AddComponentAction<Pitaya::Game::MaterialOverride>,         HasComponentAction<Pitaya::Game::MaterialOverride> },
-            { ICON_FA_BOX,            "Box Collider",               AddComponentAction<Pitaya::Game::BoxCollider>,              HasComponentAction<Pitaya::Game::BoxCollider> },
-            { ICON_FA_WEIGHT_HANGING, "Rigidbody",                  AddComponentAction<Pitaya::Game::RigidBody>,                HasComponentAction<Pitaya::Game::RigidBody> },
-            { ICON_FA_FILE_CODE,      "Script",                     AddComponentAction<Pitaya::Game::Script>,                   HasComponentAction<Pitaya::Game::Script> } });
-
+    template<typename Component>
+    constexpr ComponentItem MakeComponentItem(const char* icon, const char* name, void(*drawFunc)(entt::entity)) noexcept
+    {
+        return { icon, name, &AddComponentAction<Component>, &HasComponentAction<Component>, drawFunc };
+    }
 
     template<typename Component, typename DrawFunc>
     inline void DrawComponentUI(entt::entity e, const char* name, DrawFunc drawfunc)
@@ -614,24 +613,56 @@ namespace
                 if (ImGui::Button(ICON_FA_PLUS " Add Slot", ImVec2(ImGui::GetContentRegionAvail().x, 0))) { materials.emplace_back(); }
             });
     }
+    inline void DrawPhysicsFieldLabel(const char* label)
+    {
+        ImGui::AlignTextToFramePadding();
+        ImGui::TextUnformatted(label);
+        ImGui::SameLine(116.0f);
+    }
+    inline bool DrawPhysicsFloat(const char* label, float& value, float speed, float minimum, float maximum)
+    {
+        DrawPhysicsFieldLabel(label);
+        ImGui::PushID(label);
+        ImGui::SetNextItemWidth(-8.0f);
+        const bool changed = ImGui::DragFloat("##Value", &value, speed, minimum, maximum, "%.3f", ImGuiSliderFlags_AlwaysClamp);
+        ImGui::PopID();
+        return changed && std::isfinite(value);
+    }
+    inline bool DrawPhysicsVector(const char* label, glm::vec3& value, float speed)
+    {
+        DrawPhysicsFieldLabel(label);
+        ImGui::PushID(label);
+        ImGui::SetNextItemWidth(-8.0f);
+        const bool changed = ImGui::DragFloat3("##Value", glm::value_ptr(value), speed);
+        ImGui::PopID();
+        return changed && std::isfinite(value.x) && std::isfinite(value.y) && std::isfinite(value.z);
+    }
+    inline bool DrawPhysicsAxisLocks(const char* label, glm::bvec3& locks)
+    {
+        DrawPhysicsFieldLabel(label);
+        ImGui::PushID(label);
+        bool changed = ImGui::Checkbox("X", &locks.x);
+        ImGui::SameLine();
+        changed |= ImGui::Checkbox("Y", &locks.y);
+        ImGui::SameLine();
+        changed |= ImGui::Checkbox("Z", &locks.z);
+        ImGui::PopID();
+        return changed;
+    }
     inline void DrawBoxColliderUI(entt::entity e)
     {
         DrawComponentUI<Pitaya::Game::BoxCollider>(e, ICON_FA_BOX " Box Collider",
             [](Pitaya::Game::Scene*, Pitaya::Game::BoxCollider* collider)
             {
-                constexpr const float LABEL_WIDTH = 90.0f;
-                constexpr const float RIGHT_PADDING = 8.0f;
+                glm::vec3 center = collider->GetCenter();
+                if (DrawPhysicsVector("Center", center, 0.1f)) { collider->SetCenter(center); }
 
-                glm::vec3 halfExtents = collider->GetHalfExtents();
-                ImGui::AlignTextToFramePadding();
-                ImGui::TextUnformatted("Half Extents");
-                ImGui::SameLine(LABEL_WIDTH);
-                ImGui::SetNextItemWidth(ImGui::GetContentRegionAvail().x - RIGHT_PADDING);
-                if (ImGui::DragFloat3("##HalfExtents", glm::value_ptr(halfExtents), 0.1f) &&
-                    halfExtents.x > 0.0f && halfExtents.y > 0.0f && halfExtents.z > 0.0f &&
-                    std::isfinite(halfExtents.x) && std::isfinite(halfExtents.y) && std::isfinite(halfExtents.z))
+                glm::vec3 size = collider->GetHalfExtents() * 2.0f;
+                if (DrawPhysicsVector("Size", size, 0.1f))
                 {
-                    collider->SetHalfExtents(halfExtents);
+                    const glm::vec3 halfExtents = size * 0.5f;
+                    if (halfExtents.x > 0.0f && halfExtents.y > 0.0f && halfExtents.z > 0.0f)
+                        collider->SetHalfExtents(halfExtents);
                 }
             });
     }
@@ -640,36 +671,70 @@ namespace
         DrawComponentUI<Pitaya::Game::RigidBody>(e, ICON_FA_WEIGHT_HANGING " RigidBody",
             [](Pitaya::Game::Scene*, Pitaya::Game::RigidBody* rigidBody)
             {
-                constexpr const float LABEL_WIDTH = 90.0f;
-                constexpr const float RIGHT_PADDING = 8.0f;
-
+                constexpr std::array bodyTypes{
+                    Pitaya::Physics::RigidBodyType::Static,
+                    Pitaya::Physics::RigidBodyType::Kinematic,
+                    Pitaya::Physics::RigidBodyType::Dynamic
+                };
+                DrawPhysicsFieldLabel("Body Type");
+                ImGui::SetNextItemWidth(-8.0f);
+                if (ImGui::BeginCombo("##BodyTypeCombo", Pitaya::Physics::ToString(rigidBody->GetType()).data()))
                 {
-                    Pitaya::Physics::RigidBodyType currentType = rigidBody->GetType();
-                    const char* previewText = Pitaya::Physics::ToString(currentType).data();
-
-                    ImGui::AlignTextToFramePadding();
-                    ImGui::TextUnformatted("Body Type");
-                    ImGui::SameLine(LABEL_WIDTH);
-
-                    ImGui::PushItemWidth(ImGui::GetContentRegionAvail().x - RIGHT_PADDING);
-                    if (ImGui::BeginCombo("##BodyTypeCombo", previewText))
+                    for (const auto type : bodyTypes)
                     {
-                        bool isStatic = (currentType == Pitaya::Physics::RigidBodyType::Static);
-                        if (ImGui::Selectable("Static", isStatic)) { rigidBody->SetType(Pitaya::Physics::RigidBodyType::Static); }
-                        if (isStatic) { ImGui::SetItemDefaultFocus(); }
-
-                        bool isKinematic = (currentType == Pitaya::Physics::RigidBodyType::Kinematic);
-                        if (ImGui::Selectable("Kinematic", isKinematic)) { rigidBody->SetType(Pitaya::Physics::RigidBodyType::Kinematic); }
-                        if (isKinematic) { ImGui::SetItemDefaultFocus(); }
-
-                        bool isDynamic = (currentType == Pitaya::Physics::RigidBodyType::Dynamic);
-                        if (ImGui::Selectable("Dynamic", isDynamic)) { rigidBody->SetType(Pitaya::Physics::RigidBodyType::Dynamic); }
-                        if (isDynamic) { ImGui::SetItemDefaultFocus(); }
-
-                        ImGui::EndCombo();
+                        const bool selected = rigidBody->GetType() == type;
+                        if (ImGui::Selectable(Pitaya::Physics::ToString(type).data(), selected)) { rigidBody->SetType(type); }
+                        if (selected) { ImGui::SetItemDefaultFocus(); }
                     }
-                    ImGui::PopItemWidth();
+                    ImGui::EndCombo();
                 }
+
+                if (rigidBody->GetType() == Pitaya::Physics::RigidBodyType::Dynamic)
+                {
+                    float mass = rigidBody->GetMass();
+                    if (DrawPhysicsFloat("Mass", mass, 0.05f, std::numeric_limits<float>::min(), std::numeric_limits<float>::max()))
+                        rigidBody->SetMass(mass);
+
+                    bool useGravity = rigidBody->GetUseGravity();
+                    DrawPhysicsFieldLabel("Use Gravity");
+                    if (ImGui::Checkbox("##UseGravity", &useGravity)) { rigidBody->SetUseGravity(useGravity); }
+
+                    float linearDamping = rigidBody->GetLinearDamping();
+                    if (DrawPhysicsFloat("Linear Damping", linearDamping, 0.01f, 0.0f, 1.0f))
+                        rigidBody->SetLinearDamping(linearDamping);
+
+                    float angularDamping = rigidBody->GetAngularDamping();
+                    if (DrawPhysicsFloat("Angular Damping", angularDamping, 0.01f, 0.0f, 1.0f))
+                        rigidBody->SetAngularDamping(angularDamping);
+
+                    if (ImGui::TreeNode("Constraints"))
+                    {
+                        glm::bvec3 lockPosition = rigidBody->GetLockPosition();
+                        if (DrawPhysicsAxisLocks("Lock Position", lockPosition)) { rigidBody->SetLockPosition(lockPosition); }
+                        glm::bvec3 lockRotation = rigidBody->GetLockRotation();
+                        if (DrawPhysicsAxisLocks("Lock Rotation", lockRotation)) { rigidBody->SetLockRotation(lockRotation); }
+                        ImGui::TreePop();
+                    }
+                    if (ImGui::TreeNode("Initial Velocity"))
+                    {
+                        glm::vec3 linearVelocity = rigidBody->GetInitialLinearVelocity();
+                        if (DrawPhysicsVector("Linear", linearVelocity, 0.1f)) { rigidBody->SetInitialLinearVelocity(linearVelocity); }
+
+                        glm::vec3 angularVelocity = glm::degrees(rigidBody->GetInitialAngularVelocity());
+                        if (DrawPhysicsVector("Angular (deg/s)", angularVelocity, 1.0f))
+                            rigidBody->SetInitialAngularVelocity(glm::radians(angularVelocity));
+                        ImGui::TreePop();
+                    }
+                }
+
+                ImGui::SeparatorText("Collision Response");
+                float friction = rigidBody->GetFriction();
+                if (DrawPhysicsFloat("Friction", friction, 0.01f, 0.0f, std::numeric_limits<float>::max()))
+                    rigidBody->SetFriction(friction);
+
+                float restitution = rigidBody->GetRestitution();
+                if (DrawPhysicsFloat("Restitution", restitution, 0.01f, 0.0f, 1.0f))
+                    rigidBody->SetRestitution(restitution);
             });
     }
     inline void DrawScriptUI(entt::entity e)
@@ -694,17 +759,23 @@ namespace
                 }
             });
     }
-    inline constexpr const auto ComponentDrawFuncs = std::to_array<void(*)(entt::entity)>(
-        { DrawMetadataUI, DrawTransformUI, DrawLightUI, DrawCameraUI, DrawMeshRendererUI, 
-        DrawMaterialOverrideUI, DrawBoxColliderUI, DrawRigidbodyUI, DrawScriptUI });
+    inline constexpr const auto ComponentItems = std::to_array<ComponentItem>({
+        MakeComponentItem<Pitaya::Game::Light>(ICON_FA_LIGHTBULB, "Light", &DrawLightUI),
+        MakeComponentItem<Pitaya::Game::Camera>(ICON_FA_CAMERA, "Camera", &DrawCameraUI),
+        MakeComponentItem<Pitaya::Game::MeshRenderer>(ICON_FA_CUBES, "Mesh Renderer", &DrawMeshRendererUI),
+        MakeComponentItem<Pitaya::Game::MaterialOverride>(ICON_FA_PAINT_ROLLER, "Material Override", &DrawMaterialOverrideUI),
+        MakeComponentItem<Pitaya::Game::BoxCollider>(ICON_FA_BOX, "Box Collider", &DrawBoxColliderUI),
+        MakeComponentItem<Pitaya::Game::RigidBody>(ICON_FA_WEIGHT_HANGING, "Rigidbody", &DrawRigidbodyUI),
+        MakeComponentItem<Pitaya::Game::Script>(ICON_FA_FILE_CODE, "Script", &DrawScriptUI)
+    });
 }
 
 void Pitaya::Editor::InspectorPanel::OnImGuiRender()
 {
     switch (Pitaya::Editor::Editor::Instance().GetGUI().GetContext().Selection.Type)
     {
-    case Pitaya::Editor::GUI::Context::Selection::Type::Entity:  DrawEntity(); break;
-    case Pitaya::Editor::GUI::Context::Selection::Type::File:    DrawFile();   break;
+        case Pitaya::Editor::GUI::Context::Selection::Type::Entity:  DrawEntity(); break;
+        case Pitaya::Editor::GUI::Context::Selection::Type::File:    DrawFile();   break;
     }
 }
 void Pitaya::Editor::InspectorPanel::DrawEntity()
@@ -712,7 +783,10 @@ void Pitaya::Editor::InspectorPanel::DrawEntity()
     entt::entity entity = Pitaya::Editor::Editor::Instance().GetGUI().GetContext().Selection.SelectedEntity;
     if (entity == entt::null) { return; }
 
-    for (auto ComponentDrawFunc : ComponentDrawFuncs) { ComponentDrawFunc(entity); }
+    DrawMetadataUI(entity);
+    DrawTransformUI(entity);
+    for (const auto& item : ComponentItems)
+        item.DrawFunc(entity);
 
     ImGui::Spacing();
     ImGui::Separator();
@@ -744,7 +818,7 @@ void Pitaya::Editor::InspectorPanel::DrawEntity()
         Pitaya::Core::ToLower(inputLower);
 
         ImGui::BeginChild("ComponentList", ImVec2(0, 150), true);
-        for (auto& item : AvailableComponents)
+        for (const auto& item : ComponentItems)
         {
             char nameLower[MAX_SEARCH_SIZE] = {};
             Pitaya::Core::CopyStringToCharArray(item.Name, nameLower);

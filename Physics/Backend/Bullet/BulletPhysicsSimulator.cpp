@@ -9,6 +9,7 @@
 #include<utility>
 
 #if defined(PITAYA_PHYSICS_BULLET)
+#include<BulletCollision/CollisionShapes/btCompoundShape.h>
 #include<BulletCollision/CollisionShapes/btEmptyShape.h>
 #include<btBulletDynamicsCommon.h>
 
@@ -71,7 +72,8 @@ struct Pitaya::Physics::PhysicsBody
     PhysicsBody(const PhysicsBody&) = delete;
     PhysicsBody& operator=(const PhysicsBody&) = delete;
     PhysicsBody(PhysicsBody&& other) noexcept
-        : Shape(std::exchange(other.Shape, nullptr)), MotionState(std::exchange(other.MotionState, nullptr)),
+        : Shape(std::exchange(other.Shape, nullptr)), CompoundShape(std::exchange(other.CompoundShape, nullptr)),
+        MotionState(std::exchange(other.MotionState, nullptr)),
         Body(std::exchange(other.Body, nullptr)), World(std::exchange(other.World, nullptr)) { }
     PhysicsBody& operator=(PhysicsBody&& other) noexcept
     {
@@ -79,6 +81,7 @@ struct Pitaya::Physics::PhysicsBody
 
         Destroy();
         Shape = std::exchange(other.Shape, nullptr);
+        CompoundShape = std::exchange(other.CompoundShape, nullptr);
         MotionState = std::exchange(other.MotionState, nullptr);
         Body = std::exchange(other.Body, nullptr);
         World = std::exchange(other.World, nullptr);
@@ -91,10 +94,12 @@ struct Pitaya::Physics::PhysicsBody
         World = nullptr;
         Pitaya::Core::Delete(std::exchange(Body, nullptr));
         Pitaya::Core::Delete(std::exchange(MotionState, nullptr));
+        Pitaya::Core::Delete(std::exchange(CompoundShape, nullptr));
         Pitaya::Core::Delete(std::exchange(Shape, nullptr));
     }
 
     btBoxShape* Shape = nullptr;
+    btCompoundShape* CompoundShape = nullptr;
     btDefaultMotionState* MotionState = nullptr;
     btRigidBody* Body = nullptr;
     btDiscreteDynamicsWorld* World = nullptr;
@@ -119,7 +124,7 @@ Pitaya::Core::SlotMap<Pitaya::Physics::PhysicsBody>::Handle Pitaya::Physics::Phy
     btTransform transform;
     if ((!dynamic && !kinematic && description.BodyType != Pitaya::Physics::RigidBodyType::Static) ||
         !TryMakeTransform(description.Position, description.Rotation, transform) ||
-        (description.HasBoxCollider && (!IsFinite(description.HalfExtents) ||
+        (description.HasBoxCollider && (!IsFinite(description.HalfExtents) || !IsFinite(description.BoxCenter) ||
             description.HalfExtents.x <= 0.0f || description.HalfExtents.y <= 0.0f || description.HalfExtents.z <= 0.0f)) ||
         (dynamic && (!std::isfinite(description.Mass) || description.Mass <= 0.0f ||
             !IsFinite(description.InitialLinearVelocity) || !IsFinite(description.InitialAngularVelocity))) ||
@@ -136,12 +141,20 @@ Pitaya::Core::SlotMap<Pitaya::Physics::PhysicsBody>::Handle Pitaya::Physics::Phy
     {
         record.Shape = Pitaya::Core::New<btBoxShape>(ToBullet(description.HalfExtents));
         shape = record.Shape;
+        if (description.BoxCenter != glm::vec3(0.0f))
+        {
+            auto childTransform = btTransform::getIdentity();
+            childTransform.setOrigin(ToBullet(description.BoxCenter));
+            record.CompoundShape = Pitaya::Core::New<btCompoundShape>(false, 1);
+            record.CompoundShape->addChildShape(childTransform, record.Shape);
+            shape = record.CompoundShape;
+        }
     }
     record.MotionState = Pitaya::Core::New<btDefaultMotionState>(transform);
     const btScalar mass = dynamic ? description.Mass : 0.0f;
     btVector3 inertia(0.0f, 0.0f, 0.0f);
     // Bodies without a collider have no shape-derived angular inertia.
-    if (dynamic && record.Shape) { record.Shape->calculateLocalInertia(mass, inertia); }
+    if (dynamic && record.Shape) { shape->calculateLocalInertia(mass, inertia); }
 
     btRigidBody::btRigidBodyConstructionInfo info(mass, record.MotionState, shape, inertia);
     info.m_linearDamping = description.LinearDamping;

@@ -71,7 +71,7 @@ namespace Pitaya::Physics
     public:
         struct BodyPose
         {
-            uint64_t Key; // Identifies the body for the caller's transform writeback.
+            uint64_t Key; // identifies the body for the caller's transform writeback.
             glm::vec3 Position;
             glm::quat Rotation;
         };
@@ -89,6 +89,11 @@ namespace Pitaya::Physics
             };
 
         public:
+            inline void Reserve(size_t bodyCount)
+            {
+                for (auto& frame : frames)
+                    frame.reserve(bodyCount);
+            }
             inline std::vector<BodyTransform>& GetWriteBuffer() noexcept
             {
                 return frames[writeIndex];
@@ -152,12 +157,22 @@ namespace Pitaya::Physics
                 CreateBodyCommand Command;
                 bool Registered;
             };
+
+        private:
             struct Batch
             {
                 std::vector<std::byte> CommandBuffer;
                 std::vector<PhysicsBodyCreateResult> Creates;
                 std::vector<PhysicsBodyCreateResult> RegisteredCreates;
             };
+
+        public:
+            inline void Reserve()
+            {
+                stagedCommands.reserve(InitialCommandBufferCapacity);
+                pendingCommands.reserve(InitialCommandBufferCapacity);
+                batch.CommandBuffer.reserve(InitialCommandBufferCapacity);
+            }
 
         public:
             inline void PushCommand(const CreateBodyCommand& command, bool registered)
@@ -194,13 +209,13 @@ namespace Pitaya::Physics
             {
                 return !pendingCommands.empty();
             }
-            inline void TakeCommands(Batch& batch)
+            inline void TakeCommands()
             {
                 batch.CommandBuffer.swap(pendingCommands);
             }
 
         public:
-            inline void ParseCommands(PhysicsSimulator* simulator, Batch& batch)
+            inline void ParseCommands(PhysicsSimulator* simulator)
             {
                 std::span<const std::byte> commands(batch.CommandBuffer);
                 while (commands.size() >= sizeof(CommandHeader))
@@ -215,7 +230,7 @@ namespace Pitaya::Physics
                     switch (header.Type)
                     {
                         case Pitaya::Physics::PhysicsCommandType::CreateBody:
-                            simulator->CreateBody(ReadCommand<QueuedBodyCreate>(payload), batch);
+                            simulator->CreateBody(ReadCommand<QueuedBodyCreate>(payload));
                             break;
 
                         case Pitaya::Physics::PhysicsCommandType::DestroyBody:
@@ -235,7 +250,12 @@ namespace Pitaya::Physics
             }
 
         public:
-            inline void PublishResults(Batch& batch)
+            inline void PushCreateResult(const PhysicsBodyCreateResult& result, bool registered)
+            {
+                auto& results = registered ? batch.RegisteredCreates : batch.Creates;
+                results.push_back(result);
+            }
+            inline void PublishResults()
             {
                 PublishCreates(completedCreates, batch.Creates);
                 PublishCreates(completedBodyCreates, batch.RegisteredCreates);
@@ -248,6 +268,9 @@ namespace Pitaya::Physics
             {
                 stagedCommands.clear();
                 pendingCommands.clear();
+                batch.CommandBuffer.clear();
+                batch.Creates.clear();
+                batch.RegisteredCreates.clear();
                 completedCreates.clear();
                 completedBodyCreates.clear();
             }
@@ -294,6 +317,10 @@ namespace Pitaya::Physics
             }
 
         private:
+            inline static constexpr size_t InitialCommandBufferCapacity = 64 * 1024;
+
+        private:
+            Batch batch;
             std::vector<std::byte> stagedCommands;
             std::vector<std::byte> pendingCommands;
             std::vector<PhysicsBodyCreateResult> completedCreates;
@@ -324,9 +351,11 @@ namespace Pitaya::Physics
                 }
 
                 const auto& halfExtents = description.HalfExtents;
+                const auto& boxCenter = description.BoxCenter;
                 if (description.HasBoxCollider &&
                     (!(halfExtents.x > 0.0f && halfExtents.y > 0.0f && halfExtents.z > 0.0f) ||
-                     !std::isfinite(halfExtents.x) || !std::isfinite(halfExtents.y) || !std::isfinite(halfExtents.z)))
+                     !std::isfinite(halfExtents.x) || !std::isfinite(halfExtents.y) || !std::isfinite(halfExtents.z) ||
+                     !std::isfinite(boxCenter.x) || !std::isfinite(boxCenter.y) || !std::isfinite(boxCenter.z)))
                     return;
 
                 if (body != registeredBodies.end())
@@ -422,6 +451,15 @@ namespace Pitaya::Physics
 
                 return bodyPoses;
             }
+
+        public:
+            inline void Reserve(size_t bodyCount)
+            {
+                registeredBodies.reserve(bodyCount);
+                pendingBodyKeys.reserve(bodyCount);
+                dynamicBodyKeys.reserve(bodyCount);
+                bodyPoses.reserve(bodyCount);
+            }
             inline void Clear()
             {
                 registeredBodies.clear();
@@ -438,6 +476,7 @@ namespace Pitaya::Physics
             {
                 return current.BodyType == desired.BodyType && current.HasBoxCollider == desired.HasBoxCollider &&
                     (!current.HasBoxCollider || (current.HalfExtents == desired.HalfExtents &&
+                        current.BoxCenter == desired.BoxCenter &&
                         current.CollisionLayer == desired.CollisionLayer && current.CollisionMask == desired.CollisionMask)) &&
                     current.Mass == desired.Mass && current.LinearDamping == desired.LinearDamping &&
                     current.AngularDamping == desired.AngularDamping && current.Restitution == desired.Restitution &&
@@ -478,14 +517,27 @@ namespace Pitaya::Physics
     private:
         inline bool Initialize()
         {
-            std::scoped_lock lock(mutex);
+            // reserve physics buffers and body registry
+            physicsPacket.Reserve();
+            bodyRegistry.Reserve(InitialBodyCapacity);
+            snapshotBuffer.Reserve(InitialBodyCapacity);
+
+			// set up the physics thread flag
             isRunning = true;
-            physicsThread = Pitaya::Thread::RegisterThread(Pitaya::Thread::ThreadType::Physics, "Physics", &Pitaya::Physics::PhysicsSimulator::BootstrapPhysicsThread, this, nullptr);
-            if (physicsThread == Pitaya::Core::Thread::Identifier::Invalid) { throw std::runtime_error("Physics Thread Register Fail!"); }
+
+			// register the physics thread with the thread tracker, which will start the thread and call PhysicsThread()
+            physicsThread = Pitaya::Thread::RegisterThread(Pitaya::Thread::ThreadType::Physics, "Physics",
+                &Pitaya::Physics::PhysicsSimulator::BootstrapPhysicsThread, this, nullptr);
+
+			// if the registration failed, throw an exception
+            if (physicsThread == Pitaya::Core::Thread::Identifier::Invalid)
+                throw std::runtime_error("Physics Thread Register Fail!");
+
             return true;
         }
         inline void Release()
         {
+			// signal the physics thread to exit and wait for it to finish
             {
                 std::scoped_lock lock(mutex);
                 isRunning = false;
@@ -493,12 +545,14 @@ namespace Pitaya::Physics
             }
             condition.notify_all();
 
+			// unregister the physics thread from the thread tracker, which will wait for it to finish
             if (physicsThread != Pitaya::Core::Thread::Identifier::Invalid)
             {
                 Pitaya::Thread::UnregisterThread(physicsThread);
                 physicsThread = Pitaya::Core::Thread::Identifier::Invalid;
             }
 
+			// clear the physics buffer state
             std::scoped_lock readLock(snapshotReadMutex);
             physicsPacket.Clear();
             snapshotBuffer.Clear();
@@ -509,27 +563,32 @@ namespace Pitaya::Physics
         }
         inline void FixedUpdate(bool simulate)
         {
+            // update the physics simulation
             bodyRegistry.FinishFrame(physicsPacket);
 
+			// update the fixed timestep accumulator and determine how many steps to execute
             const auto now = std::chrono::steady_clock::now();
 			accumulator = (simulate && wasSimulating) ?
                 std::min(accumulator + std::chrono::duration<float>(now - lastFixedUpdateTime).count(), FixedTimestep * MaxFixedUpdateExecuteTimes) : 0.0f;
             lastFixedUpdateTime = now;
             wasSimulating = simulate;
 
+			// notify the physics thread to execute any pending steps.
             {
                 std::scoped_lock lock(mutex);
-                if (!simulate) { pendingSteps = 0; }
+
+                if (!simulate)
+                    pendingSteps = 0;
+
                 while (accumulator >= FixedTimestep && pendingSteps < MaxFixedUpdateExecuteTimes - (stepInProgress ? 1 : 0))
                 {
                     ++pendingSteps;
                     accumulator -= FixedTimestep;
                 }
+
+                // drop elapsed steps that would exceed the backlog, but preserve the fraction.
                 if (accumulator >= FixedTimestep)
-                {
-                    // Drop elapsed steps that would exceed the backlog, but preserve the fraction.
                     accumulator = std::fmod(accumulator, FixedTimestep);
-                }
 
                 physicsPacket.FlushCommands();
                 if (!physicsPacket.HasPendingCommands() && pendingSteps == 0)
@@ -545,18 +604,21 @@ namespace Pitaya::Physics
     private:
         inline void PhysicsThread()
         {
+            // initialize the physics context
             InitializePhysicsContext();
-            Pitaya::Physics::PhysicsSimulator::PhysicsPacket::Batch batch;
 
             while (true)
             {
+                // step flag
                 bool step = false;
+
+				// wait for the main thread to signal that there are pending commands or steps to execute
                 {
                     std::unique_lock lock(mutex);
                     condition.wait(lock, [this] { return !isRunning || physicsPacket.HasPendingCommands() || pendingSteps != 0; });
                     if (!isRunning) { break; }
 
-                    physicsPacket.TakeCommands(batch);
+                    physicsPacket.TakeCommands();
                     if (pendingSteps != 0)
                     {
                         --pendingSteps;
@@ -565,13 +627,15 @@ namespace Pitaya::Physics
                     }
                 }
 
-                physicsPacket.ParseCommands(this, batch);
+				// parse the pending commands and execute a physics step if requested
+                physicsPacket.ParseCommands(this);
                 if (step)
                 {
                     StepSimulation(FixedTimestep);
                     CaptureSnapshot(snapshotBuffer.GetWriteBuffer());
                 }
 
+				// publish the snapshot and results to the main thread
                 {
                     std::scoped_lock lock(mutex);
                     if (step)
@@ -579,10 +643,11 @@ namespace Pitaya::Physics
                         snapshotBuffer.Publish();
                         stepInProgress = false;
                     }
-                    physicsPacket.PublishResults(batch);
+                    physicsPacket.PublishResults();
                 }
             }
 
+			// clean up the physics context
             ReleasePhysicsContext();
         }
 
@@ -592,13 +657,12 @@ namespace Pitaya::Physics
 
     private:
         Pitaya::Core::SlotMap<Pitaya::Physics::PhysicsBody>::Handle CreateBody(const CreateBodyCommand& command);
-        inline void CreateBody(const PhysicsPacket::QueuedBodyCreate& create, PhysicsPacket::Batch& batch)
-        {
-            auto& results = create.Registered ? batch.RegisteredCreates : batch.Creates;
-            results.push_back({ create.Command.RequestId, CreateBody(create.Command) });
-        }
         void DestroyBody(Pitaya::Core::SlotMap<Pitaya::Physics::PhysicsBody>::Handle handle);
         void SetBodyTransform(const SetTransformCommand& command);
+        inline void CreateBody(const PhysicsPacket::QueuedBodyCreate& create)
+        {
+            physicsPacket.PushCreateResult({ create.Command.RequestId, this->CreateBody(create.Command) }, create.Registered);
+        }
 
     public:
         inline void Submit(const CreateBodyCommand& command)
@@ -675,6 +739,7 @@ namespace Pitaya::Physics
 
     private:
         inline static constexpr uint32_t MaxFixedUpdateExecuteTimes = 5;
+        inline static constexpr size_t InitialBodyCapacity = 256;
 
     private:
         std::mutex mutex;

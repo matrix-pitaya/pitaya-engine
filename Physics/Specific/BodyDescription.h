@@ -29,5 +29,6 @@ namespace Pitaya::Physics
         glm::vec3 InitialLinearVelocity = glm::vec3(0.0f);
         glm::vec3 InitialAngularVelocity = glm::vec3(0.0f);
         bool HasBoxCollider = true;
+        glm::vec3 BoxCenter = glm::vec3(0.0f);
     };
 }

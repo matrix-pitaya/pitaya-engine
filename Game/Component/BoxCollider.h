@@ -7,6 +7,10 @@ namespace Pitaya::Game
     struct BoxCollider
     {
     public:
+        inline glm::vec3 GetCenter() const noexcept
+        {
+            return center;
+        }
         inline glm::vec3 GetHalfExtents() const noexcept
         {
             return halfExtents;
@@ -17,6 +21,10 @@ namespace Pitaya::Game
         }
 
     public:
+        inline void SetCenter(glm::vec3 center) noexcept
+        {
+            this->center = center;
+        }
         inline void SetHalfExtents(glm::vec3 extents) noexcept
         {
             halfExtents = extents;
@@ -27,6 +35,7 @@ namespace Pitaya::Game
         }
 
     private:
+        glm::vec3 center = glm::vec3(0.0f);
         glm::vec3 halfExtents = glm::vec3(0.5f);
         bool isTrigger = false;
     };

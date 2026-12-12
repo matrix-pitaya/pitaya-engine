@@ -654,7 +654,11 @@ void Pitaya::Engine::Engine::FixedUpdate()
             description.Rotation = transform.GetLocalRotation();
             description.HasBoxCollider = collider && !collider->GetIsTrigger();
             if (description.HasBoxCollider)
-                description.HalfExtents = collider->GetHalfExtents() * glm::abs(transform.GetLocalScale());
+            {
+                const glm::vec3 scale = transform.GetLocalScale();
+                description.HalfExtents = collider->GetHalfExtents() * glm::abs(scale);
+                description.BoxCenter = collider->GetCenter() * scale;
+            }
 
             if (rigidBody)
             {
