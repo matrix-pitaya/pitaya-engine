@@ -897,9 +897,9 @@ void* ENGINE_CALL Pitaya::Engine::Engine::Resolver::Invoke(Pitaya::Engine::Modul
 	// create a static table to store module and target pointers
     static const auto entries = []
     {
+        std::array<std::array<void*, targetCount>, moduleCount> table = {};
         constexpr auto moduleColumn = static_cast<std::size_t>(Pitaya::Engine::Context::Target::Module);
         constexpr auto funcTableColumn = static_cast<std::size_t>(Pitaya::Engine::Context::Target::FuncTable);
-        std::array<std::array<void*, targetCount>, moduleCount> table = {};
 #define MODULE(Namespace, Type) \
         table[static_cast<std::size_t>(Pitaya::Engine::ModuleTag::Type)][moduleColumn] = &Pitaya::Engine::Engine::Instance().modules.Type; \
         table[static_cast<std::size_t>(Pitaya::Engine::ModuleTag::Type)][funcTableColumn] = &Pitaya::Engine::Engine::Instance().funcTables.Type;
