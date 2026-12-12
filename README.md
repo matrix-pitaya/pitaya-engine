@@ -68,7 +68,7 @@ Pitaya 采用严格的分层架构，确保核心逻辑与底层实现解耦：
 1.  **克隆仓库:**
     
     ```bash
-    git clone --recursive https://github.com/matrix-pitaya/Pitaya-Engine.git
+    git clone --recursive https://github.com/matrix-pitaya/pitaya-engine.git
     ```
     
     下载GitHub仓库Release中的 `Pitaya-Engine-third-mono-editor-vx.x.x.zip` 压缩包并解压缩 `thirdparty` 文件夹到`Pitaya.sln`目录。
