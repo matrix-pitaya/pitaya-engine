@@ -27,6 +27,8 @@
 #include<Game/Component/RigidBody.h>
 #include<Hook/def.h>
 
+#include<array>
+#include<cstddef>
 #include<cstdint>
 
 namespace
@@ -882,23 +884,32 @@ void Pitaya::Engine::Engine::Release()
 
 void* ENGINE_CALL Pitaya::Engine::Engine::Resolver::Invoke(Pitaya::Engine::ModuleTag tag, Pitaya::Engine::Context::Target target) noexcept
 {
-    switch (tag)
+    // get module and target count
+    constexpr auto moduleCount = static_cast<std::size_t>(Pitaya::Engine::ModuleTag::Invalid);
+    constexpr auto targetCount = static_cast<std::size_t>(Pitaya::Engine::Context::Target::Invalid);
+
+	// check current tag and target is invalid
+    const auto row = static_cast<std::size_t>(tag);
+    const auto column = static_cast<std::size_t>(target);
+    if (row >= moduleCount || column >= targetCount)
+        return nullptr;
+
+	// create a static table to store module and target pointers
+    static const auto entries = []
     {
-#define MODULE(Namespace, Type)                                                         \
-        case Pitaya::Engine::ModuleTag::Type:                                           \
-            if (target == Pitaya::Engine::Context::Target::Module)                      \
-                return &Pitaya::Engine::Engine::Instance().modules.Type;                \
-                                                                                        \
-            if (target == Pitaya::Engine::Context::Target::FuncTable)                   \
-                 return &Pitaya::Engine::Engine::Instance().funcTables.Type;            \
-                                                                                        \
-            return nullptr;
+        constexpr auto moduleColumn = static_cast<std::size_t>(Pitaya::Engine::Context::Target::Module);
+        constexpr auto funcTableColumn = static_cast<std::size_t>(Pitaya::Engine::Context::Target::FuncTable);
+        std::array<std::array<void*, targetCount>, moduleCount> table = {};
+#define MODULE(Namespace, Type) \
+        table[static_cast<std::size_t>(Pitaya::Engine::ModuleTag::Type)][moduleColumn] = &Pitaya::Engine::Engine::Instance().modules.Type; \
+        table[static_cast<std::size_t>(Pitaya::Engine::ModuleTag::Type)][funcTableColumn] = &Pitaya::Engine::Engine::Instance().funcTables.Type;
 #include<Context/Common/ModuleList.inc>
 #undef MODULE
+        return table;
+    }();
 
-        default:
-            return nullptr;
-    }
+	// return the corresponding module or functable pointer based on the tag and target
+    return entries[row][column];
 }
 
 template<>
