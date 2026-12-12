@@ -710,8 +710,12 @@ namespace Pitaya::Render
 
             // start render thread
             isRunning.store(true, std::memory_order_release);
-            renderThread = Pitaya::Thread::RegisterThread(Pitaya::Thread::ThreadType::Render, "Render", &Pitaya::Render::Renderer::BootstrapRenderThread, this, nativeWindow);
-            if (renderThread == Pitaya::Core::Thread::Identifier::Invalid) { throw std::runtime_error("Render Thread Register Fail!"); }
+            renderThread = Pitaya::Thread::RegisterThread(Pitaya::Thread::ThreadType::Render, "Render",
+                &Pitaya::Render::Renderer::BootstrapRenderThread, this, nativeWindow);
+
+			// if render thread register failed, throw exception
+            if (renderThread == Pitaya::Core::Thread::Identifier::Invalid)
+                throw std::runtime_error("Render Thread Register Fail!");
 
             // invoke hook func
             INVOKE_POSTRENDERERINTIALIZE_HOOK(nativeWindow)
