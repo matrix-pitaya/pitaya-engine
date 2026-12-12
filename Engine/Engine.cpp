@@ -888,12 +888,6 @@ void* ENGINE_CALL Pitaya::Engine::Engine::Resolver::Invoke(Pitaya::Engine::Modul
     constexpr auto moduleCount = static_cast<std::size_t>(Pitaya::Engine::ModuleTag::Invalid);
     constexpr auto targetCount = static_cast<std::size_t>(Pitaya::Engine::Context::Target::Invalid);
 
-	// check current tag and target is invalid
-    const auto row = static_cast<std::size_t>(tag);
-    const auto column = static_cast<std::size_t>(target);
-    if (row >= moduleCount || column >= targetCount)
-        return nullptr;
-
 	// create a static table to store module and target pointers
     static const auto entries = []
     {
@@ -908,8 +902,10 @@ void* ENGINE_CALL Pitaya::Engine::Engine::Resolver::Invoke(Pitaya::Engine::Modul
         return table;
     }();
 
-	// return the corresponding module or functable pointer based on the tag and target
-    return entries[row][column];
+	// check current tag and target is invalid and safe return the corresponding module or functable pointer based on the tag and target
+    const auto row = static_cast<std::size_t>(tag);
+    const auto column = static_cast<std::size_t>(target);
+    return (row >= moduleCount || column >= targetCount) ? nullptr : entries[row][column];
 }
 
 template<>
