@@ -114,6 +114,9 @@
     <ClInclude Include="Allocate\Allocate.h">
       <Filter>头文件</Filter>
     </ClInclude>
+    <ClInclude Include="Allocate\eastl-allocator.h">
+      <Filter>头文件</Filter>
+    </ClInclude>
     <ClInclude Include="PassKey\PassKey.h">
       <Filter>头文件</Filter>
     </ClInclude>

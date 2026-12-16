@@ -1,0 +1,12 @@
+<Project>
+  <!-- The bundled EASTL archive uses the x64 Release CRT. -->
+  <ItemDefinitionGroup Condition="'$(MSBuildProjectExtension)' == '.vcxproj' And '$(Configuration)|$(Platform)' == 'Release|x64'">
+    <ClCompile>
+      <AdditionalIncludeDirectories>$(MSBuildThisFileDirectory);$(MSBuildThisFileDirectory)thirdparty\eastl\include;$(MSBuildThisFileDirectory)thirdparty\mimalloc\include;%(AdditionalIncludeDirectories)</AdditionalIncludeDirectories>
+      <PreprocessorDefinitions>EASTL_USER_CONFIG_HEADER="Core/Allocate/eastl-allocator.h";%(PreprocessorDefinitions)</PreprocessorDefinitions>
+    </ClCompile>
+    <Link>
+      <AdditionalDependencies>%(AdditionalDependencies);$(MSBuildThisFileDirectory)thirdparty\eastl\lib\EASTL.lib</AdditionalDependencies>
+    </Link>
+  </ItemDefinitionGroup>
+</Project>

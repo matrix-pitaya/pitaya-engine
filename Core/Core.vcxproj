@@ -164,6 +164,7 @@
   </ItemDefinitionGroup>
   <ItemGroup>
     <ClInclude Include="Allocate\Allocate.h" />
+    <ClInclude Include="Allocate\eastl-allocator.h" />
     <ClInclude Include="Asset\AssetRef.h" />
     <ClInclude Include="Camera\CameraSnapshot.h" />
     <ClInclude Include="Camera\CameraState.h" />
