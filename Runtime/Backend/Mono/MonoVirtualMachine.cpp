@@ -1,10 +1,9 @@
 #include<Runtime/Frontend/VirtualMachine.h>
-
-#if defined(PITAYA_RUNTIME_MONO)
 #include<Core/Utils/File.h>
 #include<Log/Common/FuncTable.h>
 #include<Time/Common/FuncTable.h>
 
+#if defined(PITAYA_RUNTIME_MONO)
 #include<mono/jit/jit.h>
 #include<mono/metadata/appdomain.h>
 #include<mono/metadata/assembly.h>
@@ -44,6 +43,10 @@ namespace
 		MonoImage* ProgramImage = nullptr;
 		std::unordered_map<MonoClass*, MonoScriptType> ScriptTypes;
 		std::unordered_map<uint32_t, const MonoScriptType*> ScriptInstances;
+	};
+	struct MonoVirtualMachineContext
+	{
+		MonoVirtualMachine* VirtualMachine = nullptr;
 	};
 
 	void LogInfo(MonoString* message) noexcept
@@ -133,19 +136,20 @@ bool Pitaya::Runtime::VirtualMachine::InitializeVirtualMachineContext()
 	mono_add_internal_call("Pitaya.Core.Log::Info(string)", reinterpret_cast<const void*>(&LogInfo));
 	mono_add_internal_call("Pitaya.Time::GetDelta()", reinterpret_cast<const void*>(&Pitaya::Time::delta));
 	mono_add_internal_call("Pitaya.Time::GetFixedDelta()", reinterpret_cast<const void*>(&Pitaya::Time::fixedDelta));
-	std::construct_at(&backendStorage.Cast<MonoVirtualMachine*>(), virtualMachine);
+	std::construct_at(&backendStorage.Cast<MonoVirtualMachineContext>(), MonoVirtualMachineContext{ virtualMachine });
 	return true;
 }
 void Pitaya::Runtime::VirtualMachine::ReleaseVirtualMachineContext() noexcept
 {
-	auto& virtualMachine = backendStorage.Cast<MonoVirtualMachine*>();
+	auto& context = backendStorage.Cast<MonoVirtualMachineContext>();
+	auto* virtualMachine = context.VirtualMachine;
 	mono_jit_cleanup(virtualMachine->RootDomain);
 	Pitaya::Core::Delete(virtualMachine);
-	std::destroy_at(&virtualMachine);
+	std::destroy_at(&context);
 }
 bool Pitaya::Runtime::VirtualMachine::LoadProgramInContext(const std::filesystem::path& path)
 {
-	auto* virtualMachine = backendStorage.Cast<MonoVirtualMachine*>();
+	auto* virtualMachine = backendStorage.Cast<MonoVirtualMachineContext>().VirtualMachine;
 	if (virtualMachine->ProgramDomain)
 	{
 		Pitaya::Log::Error("A script program is already loaded.");
@@ -181,7 +185,7 @@ bool Pitaya::Runtime::VirtualMachine::LoadProgramInContext(const std::filesystem
 }
 void Pitaya::Runtime::VirtualMachine::UnloadProgramInContext() noexcept
 {
-	auto* virtualMachine = backendStorage.Cast<MonoVirtualMachine*>();
+	auto* virtualMachine = backendStorage.Cast<MonoVirtualMachineContext>().VirtualMachine;
 	if (!virtualMachine->ProgramDomain)
 		return;
 
@@ -197,7 +201,7 @@ void Pitaya::Runtime::VirtualMachine::UnloadProgramInContext() noexcept
 }
 uint32_t Pitaya::Runtime::VirtualMachine::CreateScriptInstanceInContext(std::string_view className)
 {
-	auto* virtualMachine = backendStorage.Cast<MonoVirtualMachine*>();
+	auto* virtualMachine = backendStorage.Cast<MonoVirtualMachineContext>().VirtualMachine;
 	if (!virtualMachine->ProgramImage || className.empty())
 		return 0;
 
@@ -266,13 +270,13 @@ uint32_t Pitaya::Runtime::VirtualMachine::CreateScriptInstanceInContext(std::str
 }
 void Pitaya::Runtime::VirtualMachine::DestroyScriptInstanceInContext(uint32_t handle) noexcept
 {
-	auto* virtualMachine = backendStorage.Cast<MonoVirtualMachine*>();
+	auto* virtualMachine = backendStorage.Cast<MonoVirtualMachineContext>().VirtualMachine;
 	if (virtualMachine->ScriptInstances.erase(handle))
 		mono_gchandle_free(handle);
 }
 bool Pitaya::Runtime::VirtualMachine::InvokeScriptInstanceInContext(uint32_t handle, Callback callback)
 {
-	auto* virtualMachine = backendStorage.Cast<MonoVirtualMachine*>();
+	auto* virtualMachine = backendStorage.Cast<MonoVirtualMachineContext>().VirtualMachine;
 	const auto instance = virtualMachine->ScriptInstances.find(handle);
 	if (instance == virtualMachine->ScriptInstances.end())
 		return false;

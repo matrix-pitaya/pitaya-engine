@@ -4,6 +4,7 @@
 #include<Core/Utils/File.h>
 #include<Application/resource.h>	//获取exe图标Id宏
 #include<algorithm>
+#include<memory>
 
 #if defined(PITAYA_WINDOW_GLFW)
 #define GLM_ENABLE_EXPERIMENTAL
@@ -253,15 +254,20 @@ bool Pitaya::Window::Window::Initialize(int width, int height, const char* title
 	glfwShowWindow(window);
 	FillGLFWWindowKeyMap(map);
 
-	backendStorage.Cast<GLFWWindowContext>().Window = window;
+	std::construct_at(&backendStorage.Cast<GLFWWindowContext>(), GLFWWindowContext{ window });
+	isInitialized = true;
 	return true;
 }
 void Pitaya::Window::Window::Release()
 {
-	auto& window = backendStorage.Cast<GLFWWindowContext>().Window;
-	glfwDestroyWindow(window);	//销毁窗口
-	glfwTerminate();			//卸载库
-	window = nullptr;
+	if (!isInitialized)
+		return;
+
+	auto& context = backendStorage.Cast<GLFWWindowContext>();
+	glfwDestroyWindow(context.Window);	//销毁窗口
+	glfwTerminate();					//卸载库
+	std::destroy_at(&context);
+	isInitialized = false;
 }
 bool Pitaya::Window::Window::IsClose() const
 {
@@ -277,7 +283,7 @@ void Pitaya::Window::Window::CloseWindow(Pitaya::Core::PassKey<Pitaya::Engine::E
 }
 void* Pitaya::Window::Window::GetNativeWindow() const
 {
-	return backendStorage.Cast<GLFWWindowContext>().Window;
+	return isInitialized ? backendStorage.Cast<GLFWWindowContext>().Window : nullptr;
 }
 glm::uvec2 Pitaya::Window::Window::GetWindowSize() const
 {

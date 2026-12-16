@@ -25,11 +25,13 @@ void Pitaya::Game::GameWorld::Release()
 }
 void Pitaya::Game::GameWorld::LateUpdate()
 {
-	//渲染前调用
-	if (auto* _activeScene = GetActiveScene()) { _activeScene->ECS.ProcessHierarchySystem(Pitaya::Core::PassKey<GameWorld>()); }
+	// invoke before render
+	if (auto* _activeScene = GetActiveScene())
+		_activeScene->ECS.ProcessHierarchySystem(Pitaya::Core::PassKey<GameWorld>());
 }
 void Pitaya::Game::GameWorld::EndFrame()
 {
-	//帧末延迟销毁
-	if (auto* _activeScene = GetActiveScene()) { _activeScene->ECS.ProcessDelayDestroyQueue(Pitaya::Core::PassKey<GameWorld>()); }
+	// delay destroy at the end of the frame
+	if (auto* _activeScene = GetActiveScene())
+		_activeScene->ECS.ProcessDelayDestroyQueue(Pitaya::Core::PassKey<GameWorld>());
 }

@@ -12,13 +12,13 @@
 #include<Hook/def.h>
 #include<Log/Common/FuncTable.h>
 
+#include<entt/container/dense_map.hpp>
 #include<cstdint>
 #include<filesystem>
 #include<functional>
 #include<set>
 #include<string>
 #include<string_view>
-#include<unordered_map>
 
 namespace Pitaya::Runtime
 {
@@ -137,7 +137,7 @@ namespace Pitaya::Runtime
 			}
 			inline void ClearInstances(VirtualMachine* virtualMachine) noexcept
 			{
-				for (auto& [entity, instance] : instances)
+				for (auto [entity, instance] : instances)
 					DestroyInstance(virtualMachine, instance);
 
 				instances.clear();
@@ -191,7 +191,7 @@ namespace Pitaya::Runtime
 				}
 
 				// Start runs after all eligible instances have been enabled.
-				for (auto& [entity, instance] : instances)
+				for (auto [entity, instance] : instances)
 				{
 					if (!instance.Enabled || instance.Started)
 						continue;
@@ -204,7 +204,7 @@ namespace Pitaya::Runtime
 
 		private:
 			std::set<std::string, std::less<>> typeNames;
-			std::unordered_map<entt::entity, Instance> instances;
+			entt::dense_map<entt::entity, Instance> instances;
 			Pitaya::Game::Scene* scene = nullptr;
 			bool active = false;
 		};

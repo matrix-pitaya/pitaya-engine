@@ -1178,7 +1178,7 @@ namespace Pitaya::Render
         std::condition_variable cond;
         std::atomic<bool> isRunning = false;
         Pitaya::Core::Thread::Identifier renderThread;
-        Pitaya::Core::Storage<8> backendStorage;
+        Pitaya::Core::Storage<sizeof(void*)> backendStorage;
         Pitaya::Render::Renderer::RenderKit renderKit;
         Pitaya::Render::Renderer::RenderPacket renderPacket;
     };

@@ -219,6 +219,15 @@ namespace
         //	}
         //}
     }
+    void GenerateMemoryProfile()
+    {
+        Pitaya::Core::GenerateFile(Pitaya::Core::GetWorkspace(), "memory.profile",
+            "Pitaya Engine Memory Analysis File", Pitaya::Core::GetMemoryState().c_str());
+	}
+    void PopMessageBox(const char* title, const char* message)
+    {
+        Pitaya::Core::PopMessageBox(title, message);
+	}
 }
 
 int Pitaya::Application::Execute(int argc, char** argv)
@@ -230,24 +239,21 @@ int Pitaya::Application::Execute(int argc, char** argv)
         AttachEditorEnvironment(argc, argv);
         int32_t exitcode = Pitaya::Engine::Execute(argc, argv);
         DetachEditorEnvironment();
-        Pitaya::Core::GenerateFile(Pitaya::Core::GetWorkspace(), "memory.profile",
-            "Pitaya Engine Memory Analysis File", Pitaya::Core::GetMemoryState().c_str());
+        GenerateMemoryProfile();
         return exitcode;
     }
     catch (const std::exception& e)
     {
-        Pitaya::Core::PopMessageBox("Error", e.what());
-        Pitaya::Core::GenerateFile(Pitaya::Core::GetWorkspace(), "memory.profile",
-            "Pitaya Engine Memory Analysis File", Pitaya::Core::GetMemoryState().c_str());
+        PopMessageBox("Error", e.what());
+        GenerateMemoryProfile();
         SafeTerminateInSEH();
         DetachEditorEnvironment();
         return -1;
     }
     catch (...)
     {
-        Pitaya::Core::PopMessageBox("Error", "Unknown error!");
-        Pitaya::Core::GenerateFile(Pitaya::Core::GetWorkspace(), "memory.profile",
-            "Pitaya Engine Memory Analysis File", Pitaya::Core::GetMemoryState().c_str());
+        PopMessageBox("Error", "Unknown error!");
+        GenerateMemoryProfile();
         SafeTerminateInSEH();
         DetachEditorEnvironment();
         return -1;

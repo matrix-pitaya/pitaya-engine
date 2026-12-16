@@ -73,6 +73,7 @@ namespace Pitaya::Window
 
 	private:
 		Pitaya::Input::KeyCode map[512] = {};
-		Pitaya::Core::Storage<8> backendStorage;
+		Pitaya::Core::Storage<sizeof(void*)> backendStorage;
+		bool isInitialized = false;
 	};
 }

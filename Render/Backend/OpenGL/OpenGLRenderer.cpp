@@ -9,6 +9,7 @@
 #include<Log/Common/FuncTable.h>
 
 #include<gtc/type_ptr.hpp>
+#include<memory>
 #include<stdexcept>
 #include<string>
 
@@ -49,12 +50,12 @@ bool Pitaya::Render::Renderer::InitializeRenderContext(void* nativeWindow)
     glEnable(GL_TEXTURE_CUBE_MAP_SEAMLESS);		//cubemap 跨面双线性
     //glEnable(GL_FRAMEBUFFER_SRGB);			//开启SRGB帧缓冲区进行Gamma矫正（通过后处理进行矫正）
 
-    backendStorage.Cast<OpenGLGraphicsContext>().Window = glfwWindow;
+    std::construct_at(&backendStorage.Cast<OpenGLGraphicsContext>(), OpenGLGraphicsContext{ glfwWindow });
     return true;
 }
 void Pitaya::Render::Renderer::ReleaseRenderContext()
 {
-    backendStorage.Cast<OpenGLGraphicsContext>().Window = nullptr;
+    std::destroy_at(&backendStorage.Cast<OpenGLGraphicsContext>());
 }
 
 void Pitaya::Render::Renderer::NewRenderFrame()

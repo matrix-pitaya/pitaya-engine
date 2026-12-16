@@ -753,7 +753,7 @@ namespace Pitaya::Physics
         std::condition_variable condition;
         Pitaya::Core::Thread::Identifier physicsThread;
 
-        Pitaya::Core::Storage<8> backendStorage;
+        Pitaya::Core::Storage<sizeof(void*)> backendStorage;
         Pitaya::Physics::PhysicsSimulator::SnapshotBuffer snapshotBuffer;
         Pitaya::Physics::PhysicsSimulator::PhysicsPacket physicsPacket;
         Pitaya::Physics::PhysicsSimulator::BodyRegistry bodyRegistry;
