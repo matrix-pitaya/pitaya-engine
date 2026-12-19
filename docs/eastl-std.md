@@ -26,22 +26,22 @@
 2. **跨帧、异步执行或长期缓存**时，让接收方持有数据，或确保底层存储在整个使用期间都有效。例如 [TaskScheduler::Job](../Task/TaskScheduler.h) 接收名称视图，再用 `eastl::string` 保存名称，避免任务执行时访问已销毁的临时字符串。
 3. **已有目标类型**时，直接生成该类型。例如路径传给文件接口时保留 `std::filesystem::path`，写入 YAML 的 GUID 直接调用 `guid.ToString<std::string>()`。
 
-[Eastl-Std-Transformer.h](../Core/Utils/Eastl-Std-Transformer.h) 只负责两套库之间的字符串和字符串视图转换，模板参数表示目标类型。返回视图时不复制字符，返回持有型字符串时会复制内容。
+[EASTL-STD-Transformer.h](../Core/Utils/EASTL-STD-Transformer.h) 只负责两套库之间的字符串和字符串视图转换，模板参数表示目标类型。返回视图时不复制字符，返回持有型字符串时会复制内容。
 
 例如从配置读取脚本类型名时，[Script](../Game/Component/Script.h) 会把名称写入自己的固定缓冲区。传入视图即可，省去中间的 `eastl::string`。
 
 ```cpp
-#include<Core/Utils/Eastl-Std-Transformer.h>
+#include<Core/Utils/EASTL-STD-Transformer.h>
 #include<Game/Component/Script.h>
 
 bool SetScriptName(Pitaya::Game::Script& script, const std::string& name)
 {
-    const auto view = Pitaya::Core::StdToEastl<eastl::string_view>(name);
+    const auto view = Pitaya::Core::STD2EASTL<eastl::string_view>(name);
     return script.SetScriptTypeName(view);
 }
 ```
 
-需要独立保存时使用 `Pitaya::Core::StdToEastl<eastl::string>(name)`。反向转换使用 `Pitaya::Core::EastlToStd<std::string_view>(value)` 或 `Pitaya::Core::EastlToStd<std::string>(value)`。不要保存由 `path.string()` 等临时对象生成的视图。
+需要独立保存时使用 `Pitaya::Core::STD2EASTL<eastl::string>(name)`。反向转换使用 `Pitaya::Core::EASTL2STD<std::string_view>(value)` 或 `Pitaya::Core::EASTL2STD<std::string>(value)`。不要保存由 `path.string()` 等临时对象生成的视图。
 
 ### 字符串工具的输入与返回值
 
@@ -63,11 +63,11 @@ bool SetScriptName(Pitaya::Game::Script& script, const std::string& name)
 - **混用两套类型**　容器和元素可以独立选择。例如 [ThreadSafeBidirectionalMap](../Core/Container/ThreadSafe/ThreadSafeBidirectionalMap.h) 用 `eastl::vector<std::pair<Key1, Key2>>` 返回键值对。只读接口能接收 `span` 时，直接传递原缓冲区。
 - **枚举名称**　固定名称用 `GetXXXName(value)` 返回指向字符串字面量的 `const char*`。需要视图时用 [`StringViewType`](../Core/Utils/Type.h) 约束返回类型，`ToString(value)` 默认返回 `eastl::string_view`，`ToString<std::string_view>(value)` 返回标准库视图。示例见 [TextureAPI](../Import/Common/TextureAPI.h)。
 - **动态生成的文本**　使用 `StringType` 返回持有型字符串，避免返回指向局部缓冲区的视图，参考 [GUID::ToString](../Core/Identifier/GUID.h)。
-- **限定字符串所属的库**　`StdStringOrView` 接受 `std::string` 和 `std::string_view`，`EastlStringOrView` 接受 `eastl::string` 和 `eastl::string_view`。两者都排除字符指针和数组。[跨库转换函数](../Core/Utils/Eastl-Std-Transformer.h) 使用这两个约束限定返回类型。
+- **限定字符串所属的库**　`STDStringOrView` 接受 `std::string` 和 `std::string_view`，`EASTLStringOrView` 接受 `eastl::string` 和 `eastl::string_view`。两者都排除字符指针和数组。[跨库转换函数](../Core/Utils/EASTL-STD-Transformer.h) 使用这两个约束限定返回类型。
 
 ## 性能与构建
 
-当前 [Release x64 配置](../Directory.Build.targets) 通过 `EASTL_USER_CONFIG_HEADER` 接入 [eastl_allocator](../Core/Allocate/eastl-allocator.h)，由 mimalloc 分配内存。业务代码直接包含小写路径的头文件，例如 `#include<eastl/vector.h>`。
+当前 [Release x64 配置](../Directory.Build.targets) 通过 `EASTL_USER_CONFIG_HEADER` 接入 [EASTLAllocator](../Core/Allocate/EASTL-Allocator.h)，由 mimalloc 分配内存。业务代码直接包含小写路径的头文件，例如 `#include<eastl/vector.h>`。
 
 在 MSVC 19.44、EASTL 3.27、Release x64 下，`eastl::string` 对象占 24 字节，能内联保存 23 字节。`std::string` 对象占 32 字节，能内联保存 15 字节。这些数字随实现和构建配置变化。批量保存 20 字节名称时 EASTL 可以减少堆分配，临时拼接或调用标准库接口时 `std::string` 也可能更快。
 

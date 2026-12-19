@@ -1,5 +1,5 @@
 #include<Serialize/Backend/YAML/YAMLSerializeContext.h>
-#include<Core/Utils/Eastl-Std-Transformer.h>
+#include<Core/Utils/EASTL-STD-Transformer.h>
 
 #include<fstream>
 #include<string>
@@ -42,7 +42,7 @@ Pitaya::Serialize::SerializeContext& Pitaya::Serialize::YAMLSerializeContext::Ge
 }
 Pitaya::Serialize::SerializeContext& Pitaya::Serialize::YAMLSerializeContext::GetSubContext(const eastl::string& key)
 {
-    return GetSubContext(Pitaya::Core::EastlToStd<std::string>(key));
+    return GetSubContext(Pitaya::Core::EASTL2STD<std::string>(key));
 }
 Pitaya::Serialize::SerializeContext& Pitaya::Serialize::YAMLSerializeContext::GetSubContext(const char* key)
 {
@@ -54,7 +54,7 @@ void Pitaya::Serialize::YAMLSerializeContext::Write(const std::string& key, cons
 }
 void Pitaya::Serialize::YAMLSerializeContext::Write(const std::string& key, const eastl::string& value)
 {
-    root[key] = Pitaya::Core::EastlToStd<std::string>(value);
+    root[key] = Pitaya::Core::EASTL2STD<std::string>(value);
 }
 void Pitaya::Serialize::YAMLSerializeContext::Write(const std::string& key, const char* value)
 {
@@ -104,7 +104,7 @@ void Pitaya::Serialize::YAMLSerializeContext::Write(const std::string& key, uint
 #define YAML_WRITE_KEY_OVERLOADS(Type)                                                          \
 void Pitaya::Serialize::YAMLSerializeContext::Write(const eastl::string& key, Type value)       \
 {                                                                                               \
-    Write(Pitaya::Core::EastlToStd<std::string>(key), value);                                   \
+    Write(Pitaya::Core::EASTL2STD<std::string>(key), value);                                    \
 }                                                                                               \
 void Pitaya::Serialize::YAMLSerializeContext::Write(const char* key, Type value)                \
 {                                                                                               \
@@ -172,7 +172,7 @@ void Pitaya::Serialize::YAMLDeserializeContext::LoadString(const std::string& da
 }
 void Pitaya::Serialize::YAMLDeserializeContext::LoadString(const eastl::string& data)
 {
-    LoadString(Pitaya::Core::EastlToStd<std::string>(data));
+    LoadString(Pitaya::Core::EASTL2STD<std::string>(data));
 }
 void Pitaya::Serialize::YAMLDeserializeContext::LoadString(const char* data)
 {
@@ -187,7 +187,7 @@ const Pitaya::Serialize::DeserializeContext& Pitaya::Serialize::YAMLDeserializeC
 }
 const Pitaya::Serialize::DeserializeContext& Pitaya::Serialize::YAMLDeserializeContext::GetSubContext(const eastl::string& key) const
 {
-    return GetSubContext(Pitaya::Core::EastlToStd<std::string>(key));
+    return GetSubContext(Pitaya::Core::EASTL2STD<std::string>(key));
 }
 const Pitaya::Serialize::DeserializeContext& Pitaya::Serialize::YAMLDeserializeContext::GetSubContext(const char* key) const
 {
@@ -200,7 +200,7 @@ bool Pitaya::Serialize::YAMLDeserializeContext::HasSubContext(const std::string&
 }
 bool Pitaya::Serialize::YAMLDeserializeContext::HasSubContext(const eastl::string& key) const
 {
-    return HasSubContext(Pitaya::Core::EastlToStd<std::string>(key));
+    return HasSubContext(Pitaya::Core::EASTL2STD<std::string>(key));
 }
 bool Pitaya::Serialize::YAMLDeserializeContext::HasSubContext(const char* key) const
 {
@@ -324,7 +324,7 @@ bool Pitaya::Serialize::YAMLDeserializeContext::Read(const std::string& key, uin
 #define YAML_READ_KEY_OVERLOADS(Type)                                                           \
 bool Pitaya::Serialize::YAMLDeserializeContext::Read(const eastl::string& key, Type& out) const \
 {                                                                                               \
-    return Read(Pitaya::Core::EastlToStd<std::string>(key), out);                               \
+    return Read(Pitaya::Core::EASTL2STD<std::string>(key), out);                                \
 }                                                                                               \
 bool Pitaya::Serialize::YAMLDeserializeContext::Read(const char* key, Type& out) const          \
 {                                                                                               \

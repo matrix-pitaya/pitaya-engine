@@ -57,7 +57,7 @@
     <ClInclude Include="Utils\String.h">
       <Filter>头文件</Filter>
     </ClInclude>
-    <ClInclude Include="Utils\Eastl-Std-Transformer.h">
+    <ClInclude Include="Utils\EASTL-STD-Transformer.h">
       <Filter>头文件</Filter>
     </ClInclude>
     <ClInclude Include="Utils\StateFlags.h">
@@ -120,7 +120,7 @@
     <ClInclude Include="Allocate\Allocate.h">
       <Filter>头文件</Filter>
     </ClInclude>
-    <ClInclude Include="Allocate\eastl-allocator.h">
+    <ClInclude Include="Allocate\EASTL-Allocator.h">
       <Filter>头文件</Filter>
     </ClInclude>
     <ClInclude Include="PassKey\PassKey.h">

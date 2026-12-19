@@ -1,7 +1,7 @@
 #pragma once
 
 #include<Context/Context.h>
-#include<Core/Utils/Eastl-Std-Transformer.h>
+#include<Core/Utils/EASTL-STD-Transformer.h>
 #include<Core/Utils/Type.h>
 #include<Log/Common/LogLevel.h>
 
@@ -58,7 +58,7 @@ struct std::formatter<eastl::string_view, char> : std::formatter<std::string_vie
 	template<typename FormatContext>
 	inline auto format(eastl::string_view value, FormatContext& context) const
 	{
-		return std::formatter<std::string_view, char>::format(Pitaya::Core::EastlToStd<std::string_view>(value), context);
+		return std::formatter<std::string_view, char>::format(Pitaya::Core::EASTL2STD<std::string_view>(value), context);
 	}
 };
 
@@ -71,9 +71,9 @@ namespace Pitaya::Log
 	{
 		Pitaya::Engine::Context::Instance().GetFuncTable<Pitaya::Log::Logger>().InvokeOnLog(level, info);
 	}
-	inline void Write(Pitaya::Log::LogLevel level, const Pitaya::Core::StdStringOrView auto& info) noexcept
+	inline void Write(Pitaya::Log::LogLevel level, const Pitaya::Core::STDStringOrView auto& info) noexcept
 	{
-		Write(level, Pitaya::Core::StdToEastl<eastl::string_view>(info));
+		Write(level, Pitaya::Core::STD2EASTL<eastl::string_view>(info));
 	}
 	template<typename... Args>
 	inline void Write(Pitaya::Log::LogLevel level, std::format_string<Args...> fmt, Args&&... args) noexcept
@@ -95,7 +95,7 @@ namespace Pitaya::Log
 	{
 		Write(Pitaya::Log::LogLevel::Info, info);
 	}
-	inline void Info(const Pitaya::Core::StdStringOrView auto& info) noexcept
+	inline void Info(const Pitaya::Core::STDStringOrView auto& info) noexcept
 	{
 		Write(Pitaya::Log::LogLevel::Info, info);
 	}
@@ -109,7 +109,7 @@ namespace Pitaya::Log
 	{
 		Write(Pitaya::Log::LogLevel::Debug, info);
 	}
-	inline void Debug(const Pitaya::Core::StdStringOrView auto& info) noexcept
+	inline void Debug(const Pitaya::Core::STDStringOrView auto& info) noexcept
 	{
 		Write(Pitaya::Log::LogLevel::Debug, info);
 	}
@@ -123,7 +123,7 @@ namespace Pitaya::Log
 	{
 		Write(Pitaya::Log::LogLevel::Warning, info);
 	}
-	inline void Warning(const Pitaya::Core::StdStringOrView auto& info) noexcept
+	inline void Warning(const Pitaya::Core::STDStringOrView auto& info) noexcept
 	{
 		Write(Pitaya::Log::LogLevel::Warning, info);
 	}
@@ -137,7 +137,7 @@ namespace Pitaya::Log
 	{
 		Write(Pitaya::Log::LogLevel::Error, info);
 	}
-	inline void Error(const Pitaya::Core::StdStringOrView auto& info) noexcept
+	inline void Error(const Pitaya::Core::STDStringOrView auto& info) noexcept
 	{
 		Write(Pitaya::Log::LogLevel::Error, info);
 	}

@@ -3,7 +3,7 @@
   <ItemDefinitionGroup Condition="'$(MSBuildProjectExtension)' == '.vcxproj' And '$(Configuration)|$(Platform)' == 'Release|x64'">
     <ClCompile>
       <AdditionalIncludeDirectories>$(MSBuildThisFileDirectory);$(MSBuildThisFileDirectory)thirdparty\mimalloc\include;%(AdditionalIncludeDirectories)</AdditionalIncludeDirectories>
-      <PreprocessorDefinitions>EASTL_USER_CONFIG_HEADER="Core/Allocate/eastl-allocator.h";%(PreprocessorDefinitions)</PreprocessorDefinitions>
+      <PreprocessorDefinitions>EASTL_USER_CONFIG_HEADER="Core/Allocate/EASTL-Allocator.h";%(PreprocessorDefinitions)</PreprocessorDefinitions>
     </ClCompile>
     <Link>
       <AdditionalDependencies>%(AdditionalDependencies);$(MSBuildThisFileDirectory)thirdparty\eastl\lib\EASTL.lib</AdditionalDependencies>

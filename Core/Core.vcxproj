@@ -164,7 +164,7 @@
   </ItemDefinitionGroup>
   <ItemGroup>
     <ClInclude Include="Allocate\Allocate.h" />
-    <ClInclude Include="Allocate\eastl-allocator.h" />
+    <ClInclude Include="Allocate\EASTL-Allocator.h" />
     <ClInclude Include="Asset\AssetRef.h" />
     <ClInclude Include="Camera\CameraSnapshot.h" />
     <ClInclude Include="Camera\CameraState.h" />
@@ -203,7 +203,7 @@
     <ClInclude Include="Utils\System.h" />
     <ClInclude Include="Utils\StateFlags.h" />
     <ClInclude Include="Utils\String.h" />
-    <ClInclude Include="Utils\Eastl-Std-Transformer.h" />
+    <ClInclude Include="Utils\EASTL-STD-Transformer.h" />
     <ClInclude Include="Utils\Time.h" />
     <ClInclude Include="Utils\Type.h" />
   </ItemGroup>

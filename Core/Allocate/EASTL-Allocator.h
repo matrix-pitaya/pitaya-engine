@@ -6,15 +6,15 @@
 
 namespace Pitaya::Core
 {
-    struct eastl_allocator
+    struct EASTLAllocator
     {
     public:
-        constexpr eastl_allocator() noexcept = default;
-        constexpr explicit eastl_allocator(const char*) noexcept {}
-        constexpr eastl_allocator(const eastl_allocator&, const char*) noexcept {}
+        constexpr EASTLAllocator() noexcept = default;
+        constexpr explicit EASTLAllocator(const char*) noexcept {}
+        constexpr EASTLAllocator(const EASTLAllocator&, const char*) noexcept {}
 
     public:
-        constexpr bool operator==(const eastl_allocator&) const noexcept
+        constexpr bool operator==(const EASTLAllocator&) const noexcept
         {
             return true;
         }
@@ -47,14 +47,14 @@ namespace Pitaya::Core
         constexpr void set_name(const char*) noexcept {}
 
     public:
-        static inline eastl_allocator* get_default_allocator() noexcept
+        static inline EASTLAllocator* GetDefaultAllocator() noexcept
         {
             // EASTL expects a pointer. The adapter stores no allocation state.
-            static constinit eastl_allocator allocator;
+            static constinit EASTLAllocator allocator;
             return &allocator;
         }
     };
 }
 
-#define EASTLAllocatorType Pitaya::Core::eastl_allocator
-#define EASTLAllocatorDefault Pitaya::Core::eastl_allocator::get_default_allocator
+#define EASTLAllocatorType Pitaya::Core::EASTLAllocator
+#define EASTLAllocatorDefault Pitaya::Core::EASTLAllocator::GetDefaultAllocator

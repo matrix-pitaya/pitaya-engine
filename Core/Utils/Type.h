@@ -21,10 +21,10 @@ namespace Pitaya::Core
     concept StringSource = StringType<T> || StringViewType<T> || std::convertible_to<const T&, const char*>;
 
     template<typename String>
-    concept StdStringOrView = std::same_as<String, std::string> || std::same_as<String, std::string_view>;
+    concept STDStringOrView = std::same_as<String, std::string> || std::same_as<String, std::string_view>;
 
     template<typename String>
-    concept EastlStringOrView = std::same_as<String, eastl::string> || std::same_as<String, eastl::string_view>;
+    concept EASTLStringOrView = std::same_as<String, eastl::string> || std::same_as<String, eastl::string_view>;
 
     template<typename Key>
     using DefaultHash = std::conditional_t<std::is_invocable_v<std::hash<Key>, const Key&>, std::hash<Key>, eastl::hash<Key>>;

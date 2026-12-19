@@ -2,7 +2,7 @@
 #include<Thread/Common/FuncTable.h>
 #include<Hook/def.h>
 #include<Core/Utils/String.h>
-#include<Core/Utils/Eastl-Std-Transformer.h>
+#include<Core/Utils/EASTL-STD-Transformer.h>
 #include<Core/Utils/Time.h>
 #include<Core/Utils/File.h>
 
@@ -121,8 +121,8 @@ void Pitaya::Log::Logger::ParseBuffer(const eastl::vector<std::byte>& buffer)
 		char date[32] = {};
 		Pitaya::Core::Date(date, logTime);
 		ofs << "[" << date << "][" << ToString<std::string_view>(level) << "][" <<
-			Pitaya::Core::EastlToStd<std::string_view>(Pitaya::Thread::GetThreadName(threadId)) << "]" <<
-			Pitaya::Core::EastlToStd<std::string_view>(msgText) << "\n";
+			Pitaya::Core::EASTL2STD<std::string_view>(Pitaya::Thread::GetThreadName(threadId)) << "]" <<
+			Pitaya::Core::EASTL2STD<std::string_view>(msgText) << "\n";
 	}
 }
 void Pitaya::Log::Logger::Flush()

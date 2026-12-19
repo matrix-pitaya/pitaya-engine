@@ -1,4 +1,4 @@
-#include<Core/Utils/Eastl-Std-Transformer.h>
+#include<Core/Utils/EASTL-STD-Transformer.h>
 #include<Asset/AssetHub.h>
 #include<Graphic/Common/FuncTable.h>
 #include<Graphic/Common/TextureType.h>
@@ -1184,7 +1184,7 @@ bool Pitaya::Asset::AssetHub::RegisterExternalFile(const std::filesystem::path& 
 //
 //	if (std::filesystem::is_regular_file(resolvePath))
 //	{
-//		const auto ext = Pitaya::Core::ToLower(Pitaya::Core::StdToEastl<eastl::string_view>(resolvePath.extension().string()));
+//		const auto ext = Pitaya::Core::ToLower(Pitaya::Core::STD2EASTL<eastl::string_view>(resolvePath.extension().string()));
 //
 //		//Texture
 //		if (TextureExtensions.contains(ext) || ext == ".cubemap") { return Pitaya::Asset::AssetType::Texture; }
@@ -1252,7 +1252,7 @@ bool Pitaya::Asset::AssetHub::CheckIsValidTextureCubeMapFolder(const std::filesy
                 continue;
             }
 
-            Pitaya::Graphic::TextureCubemapFace face = Pitaya::Graphic::ToEnum<Pitaya::Graphic::TextureCubemapFace>(Pitaya::Core::StdToEastl<eastl::string_view>(path.stem().string()));
+            Pitaya::Graphic::TextureCubemapFace face = Pitaya::Graphic::ToEnum<Pitaya::Graphic::TextureCubemapFace>(Pitaya::Core::STD2EASTL<eastl::string_view>(path.stem().string()));
             if (face != Pitaya::Graphic::TextureCubemapFace::Unknown && out[static_cast<size_t>(face)].empty())
             {
                 validCount++;

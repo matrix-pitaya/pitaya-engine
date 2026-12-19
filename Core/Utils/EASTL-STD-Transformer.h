@@ -10,14 +10,14 @@
 
 namespace Pitaya::Core
 {
-    template<StdStringOrView T>
-    inline constexpr T EastlToStd(eastl::string_view value) noexcept(std::same_as<T, std::string_view>)
+    template<STDStringOrView T>
+    inline constexpr T EASTL2STD(eastl::string_view value) noexcept(std::same_as<T, std::string_view>)
     {
         return value.empty() ? T{} : T(value.data(), value.size());
     }
 
-    template<EastlStringOrView T>
-    inline constexpr T StdToEastl(std::string_view value) noexcept(std::same_as<T, eastl::string_view>)
+    template<EASTLStringOrView T>
+    inline constexpr T STD2EASTL(std::string_view value) noexcept(std::same_as<T, eastl::string_view>)
     {
         return value.empty() ? T{} : T(value.data(), value.size());
     }
