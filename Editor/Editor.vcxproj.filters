@@ -66,9 +66,6 @@
     <ClInclude Include="GUI\IconFontCppHeaders\IconsFontAwesome6.h">
       <Filter>头文件</Filter>
     </ClInclude>
-    <ClInclude Include="Common\PlayMode.h">
-      <Filter>头文件</Filter>
-    </ClInclude>
     <ClInclude Include="API\def.h">
       <Filter>头文件</Filter>
     </ClInclude>

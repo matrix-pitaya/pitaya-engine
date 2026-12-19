@@ -36,8 +36,8 @@ namespace Pitaya::Editor
 			static void PostRendererParseCommand();
 			static void PostChronometerTick();
 			static void PostLog(Pitaya::Log::LogLevel, eastl::string_view);
-			static Pitaya::Engine::PlayModeRequest TakePlayModeRequest() noexcept;
-			static void CompletePlayModeRequest(Pitaya::Engine::PlayModeRequest request, bool success) noexcept;
+			static Pitaya::Engine::GameplayRequest TakeGameplayRequest() noexcept;
+			static void CompleteGameplayRequest(Pitaya::Engine::GameplayRequest request, bool success) noexcept;
 			static bool ShouldRunGameplay() noexcept;
 			static bool TerminateRenderPipelineSubmitFinalBlit();
 		};

@@ -1,5 +1,4 @@
 #include<Editor/GUI/GUI.h>
-#include<Editor/Common/PlayMode.h>
 #include<Editor/GUI/ImGui/imgui.h>
 #include<Editor/GUI/ImGui/imgui_internal.h>
 #include<Editor/GUI/IconFontCppHeaders/IconsFontAwesome6.h>
@@ -515,25 +514,24 @@ void Pitaya::Editor::GUI::DrawToolbar()
 
 	auto& stateMachine = Pitaya::Editor::Editor::Instance().GetStateMachine();
 
-	const auto playMode = stateMachine.GetPlayMode();
-	const bool inPlayMode = playMode != PlayMode::Edit;
-	const bool isPaused = playMode == PlayMode::Paused;
+	const bool gameplayActive = stateMachine.IsGameplayActive();
+	const bool isPaused = stateMachine.IsPaused();
 
 	//Play / Stop 按钮
-	ImGui::PushStyleColor(ImGuiCol_Button, inPlayMode ? toolActiveBg : bgNormal);
-	ImGui::PushStyleColor(ImGuiCol_ButtonHovered, inPlayMode ? toolHoverBg : bgHover);
-	ImGui::PushStyleColor(ImGuiCol_ButtonActive, inPlayMode ? toolActiveBg : bgActiveClick);
+	ImGui::PushStyleColor(ImGuiCol_Button, gameplayActive ? toolActiveBg : bgNormal);
+	ImGui::PushStyleColor(ImGuiCol_ButtonHovered, gameplayActive ? toolHoverBg : bgHover);
+	ImGui::PushStyleColor(ImGuiCol_ButtonActive, gameplayActive ? toolActiveBg : bgActiveClick);
 
-	if (ImGui::Button(inPlayMode ? ICON_FA_STOP : ICON_FA_PLAY, btnSize))
+	if (ImGui::Button(gameplayActive ? ICON_FA_STOP : ICON_FA_PLAY, btnSize))
 	{
-		stateMachine.RequestPlayMode(inPlayMode ? Pitaya::Engine::PlayModeRequest::Stop : Pitaya::Engine::PlayModeRequest::Play);
+		stateMachine.RequestGameplay(gameplayActive ? Pitaya::Engine::GameplayRequest::Stop : Pitaya::Engine::GameplayRequest::Play);
 	}
-	if (ImGui::IsItemHovered()) { ImGui::SetTooltip(inPlayMode ? "Stop" : "Play"); }
+	if (ImGui::IsItemHovered()) { ImGui::SetTooltip(gameplayActive ? "Stop" : "Play"); }
 	ImGui::PopStyleColor(3);
 	ImGui::SameLine();
 
 	//禁用态逻辑 (未播放时不可暂停和单步)
-	if (!inPlayMode) { ImGui::BeginDisabled(); }
+	if (!gameplayActive) { ImGui::BeginDisabled(); }
 
 	//Pause 按钮
 	ImGui::PushStyleColor(ImGuiCol_Button, isPaused ? toolActiveBg : bgNormal);
@@ -541,7 +539,7 @@ void Pitaya::Editor::GUI::DrawToolbar()
 	ImGui::PushStyleColor(ImGuiCol_ButtonActive, isPaused ? toolActiveBg : bgActiveClick);
 	if (ImGui::Button(ICON_FA_PAUSE, btnSize))
 	{
-		stateMachine.RequestPlayMode(isPaused ? Pitaya::Engine::PlayModeRequest::Resume : Pitaya::Engine::PlayModeRequest::Pause);
+		stateMachine.RequestGameplay(isPaused ? Pitaya::Engine::GameplayRequest::Resume : Pitaya::Engine::GameplayRequest::Pause);
 	}
 	if (ImGui::IsItemHovered()) { ImGui::SetTooltip(isPaused ? "Resume" : "Pause"); }
 	ImGui::PopStyleColor(3);
@@ -558,7 +556,7 @@ void Pitaya::Editor::GUI::DrawToolbar()
 	if (ImGui::IsItemHovered()) { ImGui::SetTooltip("Step Frame"); }
 	ImGui::PopStyleColor(3);
 
-	if (!inPlayMode) { ImGui::EndDisabled(); }
+	if (!gameplayActive) { ImGui::EndDisabled(); }
 
 	ImGui::PopStyleVar(); //弹出中部的间距
 

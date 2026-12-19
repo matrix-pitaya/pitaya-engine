@@ -21,9 +21,9 @@ Pitaya::Engine::Hook<bool(ENGINE_CALL)()> Pitaya::Engine::Global_ShouldWakeupRen
 Pitaya::Engine::Hook<bool(ENGINE_CALL)()> Pitaya::Engine::Global_ShouldSubmitSceneCameraPass_Hook;
 Pitaya::Engine::Hook<bool(ENGINE_CALL)()> Pitaya::Engine::Global_TerminateRenderPipelineSubmitFinalBlit_Hook;
 
-//Play mode
-Pitaya::Engine::Hook<Pitaya::Engine::PlayModeRequest(ENGINE_CALL)()> Pitaya::Engine::Global_TakePlayModeRequest_Hook;
-Pitaya::Engine::Hook<void(ENGINE_CALL)(Pitaya::Engine::PlayModeRequest, bool)> Pitaya::Engine::Global_CompletePlayModeRequest_Hook;
+//Gameplay
+Pitaya::Engine::Hook<Pitaya::Engine::GameplayRequest(ENGINE_CALL)()> Pitaya::Engine::Global_TakeGameplayRequest_Hook;
+Pitaya::Engine::Hook<void(ENGINE_CALL)(Pitaya::Engine::GameplayRequest, bool)> Pitaya::Engine::Global_CompleteGameplayRequest_Hook;
 Pitaya::Engine::Hook<bool(ENGINE_CALL)()> Pitaya::Engine::Global_ShouldRunGameplay_Hook;
 
 //Time		    

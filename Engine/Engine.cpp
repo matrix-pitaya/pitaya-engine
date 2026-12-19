@@ -617,7 +617,7 @@ bool Pitaya::Engine::Engine::Initialize()
     } while (false);
 
     if (INVOKE_SHOULDRUNGAMEPLAY_HOOK)
-        this->modules.VirtualMachine->HandlePlayModeRequest(Pitaya::Core::PassKey<Pitaya::Engine::Engine>(), Pitaya::Engine::PlayModeRequest::Play);
+        this->modules.VirtualMachine->HandleGameplayRequest(Pitaya::Core::PassKey<Pitaya::Engine::Engine>(), Pitaya::Engine::GameplayRequest::Play);
 
     return true;
 }
@@ -637,12 +637,12 @@ void Pitaya::Engine::Engine::BeginFrame()
     this->modules.InputMonitor->UpdateSnapshots(Pitaya::Core::PassKey<Pitaya::Engine::Engine>());
     this->modules.TaskScheduler->TuneThreadPool(Pitaya::Core::PassKey<Pitaya::Engine::Engine>());
 
-    // handling engine play mode request
-    const auto request = INVOKE_TAKEPLAYMODEREQUEST_HOOK;
-    if (request != Pitaya::Engine::PlayModeRequest::None)
+    // handle gameplay request
+    const auto request = INVOKE_TAKEGAMEPLAYREQUEST_HOOK;
+    if (request != Pitaya::Engine::GameplayRequest::None)
     {
-        const bool success = this->modules.VirtualMachine->HandlePlayModeRequest(Pitaya::Core::PassKey<Pitaya::Engine::Engine>(), request);
-        INVOKE_COMPLETEPLAYMODEREQUEST_HOOK(request, success)
+        const bool success = this->modules.VirtualMachine->HandleGameplayRequest(Pitaya::Core::PassKey<Pitaya::Engine::Engine>(), request);
+        INVOKE_COMPLETEGAMEPLAYREQUEST_HOOK(request, success)
     }
 
     if (INVOKE_SHOULDRUNGAMEPLAY_HOOK)

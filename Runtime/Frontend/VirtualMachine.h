@@ -5,7 +5,7 @@
 #include<Core/Storage/Storage.h>
 #include<Core/Utils/File.h>
 #include<Context/Common/Module.h>
-#include<Engine/Common/PlayModeRequest.h>
+#include<Engine/Common/GameplayRequest.h>
 #include<Game/Common/FuncTable.h>
 #include<Game/Component/Script.h>
 #include<Game/Scene/Scene.h>
@@ -255,15 +255,15 @@ namespace Pitaya::Runtime
 		}
 
 	public:
-		inline bool HandlePlayModeRequest(Pitaya::Core::PassKey<Pitaya::Engine::Engine>, Pitaya::Engine::PlayModeRequest request)
+		inline bool HandleGameplayRequest(Pitaya::Core::PassKey<Pitaya::Engine::Engine>, Pitaya::Engine::GameplayRequest request)
 		{
-			if (request == Pitaya::Engine::PlayModeRequest::Stop)
+			if (request == Pitaya::Engine::GameplayRequest::Stop)
 			{
 				UnloadProgram();
 				return true;
 			}
 
-			if (request != Pitaya::Engine::PlayModeRequest::Play)
+			if (request != Pitaya::Engine::GameplayRequest::Play)
 				return true;
 
 			std::error_code error;

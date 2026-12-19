@@ -188,7 +188,7 @@
     <ClInclude Include="API\func.h" />
     <ClInclude Include="API\def.h" />
     <ClInclude Include="Common\Lifecycle.h" />
-    <ClInclude Include="Common\PlayModeRequest.h" />
+    <ClInclude Include="Common\GameplayRequest.h" />
     <ClInclude Include="Config\def.h" />
     <ClInclude Include="Build-Options.h" />
     <ClInclude Include="Runtime\Context\APIdef.h" />

@@ -4,7 +4,7 @@
 
 namespace Pitaya::Engine
 {
-	enum class PlayModeRequest : uint8_t
+	enum class GameplayRequest : uint8_t
 	{
 		None,
 		Play,

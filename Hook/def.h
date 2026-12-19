@@ -22,8 +22,8 @@
 #define MOUNT_TERMINATERENDERPIPELINESUBMITFINALBLIT_HOOK(func,name) do { Pitaya::Engine::Global_TerminateRenderPipelineSubmitFinalBlit_Hook.Func = func; Pitaya::Engine::Global_TerminateRenderPipelineSubmitFinalBlit_Hook.Name = name; } while(false);
 #define MOUNT_POSTCHRONOMETERTICK_HOOK(func,name) do { Pitaya::Engine::Global_PostChronometerTick_Hook.Func = func; Pitaya::Engine::Global_PostChronometerTick_Hook.Name = name; } while(false);
 #define MOUNT_POSTLOG_HOOK(func,name) do { Pitaya::Engine::Global_PostLog_Hook.Func = func; Pitaya::Engine::Global_PostLog_Hook.Name = name; } while(false);
-#define MOUNT_TAKEPLAYMODEREQUEST_HOOK(func,name) do { Pitaya::Engine::Global_TakePlayModeRequest_Hook.Func = func; Pitaya::Engine::Global_TakePlayModeRequest_Hook.Name = name; } while(false);
-#define MOUNT_COMPLETEPLAYMODEREQUEST_HOOK(func,name) do { Pitaya::Engine::Global_CompletePlayModeRequest_Hook.Func = func; Pitaya::Engine::Global_CompletePlayModeRequest_Hook.Name = name; } while(false);
+#define MOUNT_TAKEGAMEPLAYREQUEST_HOOK(func,name) do { Pitaya::Engine::Global_TakeGameplayRequest_Hook.Func = func; Pitaya::Engine::Global_TakeGameplayRequest_Hook.Name = name; } while(false);
+#define MOUNT_COMPLETEGAMEPLAYREQUEST_HOOK(func,name) do { Pitaya::Engine::Global_CompleteGameplayRequest_Hook.Func = func; Pitaya::Engine::Global_CompleteGameplayRequest_Hook.Name = name; } while(false);
 #define MOUNT_SHOULDRUNGAMEPLAY_HOOK(func,name) do { Pitaya::Engine::Global_ShouldRunGameplay_Hook.Func = func; Pitaya::Engine::Global_ShouldRunGameplay_Hook.Name = name; } while(false);
 
 
@@ -46,8 +46,8 @@
 #define INVOKE_TERMINATERENDERPIPELINESUBMITFINALBLIT_HOOK if(Pitaya::Engine::Global_TerminateRenderPipelineSubmitFinalBlit_Hook.Func && Pitaya::Engine::Global_TerminateRenderPipelineSubmitFinalBlit_Hook.Func()) { return; }
 #define INVOKE_POSTCHRONOMETERTICK_HOOK if(Pitaya::Engine::Global_PostChronometerTick_Hook.Func) { Pitaya::Engine::Global_PostChronometerTick_Hook.Func(); }
 #define INVOKE_POSTLOG_HOOK(Leve,Message) if(Pitaya::Engine::Global_PostLog_Hook.Func) { Pitaya::Engine::Global_PostLog_Hook.Func(Leve,Message); }
-#define INVOKE_TAKEPLAYMODEREQUEST_HOOK ((Pitaya::Engine::Global_TakePlayModeRequest_Hook.Func != nullptr) ? Pitaya::Engine::Global_TakePlayModeRequest_Hook.Func() : Pitaya::Engine::PlayModeRequest::None)
-#define INVOKE_COMPLETEPLAYMODEREQUEST_HOOK(request,success) if(Pitaya::Engine::Global_CompletePlayModeRequest_Hook.Func) { Pitaya::Engine::Global_CompletePlayModeRequest_Hook.Func(request,success); }
+#define INVOKE_TAKEGAMEPLAYREQUEST_HOOK ((Pitaya::Engine::Global_TakeGameplayRequest_Hook.Func != nullptr) ? Pitaya::Engine::Global_TakeGameplayRequest_Hook.Func() : Pitaya::Engine::GameplayRequest::None)
+#define INVOKE_COMPLETEGAMEPLAYREQUEST_HOOK(request,success) if(Pitaya::Engine::Global_CompleteGameplayRequest_Hook.Func) { Pitaya::Engine::Global_CompleteGameplayRequest_Hook.Func(request,success); }
 #define INVOKE_SHOULDRUNGAMEPLAY_HOOK (Pitaya::Engine::Global_ShouldRunGameplay_Hook.Func ? Pitaya::Engine::Global_ShouldRunGameplay_Hook.Func() : true)
 
 
@@ -73,8 +73,8 @@
         Pitaya::Engine::Global_TerminateRenderPipelineSubmitFinalBlit_Hook.Func = nullptr; Pitaya::Engine::Global_TerminateRenderPipelineSubmitFinalBlit_Hook.Name = nullptr;   \
         Pitaya::Engine::Global_PostChronometerTick_Hook.Func = nullptr; Pitaya::Engine::Global_PostChronometerTick_Hook.Name = nullptr;                                         \
         Pitaya::Engine::Global_PostLog_Hook.Func = nullptr; Pitaya::Engine::Global_PostLog_Hook.Name = nullptr;                                                                 \
-        Pitaya::Engine::Global_TakePlayModeRequest_Hook.Func = nullptr; Pitaya::Engine::Global_TakePlayModeRequest_Hook.Name = nullptr;                                             \
-        Pitaya::Engine::Global_CompletePlayModeRequest_Hook.Func = nullptr; Pitaya::Engine::Global_CompletePlayModeRequest_Hook.Name = nullptr;                                     \
+        Pitaya::Engine::Global_TakeGameplayRequest_Hook.Func = nullptr; Pitaya::Engine::Global_TakeGameplayRequest_Hook.Name = nullptr;                                             \
+        Pitaya::Engine::Global_CompleteGameplayRequest_Hook.Func = nullptr; Pitaya::Engine::Global_CompleteGameplayRequest_Hook.Name = nullptr;                                     \
         Pitaya::Engine::Global_ShouldRunGameplay_Hook.Func = nullptr; Pitaya::Engine::Global_ShouldRunGameplay_Hook.Name = nullptr;                                               \
     } while (false);
 
@@ -104,8 +104,8 @@
             "TerminateRenderPipelineSubmitFinalBlit     %s\n"                                        \
             "PostChronometerTick                        %s\n"                                        \
             "PostLog                                    %s\n"                                        \
-            "TakePlayModeRequest                        %s\n"                                        \
-            "CompletePlayModeRequest                    %s\n"                                        \
+            "TakeGameplayRequest                        %s\n"                                        \
+            "CompleteGameplayRequest                    %s\n"                                        \
             "ShouldRunGameplay                          %s\n",                                       \
             Pitaya::Engine::Global_PreBeginFrame_Hook.Func ? (Pitaya::Engine::Global_PreBeginFrame_Hook.Name ? Pitaya::Engine::Global_PreBeginFrame_Hook.Name : "UnNamed") : "Unmounted",                                                                               \
             Pitaya::Engine::Global_PreFixedUpdate_Hook.Func ? (Pitaya::Engine::Global_PreFixedUpdate_Hook.Name ? Pitaya::Engine::Global_PreFixedUpdate_Hook.Name : "UnNamed") : "Unmounted",                                                                            \
@@ -126,8 +126,8 @@
             Pitaya::Engine::Global_TerminateRenderPipelineSubmitFinalBlit_Hook.Func ? (Pitaya::Engine::Global_TerminateRenderPipelineSubmitFinalBlit_Hook.Name ? Pitaya::Engine::Global_TerminateRenderPipelineSubmitFinalBlit_Hook.Name : "UnNamed") : "Unmounted",    \
             Pitaya::Engine::Global_PostChronometerTick_Hook.Func ? (Pitaya::Engine::Global_PostChronometerTick_Hook.Name ? Pitaya::Engine::Global_PostChronometerTick_Hook.Name : "UnNamed") : "Unmounted",                                                             \
             Pitaya::Engine::Global_PostLog_Hook.Func ? (Pitaya::Engine::Global_PostLog_Hook.Name ? Pitaya::Engine::Global_PostLog_Hook.Name : "UnNamed") : "Unmounted",                                                                                                 \
-            Pitaya::Engine::Global_TakePlayModeRequest_Hook.Func ? (Pitaya::Engine::Global_TakePlayModeRequest_Hook.Name ? Pitaya::Engine::Global_TakePlayModeRequest_Hook.Name : "UnNamed") : "Unmounted",                                                    \
-            Pitaya::Engine::Global_CompletePlayModeRequest_Hook.Func ? (Pitaya::Engine::Global_CompletePlayModeRequest_Hook.Name ? Pitaya::Engine::Global_CompletePlayModeRequest_Hook.Name : "UnNamed") : "Unmounted",                                        \
+            Pitaya::Engine::Global_TakeGameplayRequest_Hook.Func ? (Pitaya::Engine::Global_TakeGameplayRequest_Hook.Name ? Pitaya::Engine::Global_TakeGameplayRequest_Hook.Name : "UnNamed") : "Unmounted",                                                    \
+            Pitaya::Engine::Global_CompleteGameplayRequest_Hook.Func ? (Pitaya::Engine::Global_CompleteGameplayRequest_Hook.Name ? Pitaya::Engine::Global_CompleteGameplayRequest_Hook.Name : "UnNamed") : "Unmounted",                                        \
             Pitaya::Engine::Global_ShouldRunGameplay_Hook.Func ? (Pitaya::Engine::Global_ShouldRunGameplay_Hook.Name ? Pitaya::Engine::Global_ShouldRunGameplay_Hook.Name : "UnNamed") : "Unmounted"                                                           \
         );                                                                                                                                                                                                                                                              \
         return buffer;                                                                                                                                                                                                                                                  \
