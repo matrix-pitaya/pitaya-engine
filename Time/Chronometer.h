@@ -67,7 +67,7 @@ namespace Pitaya::Time
         inline void FrameSync(Pitaya::Core::PassKey<Pitaya::Engine::Engine>) noexcept
         {
             constexpr float targetFrameTime = 1.0f / 144.0f;	//开启Syn垂直同步后 游戏帧率受窗口限制（屏幕刷新率）
-            constexpr std::chrono::nanoseconds frameNanos = std::chrono::nanoseconds(static_cast<int64_t>(targetFrameTime * 1e9f));
+            constexpr auto frameNanos = std::chrono::nanoseconds(static_cast<int64_t>(targetFrameTime * 1e9f));
             std::chrono::steady_clock::time_point targetTimePoint = tick + frameNanos;
             std::chrono::steady_clock::time_point now = std::chrono::steady_clock::now();
             if (now < targetTimePoint)
@@ -117,9 +117,8 @@ namespace Pitaya::Time
         float delta = 0.0f;
         float unscaledDeltaTime = 0.0f;
         float scale = 1.0f;
-
-        std::chrono::steady_clock::time_point tick = std::chrono::steady_clock::now();
-        std::chrono::steady_clock::time_point lastTick = std::chrono::steady_clock::now();
-        std::chrono::steady_clock::time_point start = std::chrono::steady_clock::now();
+        std::chrono::steady_clock::time_point tick;
+        std::chrono::steady_clock::time_point lastTick;
+        std::chrono::steady_clock::time_point start;
     };
 }

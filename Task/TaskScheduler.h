@@ -116,7 +116,7 @@ namespace Pitaya::Task
 				Job job;
 				{
 					std::unique_lock<std::mutex> lock(mutex);
-					cond.wait(lock, [this] {return !jobs.empty() || !isRunning.load(std::memory_order_acquire); });
+					cond.wait(lock, [this] { return !jobs.empty() || !isRunning.load(std::memory_order_acquire); });
 					if (!isRunning.load(std::memory_order_acquire) && jobs.empty()) { break; }
 					job = std::move(jobs.front());
 					jobs.pop();
