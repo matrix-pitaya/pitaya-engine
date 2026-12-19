@@ -1,23 +1,24 @@
 #pragma once
 
+#include<eastl/string_view.h>
+#include<array>
 #include<cstddef>
 #include<cstring>
-#include<string_view>
 
 namespace Pitaya::Game
 {
 	struct Script
 	{
     public:
-        inline std::string_view GetScriptTypeName() const noexcept
+        inline eastl::string_view GetScriptTypeName() const noexcept
         {
-            return className;
+            return className.data();
         }
-        inline bool SetScriptTypeName(std::string_view name) noexcept
+        inline bool SetScriptTypeName(eastl::string_view name) noexcept
         {
-            if (name.size() >= MAX_STR_SIZE || name.find('\0') != std::string_view::npos) { return false; }
+            if (name.size() >= MAX_STR_SIZE || name.find('\0') != eastl::string_view::npos) { return false; }
 
-            if (!name.empty()) { std::memmove(className, name.data(), name.size()); }
+            if (!name.empty()) { std::memmove(className.data(), name.data(), name.size()); }
             className[name.size()] = '\0';
             return true;
         }
@@ -26,6 +27,6 @@ namespace Pitaya::Game
         inline static constexpr std::size_t MAX_STR_SIZE = 128;
 
     private:
-        char className[MAX_STR_SIZE] = {};
+        std::array<char, MAX_STR_SIZE> className = {};
     };
 }

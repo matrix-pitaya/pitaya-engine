@@ -11,7 +11,8 @@
 #include<Event/Common/Event.h>
 #include<Config/Common/FunctionTable.h>
 
-#include<string>
+#include<eastl/string.h>
+#include<eastl/string_view.h>
 
 namespace Pitaya::Config
 {
@@ -51,8 +52,8 @@ namespace Pitaya::Config
 		struct ConfigInfo final : public Pitaya::Serialize::Serializable
 		{
 			//Engine
-			std::string Name = "Pitaya";
-			std::string Version = PITAYA_VERSION;
+			eastl::string Name = "Pitaya";
+			eastl::string Version = PITAYA_VERSION;
 
 			//Physics
 			Pitaya::Physics::API PhysicsAPI = Pitaya::Physics::API::Bullet;
@@ -117,7 +118,7 @@ namespace Pitaya::Config
 		{
 			return info.MainFinalSpec;
 		}
-		inline std::string_view GetWindowName()  const noexcept
+		inline eastl::string_view GetWindowName()  const noexcept
 		{
 			return info.Name;
 		}
@@ -144,10 +145,10 @@ namespace Pitaya::Config
 		}
 
 	private:
-		Pitaya::Config::Configurator::ConfigInfo info;
-		Pitaya::Event::EventToken windowFramebufferResetSizeToken;
+		inline static constexpr const char* fileName = "engine.cfg";
 
 	private:
-		inline static constexpr const char* fileName = "engine.cfg";
+		Pitaya::Config::Configurator::ConfigInfo info;
+		Pitaya::Event::EventToken windowFramebufferResetSizeToken;
 	};
 }

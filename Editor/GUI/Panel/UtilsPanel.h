@@ -1,6 +1,7 @@
 #pragma once
 
 #include<Editor/GUI/Panel/Panel.h>
+#include<eastl/string_view.h>
 
 namespace Pitaya::Editor
 {
@@ -14,7 +15,7 @@ namespace Pitaya::Editor
         };
 
     private:
-        explicit UtilsPanel(std::string_view name = "Utils")
+        explicit UtilsPanel(eastl::string_view name = "Utils")
             : Panel(name) { }
         ~UtilsPanel() override = default;
 

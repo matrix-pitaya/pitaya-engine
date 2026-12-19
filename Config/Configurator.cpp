@@ -1,7 +1,9 @@
 #include<Config/Configurator.h>
 #include<Core/Utils/File.h>
+#include<Graphic/Common/PixelFormat.h>
 #include<Log/Common/FuncTable.h>
 #include<Event/Common/FuncTable.h>
+#include<eastl/string.h>
 
 bool Pitaya::Config::Configurator::Initialize()
 {
@@ -59,14 +61,14 @@ void Pitaya::Config::Configurator::ConfigInfo::Serialize(Pitaya::Serialize::Seri
 		default:							renderer.Write("API", "OpenGL");	break;	
 	}
 	renderer.Write("EnableVSync", EnableVSync);
-	auto SerializeFrameBufferSpecification = [](Pitaya::Serialize::SerializeContext& context, const std::string& name, const Pitaya::Graphic::FrameBufferSpecification& spec)
+	auto SerializeFrameBufferSpecification = [](Pitaya::Serialize::SerializeContext& context, const eastl::string& name, const Pitaya::Graphic::FrameBufferSpecification& spec)
 		{
 			auto& subContext = context.GetSubContext(name);
 			subContext.Write("Width", spec.Width);
 			subContext.Write("Height", spec.Height);
 			subContext.Write("Samples", spec.Samples);
-			subContext.Write("ColorFormat", std::string(Pitaya::Graphic::ToString(spec.ColorFormat)));
-			subContext.Write("DepthFormat", std::string(Pitaya::Graphic::ToString(spec.DepthFormat)));
+			subContext.Write("ColorFormat", Pitaya::Graphic::GetPixelFormatName(spec.ColorFormat));
+			subContext.Write("DepthFormat", Pitaya::Graphic::GetPixelFormatName(spec.DepthFormat));
 		};
 	SerializeFrameBufferSpecification(renderer, "MainSceneSpec", MainSceneSpec);
 	SerializeFrameBufferSpecification(renderer, "MainPingPongSpec", MainPingPongSpec);
@@ -88,7 +90,7 @@ void Pitaya::Config::Configurator::ConfigInfo::Deserialize(const Pitaya::Seriali
 	int out_int;
 	bool out_bool;
 	uint32_t out_uint32_t;
-	std::string out_str;
+	eastl::string out_str;
 
 	//Engine
 	if (context.HasSubContext("Engine"))
@@ -135,12 +137,12 @@ void Pitaya::Config::Configurator::ConfigInfo::Deserialize(const Pitaya::Seriali
 		{
 			EnableVSync = out_bool;
 		}
-		auto DeserializeFrameBufferSpecification = [](const Pitaya::Serialize::DeserializeContext& context, const std::string& name, Pitaya::Graphic::FrameBufferSpecification& spec)
+		auto DeserializeFrameBufferSpecification = [](const Pitaya::Serialize::DeserializeContext& context, const eastl::string& name, Pitaya::Graphic::FrameBufferSpecification& spec)
 			{
 				if (context.HasSubContext(name))
 				{
 					const auto& subContext = context.GetSubContext(name);
-					int out_int; bool out_bool; std::string out_fmt;
+					int out_int; bool out_bool; eastl::string out_fmt;
 					if (subContext.Read("Width", out_int)) { spec.Width = out_int; }
 					if (subContext.Read("Height", out_int)) { spec.Height = out_int; }
 					if (subContext.Read("Samples", out_int)) { spec.Samples = out_int; }

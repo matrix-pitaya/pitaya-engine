@@ -1,34 +1,77 @@
 #pragma once
 
-#include<string>  
+#include<Core/Utils/Type.h>
+
+#include<eastl/string_view.h>
 #include<algorithm>
 #include<cctype>
+#include<cstddef>
+#include<cstring>
+#include<type_traits>
 
 namespace Pitaya::Core
 {
-	inline std::string ToLower(std::string_view strview) noexcept
+	template<StringViewType View = eastl::string_view, StringSource Input>
+	inline constexpr View ToStringView(const Input& value) noexcept
 	{
-		std::string str = std::string(strview);
-		std::transform(str.begin(), str.end(), str.begin(),
-			[](unsigned char c) { return std::tolower(c); });
-		return str;
+		if constexpr (StringType<Input> || StringViewType<Input>)
+		{
+			return value.empty() ? View{} : View(value.data(), value.size());
+		}
+		else if constexpr (std::is_bounded_array_v<Input>)
+		{
+			const auto* end = std::find(value, value + std::extent_v<Input>, '\0');
+			return View(value, static_cast<size_t>(end - value));
+		}
+		else
+		{
+			const char* text = value;
+			return text ? View(text) : View{};
+		}
 	}
-	inline std::string ToUpper(std::string_view strview) noexcept
+	template<StringViewType View = eastl::string_view, StringType String>
+	View ToStringView(const String&&) = delete;
+
+	template<StringType String>
+	inline void TransformCase(String& value, int (*convert)(int)) noexcept
 	{
-		std::string str = std::string(strview);
-		std::transform(str.begin(), str.end(), str.begin(),
-			[](unsigned char c) { return std::toupper(c); });
-		return str;
+		std::transform(value.begin(), value.end(), value.begin(),
+			[convert](unsigned char c) { return static_cast<char>(convert(c)); });
 	}
-	inline void ToLower(std::string& str) noexcept
+	template<StringType String, StringSource Input>
+	inline String TransformCaseCopy(const Input& value, int (*convert)(int))
 	{
-		std::transform(str.begin(), str.end(), str.begin(),
-			[](unsigned char c) { return std::tolower(c); });
+		const auto view = ToStringView(value);
+		if (view.empty()) { return {}; }
+
+		String result(view.data(), view.size());
+		TransformCase(result, convert);
+		return result;
 	}
-	inline void ToUpper(std::string& str) noexcept
+
+	// An explicit result type always requests a copy, even for a mutable string.
+	template<typename Result = void, StringType String>
+		requires std::same_as<Result, void>
+	inline void ToLower(String& str) noexcept
 	{
-		std::transform(str.begin(), str.end(), str.begin(),
-			[](unsigned char c) { return std::toupper(c); });
+		TransformCase(str, std::tolower);
+	}
+	template<typename Result = void, StringType String>
+		requires std::same_as<Result, void>
+	inline void ToUpper(String& str) noexcept
+	{
+		TransformCase(str, std::toupper);
+	}
+
+	template<StringType String = eastl::string, StringSource Input>
+	inline String ToLower(const Input& value)
+	{
+		return TransformCaseCopy<String>(value, std::tolower);
+	}
+	template<StringType String = eastl::string, StringSource Input>
+	inline String ToUpper(const Input& value)
+	{
+		return TransformCaseCopy<String>(value, std::toupper);
 	}
 
 	template <size_t N>
@@ -50,19 +93,17 @@ namespace Pitaya::Core
 		}
 	}
 
-	inline void CopyStringToBuffer(std::string_view sv, char* buffer, size_t size) noexcept
+	inline void CopyStringToBuffer(const StringSource auto& value, char* buffer, size_t size) noexcept
 	{
 		if (buffer == nullptr || size == 0) { return; }
-		const size_t copyLength = std::min(sv.size(), size - 1);
-		std::memcpy(buffer, sv.data(), copyLength);
+		const auto view = ToStringView(value);
+		const size_t copyLength = std::min<size_t>(view.size(), size - 1);
+		if (copyLength != 0) { std::memmove(buffer, view.data(), copyLength); }
 		buffer[copyLength] = '\0';
 	}
-
 	template <size_t N>
-	inline void CopyStringToCharArray(std::string_view sv, char(&arr)[N]) noexcept
+	inline void CopyStringToCharArray(const StringSource auto& value, char(&arr)[N]) noexcept
 	{
-		const size_t copyLength = std::min(sv.size(), N - 1);
-		std::memcpy(arr, sv.data(), copyLength);
-		arr[copyLength] = '\0';
+		CopyStringToBuffer(value, arr, N);
 	}
 }

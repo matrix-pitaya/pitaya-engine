@@ -1,6 +1,8 @@
 #pragma once
 
-#include<Core/Allocate/Allocate.h>
+#include<cstddef>
+#include<mimalloc.h>
+#include<new>
 
 namespace Pitaya::Core
 {
@@ -20,7 +22,7 @@ namespace Pitaya::Core
     public:
         inline void* allocate(std::size_t size, int = 0)
         {
-            if (auto* memory = Pitaya::Core::Allocate(size))
+            if (auto* memory = mi_malloc(size))
                 return memory;
 
             throw std::bad_alloc();
@@ -34,7 +36,7 @@ namespace Pitaya::Core
         }
         inline void deallocate(void* memory, std::size_t) noexcept
         {
-            Pitaya::Core::Free(memory);
+            mi_free(memory);
         }
 
     public:

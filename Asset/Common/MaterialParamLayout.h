@@ -1,7 +1,7 @@
 #pragma once
 
+#include<eastl/vector.h>
 #include<cstdint>
-#include<vector>
 
 namespace Pitaya::Asset
 {
@@ -25,7 +25,7 @@ namespace Pitaya::Asset
 
 	struct MaterialParamLayout
 	{
-		std::vector<ParamSlot> Slots;
+		eastl::vector<ParamSlot> Slots;
 		uint32_t VectorCount = 0;
 		uint32_t FloatCount = 0;
 		uint32_t TextureCount = 0;

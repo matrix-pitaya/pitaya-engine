@@ -1,29 +1,35 @@
 #include<Task/TaskScheduler.h>
 #include<Thread/Common/FuncTable.h>
 #include<algorithm>
+#include<cstdio>
 
 bool Pitaya::Task::TaskScheduler::Initialize()
 {
 	//获取CPU核心数量
-	uint32_t cpuCoreCount = static_cast<uint32_t>(std::thread::hardware_concurrency());
+	int cpuCoreCount = static_cast<int>(std::thread::hardware_concurrency());
 	cpuCoreCount = cpuCoreCount == 0 ? 4 : cpuCoreCount;
 
-	//线程数量 = CPU * 0.6 - 4, 最小值2 最大值核心数/2
-	uint32_t jobExecuterCount = static_cast<uint32_t>(cpuCoreCount * 0.6f) - 5; //Main Log Renderer Physics System
-	jobExecuterCount = std::clamp(jobExecuterCount, static_cast<uint32_t>(2), static_cast<uint32_t>(cpuCoreCount / 2));
+	// Reserve capacity for the main, log, render, physics and system threads.
+	const int target = static_cast<int>(cpuCoreCount * 0.6f) - 5;
+	const int jobExecuterCount = std::clamp(target, 2, std::max(2, cpuCoreCount / 2));
 
 	jobThreads.resize(jobExecuterCount);
 	isRunning.store(true, std::memory_order_release);
-	for (size_t i = 0; i < jobExecuterCount; i++)
+	for (size_t i = 0; i < jobThreads.size(); i++)
 	{
-		jobThreads[i] = Pitaya::Thread::RegisterThread(Pitaya::Thread::ThreadType::Job, "JobThread_" + std::to_string(i + 1),
+		char name[32] = {};
+		std::snprintf(name, sizeof(name), "JobThread_%zu", i + 1);
+		jobThreads[i] = Pitaya::Thread::RegisterThread(Pitaya::Thread::ThreadType::Job, name,
 			&Pitaya::Task::TaskScheduler::BootstrapJobThread, this, nullptr);
 	}
 	return true;
 }
 void Pitaya::Task::TaskScheduler::Release()
 {
-	isRunning.store(false, std::memory_order_release);
+	{
+		std::lock_guard lock(mutex);
+		isRunning.store(false, std::memory_order_release);
+	}
 	cond.notify_all();
 	for (auto threadId : jobThreads) { Pitaya::Thread::UnregisterThread(threadId); }
 	jobThreads.clear();

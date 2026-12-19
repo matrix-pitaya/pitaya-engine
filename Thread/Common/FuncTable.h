@@ -3,8 +3,8 @@
 #include<Context/Context.h>
 #include<Core/Thread/Thread.h>
 #include<Thread/Common/ThreadType.h>
+#include<eastl/string_view.h>
 #include<stdexcept>
-#include<string>
 
 namespace Pitaya::Engine
 {
@@ -41,7 +41,7 @@ namespace Pitaya::Engine
 		}
 
 	public:
-		inline Pitaya::Core::Thread::Identifier InvokeOnRegisterThread(Pitaya::Thread::ThreadType type, std::string_view name, void(*Thread)(void*, void*), void* bootstraper, void* args)
+		inline Pitaya::Core::Thread::Identifier InvokeOnRegisterThread(Pitaya::Thread::ThreadType type, eastl::string_view name, void(*Thread)(void*, void*), void* bootstraper, void* args)
 		{
 			return OnRegisterThread(type, name, Thread, bootstraper, args);
 		}
@@ -49,7 +49,7 @@ namespace Pitaya::Engine
 		{
 			return OnUnregisterThread(id);
 		}
-		inline std::string_view InvokeOnGetThreadName(Pitaya::Core::Thread::Identifier id) noexcept
+		inline eastl::string_view InvokeOnGetThreadName(Pitaya::Core::Thread::Identifier id) noexcept
 		{
 			return OnGetThreadName(id);
 		}
@@ -63,9 +63,9 @@ namespace Pitaya::Engine
 		}
 
 	private:
-		Pitaya::Core::Thread::Identifier (ENGINE_CALL *OnRegisterThread)(Pitaya::Thread::ThreadType, std::string_view, void(*)(void*, void*), void*, void*) = nullptr;
+		Pitaya::Core::Thread::Identifier (ENGINE_CALL *OnRegisterThread)(Pitaya::Thread::ThreadType, eastl::string_view, void(*)(void*, void*), void*, void*) = nullptr;
 		bool (ENGINE_CALL *OnUnregisterThread)(Pitaya::Core::Thread::Identifier) noexcept = nullptr;
-		std::string_view(ENGINE_CALL *OnGetThreadName)(Pitaya::Core::Thread::Identifier) noexcept = nullptr;
+		eastl::string_view(ENGINE_CALL *OnGetThreadName)(Pitaya::Core::Thread::Identifier) noexcept = nullptr;
 		bool (ENGINE_CALL *OnGetThreadIsRunning)(Pitaya::Core::Thread::Identifier) noexcept = nullptr;
 		bool (ENGINE_CALL *OnGetIsInThread)(Pitaya::Thread::ThreadType) noexcept = nullptr;
 	};
@@ -73,7 +73,7 @@ namespace Pitaya::Engine
 
 namespace Pitaya::Thread
 {
-	inline Pitaya::Core::Thread::Identifier RegisterThread(Pitaya::Thread::ThreadType type, std::string_view name, void(*Thread)(void*, void*), void* bootstraper, void* args)
+	inline Pitaya::Core::Thread::Identifier RegisterThread(Pitaya::Thread::ThreadType type, eastl::string_view name, void(*Thread)(void*, void*), void* bootstraper, void* args)
 	{
 		return Pitaya::Engine::Context::Instance().GetFuncTable<Pitaya::Thread::ThreadTracker>().InvokeOnRegisterThread(type, name, Thread, bootstraper, args);
 	}
@@ -81,7 +81,7 @@ namespace Pitaya::Thread
 	{
 		return Pitaya::Engine::Context::Instance().GetFuncTable<Pitaya::Thread::ThreadTracker>().InvokeOnUnregisterThread(id);
 	}
-	inline std::string_view GetThreadName(Pitaya::Core::Thread::Identifier id) noexcept
+	inline eastl::string_view GetThreadName(Pitaya::Core::Thread::Identifier id) noexcept
 	{
 		return Pitaya::Engine::Context::Instance().GetFuncTable<Pitaya::Thread::ThreadTracker>().InvokeOnGetThreadName(id);
 	}

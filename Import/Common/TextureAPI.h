@@ -1,7 +1,8 @@
 #pragma once
 
+#include<Core/Utils/Type.h>
 #include<cstdint>
-#include<string_view>
+#include<eastl/string_view.h>
 
 namespace Pitaya::Import
 {
@@ -13,7 +14,7 @@ namespace Pitaya::Import
 	};
 
 	inline constexpr const size_t TextureAPICount = static_cast<size_t>(TextureAPI::Invalid);
-	inline constexpr std::string_view ToString(TextureAPI api) noexcept
+	inline constexpr const char* GetTextureAPIName(TextureAPI api) noexcept
 	{
 		switch (api)
 		{
@@ -21,5 +22,11 @@ namespace Pitaya::Import
 			case TextureAPI::Invalid:	return "Invalid";
 			default:					return "Invalid";
 		}
+	}
+
+	template<Pitaya::Core::StringViewType StringView = eastl::string_view>
+	inline constexpr StringView ToString(TextureAPI api) noexcept
+	{
+		return GetTextureAPIName(api);
 	}
 }

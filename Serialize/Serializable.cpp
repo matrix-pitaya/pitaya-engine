@@ -1,6 +1,8 @@
 #include<Serialize/Serializable.h>
 #include<Serialize/Backend/YAML/YAMLSerializeContext.h>
+#include<Core/Utils/Eastl-Std-Transformer.h>
 #include<Log/Common/FuncTable.h>
+#include<memory>
 
 namespace
 {
@@ -43,7 +45,7 @@ bool Pitaya::Serialize::Serializable::SerializeToFile(const std::filesystem::pat
     std::unique_ptr<SerializeContext> context = CreateSerializeContext(api);
     if (!context)
     {
-        Pitaya::Log::Error("serialize context create fail, path:" + file.string());
+        Pitaya::Log::Error("serialize context create fail, path:{}", file.string());
         return false;
     }
 
@@ -56,7 +58,7 @@ bool Pitaya::Serialize::Serializable::SerializeToFile(const std::filesystem::pat
     }
     catch (const std::exception& e)
     {
-        Pitaya::Log::Error("serialize fail, path:" + file.string() + ", error:" + e.what());
+        Pitaya::Log::Error("serialize fail, path:{}, error:{}", file.string(), e.what());
         return false;
     }
 }
@@ -65,7 +67,7 @@ bool Pitaya::Serialize::Serializable::DeserializeFromFile(const std::filesystem:
     std::unique_ptr<DeserializeContext> context = CreateDeserializeContext(api);
     if (!context)
     {
-        Pitaya::Log::Error("deseria context create fail, path:" + file.string());
+        Pitaya::Log::Error("deseria context create fail, path:{}", file.string());
         return false;
     }
 
@@ -77,11 +79,11 @@ bool Pitaya::Serialize::Serializable::DeserializeFromFile(const std::filesystem:
     }
     catch (const std::exception& e)
     {
-        Pitaya::Log::Error("deserialize fail, path:" + file.string() + ", error:" + e.what());
+        Pitaya::Log::Error("deserialize fail, path:{}, error:{}", file.string(), e.what());
         return false;
     }
 }
-bool Pitaya::Serialize::Serializable::SerializeToString(std::string& str,Pitaya::Serialize::API api) const
+bool Pitaya::Serialize::Serializable::SerializeToString(std::string& data, Pitaya::Serialize::API api) const
 {
     std::unique_ptr<SerializeContext> context = CreateSerializeContext(api);
     if (!context)
@@ -91,7 +93,20 @@ bool Pitaya::Serialize::Serializable::SerializeToString(std::string& str,Pitaya:
     }
 
     Serialize(*context);
-    str =  context->ToString();
+    context->ToString(data);
+    return true;
+}
+bool Pitaya::Serialize::Serializable::SerializeToString(eastl::string& data, Pitaya::Serialize::API api) const
+{
+    std::unique_ptr<SerializeContext> context = CreateSerializeContext(api);
+    if (!context)
+    {
+        Pitaya::Log::Error("serialize context create fail");
+        return false;
+    }
+
+    Serialize(*context);
+    context->ToString(data);
     return true;
 }
 bool Pitaya::Serialize::Serializable::DeserializeFromString(const std::string& data, Pitaya::Serialize::API api)
@@ -99,19 +114,61 @@ bool Pitaya::Serialize::Serializable::DeserializeFromString(const std::string& d
     std::unique_ptr<DeserializeContext> context = CreateDeserializeContext(api);
     if (!context)
     {
-        Pitaya::Log::Error("deseria context create fail, data:" + data);
+        Pitaya::Log::Error("deseria context create fail, data:{}", data);
         return false;
     }
 
     try
     {
-         context->LoadString(data);
-         Deserialize(*context);
-         return false;
+        context->LoadString(data);
+        Deserialize(*context);
+        return true;
     }
     catch (const std::exception& e)
     {
-        Pitaya::Log::Error("deserialize fail, load string error, data:" + data + ", error:" + e.what());
+        Pitaya::Log::Error("deserialize fail, load string error, data: {}"  ", error{}", data, e.what());
+        return false;
+    }
+}
+bool Pitaya::Serialize::Serializable::DeserializeFromString(const eastl::string& data, Pitaya::Serialize::API api)
+{
+    std::unique_ptr<DeserializeContext> context = CreateDeserializeContext(api);
+    if (!context)
+    {
+        Pitaya::Log::Error("deseria context create fail, data:{}", data);
+        return false;
+    }
+
+    try
+    {
+        context->LoadString(data);
+        Deserialize(*context);
+        return true;
+    }
+    catch (const std::exception& e)
+    {
+        Pitaya::Log::Error("deserialize fail, load string error, data: {}"  ", error{}", data, e.what());
+        return false;
+    }
+}
+bool Pitaya::Serialize::Serializable::DeserializeFromString(const char* data, Pitaya::Serialize::API api)
+{
+    std::unique_ptr<DeserializeContext> context = CreateDeserializeContext(api);
+    if (!context)
+    {
+        Pitaya::Log::Error("deseria context create fail, data:{}", data);
+        return false;
+    }
+
+    try
+    {
+        context->LoadString(data);
+        Deserialize(*context);
+        return true;
+    }
+    catch (const std::exception& e)
+    {
+        Pitaya::Log::Error("deserialize fail, load string error, data:{}, error:{}", data, e.what());
         return false;
     }
 }

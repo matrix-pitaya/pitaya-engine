@@ -14,6 +14,7 @@
 #include<entt/entt.hpp>
 #include<glm.hpp>
 #include<array>
+#include<utility>
 #include<cmath>
 #include<limits>
 #include<type_traits>
@@ -263,7 +264,7 @@ namespace
                     uint32_t rawMask = static_cast<uint32_t>(camera->GetCullingMask());
                     const char* previewText = (rawMask == 0) ? "Custom" :
                         ((rawMask != 0) && ((rawMask & (rawMask - 1)) == 0) ?
-                            Pitaya::Render::ToString(static_cast<Pitaya::Render::RenderLayer>(rawMask)).data() : "Mixed");
+                            Pitaya::Render::GetRenderLayerName(static_cast<Pitaya::Render::RenderLayer>(rawMask)) : "Mixed");
 
                     ImGui::AlignTextToFramePadding();
                     ImGui::TextUnformatted("Culling Mask");
@@ -305,7 +306,7 @@ namespace
                         if (ImGui::BeginDragDropSource())
                         {
                             ImGui::SetDragDropPayload("PP_STEP_MOVE", &i, sizeof(uint8_t));
-                            ImGui::Text("Moving %s", Pitaya::Render::ToString(step.Type).data());
+                            ImGui::Text("Moving %s", Pitaya::Render::GetPostProcessTypeName(step.Type));
                             ImGui::EndDragDropSource();
                         }
                         if (ImGui::BeginDragDropTarget())
@@ -319,7 +320,7 @@ namespace
                         }
 
                         ImGui::SameLine();
-                        ImGui::Text("%s  %s", ICON_FA_BARS, Pitaya::Render::ToString(step.Type).data());
+                        ImGui::Text("%s  %s", ICON_FA_BARS, Pitaya::Render::GetPostProcessTypeName(step.Type));
 
                         float trashBtnPos = ImGui::GetContentRegionMax().x - 30.0f;
                         ImGui::SameLine(trashBtnPos);
@@ -330,7 +331,7 @@ namespace
                             if (step.Type == Pitaya::Render::PostProcessType::Bloom)
                             {
                                 Pitaya::Render::BloomParams p;
-                                std::memcpy(&p, step.ShaderParams, sizeof(p));
+                                std::memcpy(&p, step.ShaderParams.data(), sizeof(p));
                                 if (ImGui::DragFloat("Threshold", &p.Threshold, 0.01f, 0.0f, 5.0f) ||
                                     ImGui::DragFloat("Intensity", &p.Intensity, 0.01f, 0.0f, 10.0f))
                                 {
@@ -340,13 +341,13 @@ namespace
                             else if (step.Type == Pitaya::Render::PostProcessType::ToneMapping)
                             {
                                 Pitaya::Render::ToneMappingParams p;
-                                std::memcpy(&p, step.ShaderParams, sizeof(p));
+                                std::memcpy(&p, step.ShaderParams.data(), sizeof(p));
                                 if (ImGui::DragFloat("Exposure", &p.Exposure, 0.01f, 0.0f, 10.0f)) { step.SetParams(p); }
                             }
                             else if (step.Type == Pitaya::Render::PostProcessType::GammaCorrection)
                             {
                                 Pitaya::Render::GammaCorrectionParams p;
-                                std::memcpy(&p, step.ShaderParams, sizeof(p));
+                                std::memcpy(&p, step.ShaderParams.data(), sizeof(p));
                                 if (ImGui::DragFloat("Gamma", &p.Gamma, 0.01f, 0.1f, 4.0f)) { step.SetParams(p); }
                             }
                             ImGui::TreePop();
@@ -501,7 +502,7 @@ namespace
                     ImGui::TextUnformatted("Layer");
                     ImGui::SameLine(LABEL_WIDTH);
                     ImGui::PushItemWidth(ImGui::GetContentRegionAvail().x - RIGHT_PADDING);
-                    if (ImGui::BeginCombo("##LayerCombo", Pitaya::Render::ToString(currentLayer).data()))
+                    if (ImGui::BeginCombo("##LayerCombo", Pitaya::Render::GetRenderLayerName(currentLayer)))
                     {
                         auto DrawLayerSelectable = [&](const char* label, Pitaya::Render::RenderLayer layerVal) 
                             {
@@ -679,12 +680,12 @@ namespace
                 };
                 DrawPhysicsFieldLabel("Body Type");
                 ImGui::SetNextItemWidth(-8.0f);
-                if (ImGui::BeginCombo("##BodyTypeCombo", Pitaya::Physics::ToString(rigidBody->GetType()).data()))
+                if (ImGui::BeginCombo("##BodyTypeCombo", Pitaya::Physics::GetRigidBodyTypeName(rigidBody->GetType())))
                 {
                     for (const auto type : bodyTypes)
                     {
                         const bool selected = rigidBody->GetType() == type;
-                        if (ImGui::Selectable(Pitaya::Physics::ToString(type).data(), selected)) { rigidBody->SetType(type); }
+                        if (ImGui::Selectable(Pitaya::Physics::GetRigidBodyTypeName(type), selected)) { rigidBody->SetType(type); }
                         if (selected) { ImGui::SetItemDefaultFocus(); }
                     }
                     ImGui::EndCombo();

@@ -1,7 +1,9 @@
 #pragma once
 
 #include<Context/Context.h>
+#include<eastl/string_view.h>
 #include<functional>
+#include<utility>
 #include<stdexcept>
 
 namespace Pitaya::Engine
@@ -32,19 +34,19 @@ namespace Pitaya::Engine
 		}
 
 	public:
-		void InvokeOnPostJob(std::function<void()> func, std::string_view name) noexcept
+		void InvokeOnPostJob(std::function<void()> func, eastl::string_view name) noexcept
 		{
 			OnPostJob(std::move(func), name);
 		}
 
 	private:
-		void (ENGINE_CALL *OnPostJob)(std::function<void()>, std::string_view) noexcept = nullptr;
+		void (ENGINE_CALL *OnPostJob)(std::function<void()>, eastl::string_view) noexcept = nullptr;
 	};
 }
 
 namespace Pitaya::Task
 {
-	inline void PostJob(std::function<void()> func, std::string_view name)
+	inline void PostJob(std::function<void()> func, eastl::string_view name)
 	{
 		Pitaya::Engine::Context::Instance().GetFuncTable<Pitaya::Task::TaskScheduler>().InvokeOnPostJob(std::move(func), name);
 	}

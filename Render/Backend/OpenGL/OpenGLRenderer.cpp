@@ -472,7 +472,7 @@ void Pitaya::Render::Renderer::ExecuteCommand(const Pitaya::Render::PostProcessC
         Pitaya::Graphic::UniformBuffer ubo;
         if (Pitaya::Graphic::GetUniformBuffer(renderKit.PostProcessParamsUBO.Handle, ubo))
         {
-            glNamedBufferSubData(ubo.Id, 0, command->PostProcessStep.Size, &command->PostProcessStep.ShaderParams);
+            glNamedBufferSubData(ubo.Id, 0, command->PostProcessStep.Size, command->PostProcessStep.ShaderParams.data());
         }
     }
 

@@ -5,14 +5,18 @@
 #include<Log/Common/FuncTable.h>
 #include<Thread/Common/ThreadType.h>
 
-#include<string>
-#include<unordered_map>
-#include<vector>
+#include<eastl/string.h>
+#include<eastl/string_view.h>
+#include<eastl/unordered_map.h>
+#include<eastl/vector.h>
+
 #include<array>
 #include<algorithm>
+#include<functional>
 #include<optional>
 #include<thread>
 #include<sstream>
+#include<utility>
 
 namespace Pitaya::Thread
 {
@@ -50,19 +54,19 @@ namespace Pitaya::Thread
 		struct ThreadInfo
 		{
 			template<class Func, class... Args>
-			ThreadInfo(ThreadType type, std::string_view name, Func&& func, Args&&... args)
-				:type(type), name(name), thread(std::forward<Func>(func), std::forward<Args>(args)...) {}
-			ThreadInfo(ThreadType type, std::string_view name)
-				:type(type), name(name){}
+			ThreadInfo(ThreadType type, eastl::string_view name, Func&& func, Args&&... args)
+				:type(type), name(name.empty() ? "" : name.data(), name.size()), thread(std::forward<Func>(func), std::forward<Args>(args)...) {}
+			ThreadInfo(ThreadType type, eastl::string_view name)
+				:type(type), name(name.empty() ? "" : name.data(), name.size()) {}
 			~ThreadInfo() = default;
 			ThreadInfo(const ThreadInfo&) = delete;
 			ThreadInfo& operator=(const ThreadInfo&) = delete;
 			ThreadInfo(ThreadInfo&&) noexcept = default;
 			ThreadInfo& operator=(ThreadInfo&&) noexcept = default;
 
-			std::string name;
-			Pitaya::Thread::ThreadType type = ThreadType::Invalid;
+			eastl::string name;
 			Pitaya::Core::Thread thread;
+			Pitaya::Thread::ThreadType type = ThreadType::Invalid;
 		};
 		struct ThreadRegistry
 		{
@@ -89,7 +93,7 @@ namespace Pitaya::Thread
 					
 					if (type == Pitaya::Thread::ThreadType::Job) 
 					{ 
-						auto it = std::find(JobThreadIds.begin(), JobThreadIds.end(), id); 
+						auto it = std::find(JobThreadIds.begin(), JobThreadIds.end(), id);
 						if (it != JobThreadIds.end()) { JobThreadIds.erase(it); } 
 						return true;
 					}
@@ -115,8 +119,8 @@ namespace Pitaya::Thread
 				}
 
 			private:
-				std::array<Pitaya::Core::Thread::Identifier, PrimaryThreadTypeCount> PrimaryThreadIds;	//PrimaryThreadType → ThreadId
-				std::vector<Pitaya::Core::Thread::Identifier> JobThreadIds;								//JobThreadType → ThreadId
+				std::array<Pitaya::Core::Thread::Identifier, PrimaryThreadTypeCount> PrimaryThreadIds;		// primary thread type → thread id
+				eastl::vector<Pitaya::Core::Thread::Identifier> JobThreadIds;								// job thread type → thread id
 			};
 			struct ThreadInfoStore
 			{
@@ -162,7 +166,7 @@ namespace Pitaya::Thread
 				{
 					return map.find(id)->second.thread.IsRunning();
 				}
-				inline std::string_view GetThreadName(Pitaya::Core::Thread::Identifier id) const
+				inline eastl::string_view GetThreadName(Pitaya::Core::Thread::Identifier id) const
 				{
 					return map.find(id)->second.name;
 				}
@@ -176,7 +180,7 @@ namespace Pitaya::Thread
 				}
 
 			private:
-				std::unordered_map<Pitaya::Core::Thread::Identifier, ThreadInfo> map;			//ThreadId → ThreadInfo
+				eastl::unordered_map<Pitaya::Core::Thread::Identifier, ThreadInfo, std::hash<Pitaya::Core::Thread::Identifier>> map;	//thread id → thread info
 			};
 
 		public:
@@ -213,7 +217,7 @@ namespace Pitaya::Thread
 			{
 				return threadInfoStore.GetThreadIsRunning(id);
 			}
-			inline std::string_view GetThreadName(Pitaya::Core::Thread::Identifier id) const
+			inline eastl::string_view GetThreadName(Pitaya::Core::Thread::Identifier id) const
 			{
 				return threadInfoStore.GetThreadName(id);
 			}
@@ -239,7 +243,7 @@ namespace Pitaya::Thread
 
 	public:
 		template<class Func, class... Args>
-		inline Pitaya::Core::Thread::Identifier RegisterThread(ThreadType type, std::string_view name, Func&& func, Args&&... args)
+		inline Pitaya::Core::Thread::Identifier RegisterThread(ThreadType type, eastl::string_view name, Func&& func, Args&&... args)
 		{
 			Pitaya::Thread::ThreadTracker::ThreadInfo threadInfo { type, name, std::forward<Func>(func), std::forward<Args>(args)... };
 			Pitaya::Core::Thread::Identifier id = threadInfo.thread.GetThreadId();
@@ -255,7 +259,7 @@ namespace Pitaya::Thread
 				return false;
 			}
 
-			std::string_view name = registry.GetThreadName(id);
+			eastl::string_view name = registry.GetThreadName(id);
 			if (registry.Join(id))
 			{
 				Pitaya::Log::Info("{} thread join success", name);
@@ -273,7 +277,7 @@ namespace Pitaya::Thread
 				return false;
 			}
 
-			std::string_view name = registry.GetThreadName(id);
+			eastl::string_view name = registry.GetThreadName(id);
 			if (registry.JoinWaitForMilliseconds(id, timeout))
 			{
 				Pitaya::Log::Info("{} thread join success", name);
@@ -296,7 +300,7 @@ namespace Pitaya::Thread
 			}
 			return registry.GetThreadIsRunning(id);
 		}
-		inline std::string_view GetThreadName(Pitaya::Core::Thread::Identifier id)
+		inline eastl::string_view GetThreadName(Pitaya::Core::Thread::Identifier id)
 		{
 			return registry.Contains(id) ? registry.GetThreadName(id) : "try find unregistered thread";
 		}

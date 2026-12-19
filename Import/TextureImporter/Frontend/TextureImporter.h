@@ -2,6 +2,7 @@
 
 #include<Import/Common/ImportResult.h>
 
+#include<eastl/vector.h>
 #include<filesystem>
 
 namespace Pitaya::Import
@@ -14,7 +15,7 @@ namespace Pitaya::Import
 
 	public:
 		virtual bool Import(Pitaya::Core::GUID guid, const std::filesystem::path& file, bool isFlipVerticallyOnLoad, bool isGenerateMipmap, Texture2DImportResult& out) = 0;
-		virtual bool Import(Pitaya::Core::GUID guid, const std::filesystem::path& file, const std::vector<std::filesystem::path>& paths, bool isFlipVerticallyOnLoad, bool isGenerateMipmap, TextureCubemapImportResult& out) = 0;
+		virtual bool Import(Pitaya::Core::GUID guid, const std::filesystem::path& file, const eastl::vector<std::filesystem::path>& paths, bool isFlipVerticallyOnLoad, bool isGenerateMipmap, TextureCubemapImportResult& out) = 0;
 		virtual bool Import(Pitaya::Core::GUID guid, const std::filesystem::path& file, bool isFlipVerticallyOnLoad, SkyBoxImportResult& out) = 0;
 		virtual bool Import(Pitaya::Core::GUID guid, const void* data, size_t size, bool isFlipVerticallyOnLoad, SkyBoxImportResult& out) = 0;
 	};

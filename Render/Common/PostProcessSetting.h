@@ -1,6 +1,8 @@
 #pragma once
 
 #include<Render/Common/PostProcessStep.h>
+#include<array>
+#include<utility>
 
 namespace Pitaya::Render
 {
@@ -8,7 +10,7 @@ namespace Pitaya::Render
     {
 		inline static constexpr const uint8_t MAX_STEPS = 8; //TODO 目前只支持最多8个后处理步骤 后续改成不限制数量，但要考虑渲染模块，避免每一帧拷贝vector在堆区申请无意义内存，还是主线程的渲染线程的时序问题
 
-        PostProcessStep Steps[MAX_STEPS] = {};
+        std::array<PostProcessStep, MAX_STEPS> Steps = {};
         uint32_t StepCount = 0;
 
         inline void AddStep(const PostProcessStep& step)   //追加到末尾

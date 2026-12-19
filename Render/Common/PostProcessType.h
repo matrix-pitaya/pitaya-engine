@@ -1,6 +1,7 @@
 #pragma once
 
-#include<string>
+#include<Core/Utils/Type.h>
+#include<eastl/string_view.h>
 #include<cstdint>
 
 namespace Pitaya::Render
@@ -14,17 +15,21 @@ namespace Pitaya::Render
 
 		Invalid
 	};
-
-	inline std::string_view ToString(PostProcessType type) noexcept
+	inline constexpr const char* GetPostProcessTypeName(PostProcessType postProcessType) noexcept
 	{
-		switch (type)
+		switch (postProcessType)
 		{
-			case PostProcessType::Bilt:				return "Bilt";
-			case PostProcessType::GammaCorrection:	return "GammaCorrection";
-			case PostProcessType::Bloom:			return "Bloom";
-			case PostProcessType::ToneMapping:		return "ToneMapping";
-			case PostProcessType::Invalid:			return "Invalid";
-			default:								return "Unknown";
+			case PostProcessType::Bilt:					return "Bilt";
+			case PostProcessType::GammaCorrection:		return "GammaCorrection";
+			case PostProcessType::Bloom:				return "Bloom";
+			case PostProcessType::ToneMapping:			return "ToneMapping";
+			case PostProcessType::Invalid:				return "Invalid";
+			default:									return "unknwon";
 		}
+	}
+	template<Pitaya::Core::StringViewType StringView = eastl::string_view>
+	inline constexpr StringView ToString(PostProcessType postProcessType) noexcept
+	{
+		return GetPostProcessTypeName(postProcessType);
 	}
 }

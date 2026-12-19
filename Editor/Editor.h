@@ -8,6 +8,7 @@
 #include<Editor/StateMachine/StateMachine.h>
 #include<Event/Common/Event.h>
 #include<Log/Common/LogLevel.h>
+#include<eastl/string_view.h>
 
 namespace Pitaya::Editor
 {
@@ -34,7 +35,7 @@ namespace Pitaya::Editor
 			static void PreRenderPipelineExecute(Pitaya::Core::PassKey<Pitaya::Engine::Engine>, Pitaya::Render::RenderPipeline*);
 			static void PostRendererParseCommand();
 			static void PostChronometerTick();
-			static void PostLog(Pitaya::Log::LogLevel, std::string_view);
+			static void PostLog(Pitaya::Log::LogLevel, eastl::string_view);
 			static Pitaya::Engine::PlayModeRequest TakePlayModeRequest() noexcept;
 			static void CompletePlayModeRequest(Pitaya::Engine::PlayModeRequest request, bool success) noexcept;
 			static bool ShouldRunGameplay() noexcept;

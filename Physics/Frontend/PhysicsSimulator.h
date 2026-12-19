@@ -18,8 +18,10 @@
 #include<Physics/Specific/PhysicsBodyCreateResult.h>
 #include<Physics/Specific/PhysicsSnapshot.h>
 
+#include<eastl/unordered_map.h>
+#include<eastl/vector.h>
+
 #include<algorithm>
-#include<array>
 #include<chrono>
 #include<cmath>
 #include<condition_variable>
@@ -27,11 +29,10 @@
 #include<cstdint>
 #include<cstring>
 #include<mutex>
-#include<span>
 #include<stdexcept>
 #include<type_traits>
-#include<unordered_map>
-#include<vector>
+#include<array>
+#include<span>
 
 namespace Pitaya::Physics
 {
@@ -95,7 +96,7 @@ namespace Pitaya::Physics
                 for (auto& frame : frames)
                     frame.reserve(bodyCount);
             }
-            inline std::vector<BodyTransform>& GetWriteBuffer() noexcept
+            inline eastl::vector<BodyTransform>& GetWriteBuffer() noexcept
             {
                 return frames[writeIndex];
             }
@@ -132,7 +133,7 @@ namespace Pitaya::Physics
             }
 
         private:
-            std::array<std::vector<BodyTransform>, 5> frames;
+            std::array<eastl::vector<BodyTransform>, 5> frames;
             size_t previousIndex = 0;
             size_t currentIndex = 1;
             size_t readerPreviousIndex = 0;
@@ -162,9 +163,9 @@ namespace Pitaya::Physics
         private:
             struct Batch
             {
-                std::vector<std::byte> CommandBuffer;
-                std::vector<PhysicsBodyCreateResult> Creates;
-                std::vector<PhysicsBodyCreateResult> RegisteredCreates;
+                eastl::vector<std::byte> CommandBuffer;
+                eastl::vector<PhysicsBodyCreateResult> Creates;
+                eastl::vector<PhysicsBodyCreateResult> RegisteredCreates;
             };
 
         public:
@@ -261,7 +262,7 @@ namespace Pitaya::Physics
                 PublishCreates(completedCreates, batch.Creates);
                 PublishCreates(completedBodyCreates, batch.RegisteredCreates);
             }
-            inline void ReadCreateResults(std::vector<PhysicsBodyCreateResult>& creates, bool registered)
+            inline void ReadCreateResults(eastl::vector<PhysicsBodyCreateResult>& creates, bool registered)
             {
                 creates.swap(registered ? completedBodyCreates : completedCreates);
             }
@@ -301,7 +302,7 @@ namespace Pitaya::Physics
                 std::memcpy(&command, payload.data(), sizeof(T));
                 return command;
             }
-            inline static void PublishCreates(std::vector<PhysicsBodyCreateResult>& completed, std::vector<PhysicsBodyCreateResult>& creates)
+            inline static void PublishCreates(eastl::vector<PhysicsBodyCreateResult>& completed, eastl::vector<PhysicsBodyCreateResult>& creates)
             {
                 if (creates.empty())
                     return;
@@ -322,10 +323,10 @@ namespace Pitaya::Physics
 
         private:
             Batch batch;
-            std::vector<std::byte> stagedCommands;
-            std::vector<std::byte> pendingCommands;
-            std::vector<PhysicsBodyCreateResult> completedCreates;
-            std::vector<PhysicsBodyCreateResult> completedBodyCreates;
+            eastl::vector<std::byte> stagedCommands;
+            eastl::vector<std::byte> pendingCommands;
+            eastl::vector<PhysicsBodyCreateResult> completedCreates;
+            eastl::vector<PhysicsBodyCreateResult> completedBodyCreates;
         };
         class BodyRegistry
         {
@@ -496,11 +497,11 @@ namespace Pitaya::Physics
             }
 
         private:
-            std::unordered_map<uint64_t, RegisteredBody> registeredBodies;
-            std::unordered_map<uint64_t, uint64_t> pendingBodyKeys;
-            std::unordered_map<uint64_t, uint64_t> dynamicBodyKeys;
-            std::vector<PhysicsBodyCreateResult> bodyCreates;
-            std::vector<BodyPose> bodyPoses;
+            eastl::unordered_map<uint64_t, RegisteredBody> registeredBodies;
+            eastl::unordered_map<uint64_t, uint64_t> pendingBodyKeys;
+            eastl::unordered_map<uint64_t, uint64_t> dynamicBodyKeys;
+            eastl::vector<PhysicsBodyCreateResult> bodyCreates;
+            eastl::vector<BodyPose> bodyPoses;
             uint64_t nextBodyRequest = 1;
             uint32_t lastStepSequence = 0;
         };
@@ -659,7 +660,7 @@ namespace Pitaya::Physics
 
     private:
         void StepSimulation(float fixedDelta);
-        void CaptureSnapshot(std::vector<BodyTransform>& out) const;
+        void CaptureSnapshot(eastl::vector<BodyTransform>& out) const;
 
     private:
         Pitaya::Core::SlotMap<Pitaya::Physics::PhysicsBody>::Handle CreateBody(const CreateBodyCommand& command);
@@ -689,7 +690,7 @@ namespace Pitaya::Physics
         }
 
     public:
-        inline void ReadResults(Pitaya::Core::PassKey<Pitaya::Engine::Engine>, PhysicsSnapshot& snapshot, std::vector<PhysicsBodyCreateResult>& creates)
+        inline void ReadResults(Pitaya::Core::PassKey<Pitaya::Engine::Engine>, PhysicsSnapshot& snapshot, eastl::vector<PhysicsBodyCreateResult>& creates)
         {
             creates.clear();
             std::scoped_lock readLock(snapshotReadMutex);
@@ -703,8 +704,8 @@ namespace Pitaya::Physics
             if (snapshot.StepSequence == latest.StepSequence && snapshot.StepCompletionTime == latest.StepCompletionTime)
                 return;
 
-            snapshot.Prev.assign(latest.Prev.begin(), latest.Prev.end());
-            snapshot.Curr.assign(latest.Curr.begin(), latest.Curr.end());
+            snapshot.Prev.assign(latest.Prev.data(), latest.Prev.data() + latest.Prev.size());
+            snapshot.Curr.assign(latest.Curr.data(), latest.Curr.data() + latest.Curr.size());
             snapshot.StepCompletionTime = latest.StepCompletionTime;
             snapshot.StepSequence = latest.StepSequence;
         }
@@ -722,7 +723,7 @@ namespace Pitaya::Physics
         }
 
     private:
-        inline bool TryReadBodyResults(SnapshotBuffer::View& snapshot, std::vector<PhysicsBodyCreateResult>& creates)
+        inline bool TryReadBodyResults(SnapshotBuffer::View& snapshot, eastl::vector<PhysicsBodyCreateResult>& creates)
         {
             creates.clear();
             std::unique_lock lock(mutex, std::try_to_lock);

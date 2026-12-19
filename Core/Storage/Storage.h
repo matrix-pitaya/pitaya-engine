@@ -1,5 +1,6 @@
 #pragma once
 
+#include<array>
 #include<cstddef>
 #include<type_traits>
 
@@ -15,16 +16,17 @@ namespace Pitaya::Core
         {
             static_assert(sizeof(T) <= Size, "Type size exceeds allocated space.");
             static_assert(Align % alignof(T) == 0, "Alignment requirement not met.");
-            return *reinterpret_cast<T*>(data);
+            return *reinterpret_cast<T*>(bytes.data());
         }
         template<typename T>
         inline const T& Cast() const
         {
             static_assert(sizeof(T) <= Size, "Type size exceeds allocated space.");
-            return *reinterpret_cast<const T*>(data);
+            static_assert(Align % alignof(T) == 0, "Alignment requirement not met.");
+            return *reinterpret_cast<const T*>(bytes.data());
         }
 
     private:
-        alignas(Align) std::byte data[Size] = {};
+        alignas(Align) std::array<std::byte, Size> bytes = {};
     };
 }

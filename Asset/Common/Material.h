@@ -11,10 +11,12 @@
 #include<Asset/Common/Shader.h>
 #include<Render/Common/RenderQueue.h>
 
+#include<eastl/string_view.h>
+#include<eastl/vector.h>
+#include<atomic>
+#include<string>
 #include<glm.hpp>
 #include<cstdint>
-#include<atomic>
-#include<vector>
 #include<type_traits>
 #include<cstring>
 
@@ -23,9 +25,9 @@ namespace Pitaya::Asset
     struct Material : public Pitaya::Serialize::Serializable
     {
         Pitaya::Core::AssetRef<Pitaya::Asset::Shader> Shader = nullptr;
-        std::vector<float> FloatParams;
-        std::vector<glm::vec4> VectorParams;
-        std::vector<Pitaya::Core::AssetRef<Pitaya::Asset::Texture>> Textures;
+        eastl::vector<float> FloatParams;
+        eastl::vector<glm::vec4> VectorParams;
+        eastl::vector<Pitaya::Core::AssetRef<Pitaya::Asset::Texture>> Textures;
 
         Pitaya::Render::RenderQueue RenderQueue = Pitaya::Render::RenderQueue::Geometry;
         const uint32_t SortId = Next();
@@ -38,7 +40,7 @@ namespace Pitaya::Asset
         inline static constexpr const Pitaya::Core::GUID PBR = Pitaya::Core::GUID("00000000-0000-0001-0000-000000000001");
 
     public:
-        void SetFloat(std::string_view name, float value)
+        void SetFloat(eastl::string_view name, float value)
         {
             if (const auto* slot = FindSlot(name))
             {
@@ -48,7 +50,7 @@ namespace Pitaya::Asset
                 }
             }
         }
-        void SetVec4(std::string_view name, glm::vec4 value)
+        void SetVec4(eastl::string_view name, glm::vec4 value)
         {
             if (const auto* slot = FindSlot(name))
             {
@@ -58,7 +60,7 @@ namespace Pitaya::Asset
                 }
             }
         }
-        void SetTexture(std::string_view name, Pitaya::Core::GUID guid)
+        void SetTexture(eastl::string_view name, Pitaya::Core::GUID guid)
         {
             if (const auto* slot = FindSlot(name))
             {
@@ -73,10 +75,10 @@ namespace Pitaya::Asset
     private:
         inline static uint32_t Next() noexcept
         {
-            static std::atomic<uint32_t> sortId = 1;
+            static std::atomic<uint32_t> sortId{ 1 };
             return sortId.fetch_add(1, std::memory_order_relaxed);
         }
-        inline const ParamSlot* FindSlot(std::string_view name) const
+        inline const ParamSlot* FindSlot(eastl::string_view name) const
         {
             if (Shader && Shader->ParamLayout.TotalBytes != 0)
             {
@@ -95,7 +97,7 @@ namespace Pitaya::Asset
         void Serialize(Pitaya::Serialize::SerializeContext& context) const override
         {
             auto& shader = context.GetSubContext("Shader");
-            shader.Write("GUID", Shader.GetGUID().ToString());
+            shader.Write("GUID", Shader.GetGUID().ToString<std::string>());
 
             if (Shader && !Shader->ParamLayout.Slots.empty())
             {
@@ -106,7 +108,7 @@ namespace Pitaya::Asset
                     { continue; }
 
                     auto& tex = textures.GetSubContext(slot.Name);
-                    tex.Write("GUID", Textures[slot.Index].GetGUID().ToString());
+                    tex.Write("GUID", Textures[slot.Index].GetGUID().ToString<std::string>());
                 }
             }
         }

@@ -1,7 +1,8 @@
 #pragma once
 
+#include<Core/Utils/Type.h>
+#include<eastl/string_view.h>
 #include<cstdint>
-#include<string_view>
 
 namespace Pitaya::Graphic
 {
@@ -58,7 +59,7 @@ namespace Pitaya::Graphic
 	{
 		return format == Pitaya::Graphic::PixelFormat::Depth24_Stencil8 || format == Pitaya::Graphic::PixelFormat::Depth32F;
 	}
-	inline std::string_view ToString(PixelFormat format) noexcept
+	inline constexpr const char* GetPixelFormatName(PixelFormat format) noexcept
 	{
 		switch (format)
 		{
@@ -75,15 +76,21 @@ namespace Pitaya::Graphic
 			case Pitaya::Graphic::PixelFormat::Depth24_Stencil8:	return "Depth24_Stencil8";
 			case Pitaya::Graphic::PixelFormat::Depth32F:			return "Depth32F";
 			case Pitaya::Graphic::PixelFormat::Invalid:				return "Invalid";
-			default:											return "Invalid";
+			default:												return "Invalid";
 		}
 	}
 
+	template<Pitaya::Core::StringViewType StringView = eastl::string_view>
+	inline constexpr StringView ToString(PixelFormat format) noexcept
+	{
+		return GetPixelFormatName(format);
+	}
+
 	template<typename T>
-	T ToEnum(std::string_view) noexcept;
+	T ToEnum(eastl::string_view) noexcept;
 
 	template<>
-	inline Pitaya::Graphic::PixelFormat ToEnum<Pitaya::Graphic::PixelFormat>(std::string_view str) noexcept
+	inline Pitaya::Graphic::PixelFormat ToEnum<Pitaya::Graphic::PixelFormat>(eastl::string_view str) noexcept
 	{
 		if (str == "R8") { return PixelFormat::R8; }
 		else if (str == "RG8") { return PixelFormat::RG8; }

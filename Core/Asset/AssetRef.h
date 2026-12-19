@@ -17,7 +17,7 @@ namespace Pitaya::Core
     public:
         struct AssetEntry final
         {
-            std::atomic<T*> Data = nullptr;
+            std::atomic<T*> Data {nullptr};
             Pitaya::Core::GUID GUID;
             Pitaya::Core::AtomicRefCount RefCount;
             Pitaya::Core::AtomicStateFlags<AssetState> State = AssetState::Empty;
@@ -109,7 +109,7 @@ namespace Pitaya::Core
             T* data = entry->Data.load(std::memory_order_relaxed);
             if (!data)
             {
-                throw std::runtime_error("Dereferencing asset with null data GUID:" + entry->GUID.ToString());
+                throw std::runtime_error("Dereferencing asset with null data GUID:" + entry->GUID.template ToString<std::string>());
             }
             return *data;
         }

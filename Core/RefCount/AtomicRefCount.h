@@ -28,6 +28,6 @@ namespace Pitaya::Core
         }
 
     private:
-        std::atomic<uint32_t> count = 0;
+        std::atomic<uint32_t> count{0};
 	};
 }

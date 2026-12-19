@@ -1,5 +1,9 @@
 #pragma once
 
+#include<eastl/functional.h>
+#include<functional>
+#include<cstdint>
+#include<utility>
 #include<thread>
 #include<chrono>
 
@@ -156,7 +160,13 @@ namespace std
     {
         size_t operator()(const ::Pitaya::Core::Thread::Identifier& id) const noexcept
         {
-            return std::hash<uint64_t>{}(id);
+            return static_cast<size_t>(static_cast<uint64_t>(id));
         }
     };
+}
+
+namespace eastl
+{
+    template <>
+    struct hash<Pitaya::Core::Thread::Identifier> : std::hash<Pitaya::Core::Thread::Identifier> {};
 }

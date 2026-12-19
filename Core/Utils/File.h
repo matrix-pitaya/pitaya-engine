@@ -1,6 +1,6 @@
 #pragma once
 
-#include<string>
+#include<Core/Utils/Type.h>
 #include<fstream>
 #include<filesystem>
 #include<stdlib.h>
@@ -49,7 +49,8 @@ namespace Pitaya::Core
 		ofs.close();
 		return true;
 	}
-	inline bool ReadFileToString(const std::filesystem::path& filepath, std::string& out)
+	template<StringType String>
+	inline bool ReadFileToString(const std::filesystem::path& filepath, String& out)
 	{
 		std::ifstream file(filepath.c_str(), std::ios::binary | std::ios::ate);
 		if (!file) { return false; }

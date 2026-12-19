@@ -5,6 +5,7 @@
 #include<Core/Identifier/GUID.h>
 #include<Context/Context.h>
 #include<Asset/Common/AssetType.h>
+#include<type_traits>
 #include<stdexcept>
 #include<string>
 #include<filesystem>

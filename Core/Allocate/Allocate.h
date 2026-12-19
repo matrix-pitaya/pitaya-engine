@@ -2,8 +2,8 @@
 
 #include<mimalloc.h>
 #include<new> 
-#include<utility> 
-#include<type_traits> 
+#include<utility>
+#include<type_traits>
 #include<cstddef>
 
 namespace Pitaya::Core

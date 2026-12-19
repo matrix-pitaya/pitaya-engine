@@ -12,13 +12,13 @@
 #include<Hook/def.h>
 #include<Log/Common/FuncTable.h>
 
+#include<eastl/set.h>
+#include<eastl/string.h>
+#include<eastl/string_view.h>
 #include<entt/container/dense_map.hpp>
 #include<cstdint>
 #include<filesystem>
 #include<functional>
-#include<set>
-#include<string>
-#include<string_view>
 
 namespace Pitaya::Runtime
 {
@@ -73,7 +73,7 @@ namespace Pitaya::Runtime
 		private:
 			struct Instance
 			{
-				std::string_view TypeName;
+				eastl::string_view TypeName;
 				uint32_t Handle = 0;
 				bool Enabled = false;
 				bool Started = false;
@@ -172,10 +172,7 @@ namespace Pitaya::Runtime
 					auto& instance = it->second;
 					if (inserted)
 					{
-						auto typeName = typeNames.lower_bound(className);
-						if (typeName == typeNames.end() || *typeName != className)
-							typeName = typeNames.emplace_hint(typeName, className);
-
+						const auto typeName = typeNames.insert(className).first;
 						instance.TypeName = *typeName;
 						instance.Handle = virtualMachine->CreateScriptInstanceInContext(className);
 						if (instance.Handle && !virtualMachine->InvokeScriptInstanceInContext(instance.Handle, Callback::Awake))
@@ -203,7 +200,7 @@ namespace Pitaya::Runtime
 			}
 
 		private:
-			std::set<std::string, std::less<>> typeNames;
+			eastl::set<eastl::string, std::less<>> typeNames;
 			entt::dense_map<entt::entity, Instance> instances;
 			Pitaya::Game::Scene* scene = nullptr;
 			bool active = false;
@@ -290,7 +287,7 @@ namespace Pitaya::Runtime
 		void ReleaseVirtualMachineContext() noexcept;
 		bool LoadProgramInContext(const std::filesystem::path& path);
 		void UnloadProgramInContext() noexcept;
-		uint32_t CreateScriptInstanceInContext(std::string_view className);
+		uint32_t CreateScriptInstanceInContext(eastl::string_view className);
 		void DestroyScriptInstanceInContext(uint32_t handle) noexcept;
 		bool InvokeScriptInstanceInContext(uint32_t handle, Callback callback);
 

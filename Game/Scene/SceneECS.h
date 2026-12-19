@@ -8,8 +8,12 @@
 #include<Game/Component/ChildLink .h>
 #include<Game/Component/Disabled.h>
 
+#include<eastl/vector.h>
+#include<eastl/string_view.h>
 #include<entt/entt.hpp>
 #include<glm.hpp>
+#include<type_traits>
+#include<utility>
 
 namespace Pitaya::Game
 {
@@ -31,7 +35,7 @@ namespace Pitaya::Game
 		{
 			return root;
 		}
-		inline entt::entity CreateEntity(std::string_view name = "GameObject")
+		inline entt::entity CreateEntity(eastl::string_view name = "GameObject")
 		{
 			entt::entity entity = ecsRegistry.create();
 			AddComponent<Metadata>(entity, name);
@@ -355,6 +359,6 @@ namespace Pitaya::Game
 		entt::entity root = entt::null;
 		entt::entity tail = entt::null;
 		entt::registry ecsRegistry;
-		std::vector<entt::entity> delayDestroyQueue;
+		eastl::vector<entt::entity> delayDestroyQueue;
 	};
 }

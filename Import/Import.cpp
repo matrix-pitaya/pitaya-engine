@@ -46,7 +46,7 @@ bool Pitaya::Import::Import(Pitaya::Core::GUID guid, const std::filesystem::path
 {
     return CreateTextureImporter(api)->Import(guid, file, isFlipVerticallyOnLoad, isGenerateMipmap, out);
 }
-bool Pitaya::Import::Import(Pitaya::Core::GUID guid, const std::filesystem::path& file, const std::vector<std::filesystem::path>& paths, bool isFlipVerticallyOnLoad, bool isGenerateMipmap, Pitaya::Import::TextureCubemapImportResult& out, Pitaya::Import::TextureAPI api)
+bool Pitaya::Import::Import(Pitaya::Core::GUID guid, const std::filesystem::path& file, const eastl::vector<std::filesystem::path>& paths, bool isFlipVerticallyOnLoad, bool isGenerateMipmap, Pitaya::Import::TextureCubemapImportResult& out, Pitaya::Import::TextureAPI api)
 {
     return CreateTextureImporter(api)->Import(guid, file, paths, isFlipVerticallyOnLoad, isGenerateMipmap, out);
 }

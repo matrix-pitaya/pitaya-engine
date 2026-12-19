@@ -2,6 +2,7 @@
 
 #include<Core/Container/SlotMap.h>
 #include<Import/Common/ImportResult.h>
+#include<variant>
 
 namespace Pitaya::Asset
 {

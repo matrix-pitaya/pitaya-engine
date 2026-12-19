@@ -30,4 +30,4 @@ Pitaya::Engine::Hook<bool(ENGINE_CALL)()> Pitaya::Engine::Global_ShouldRunGamepl
 Pitaya::Engine::Hook<void(ENGINE_CALL)()> Pitaya::Engine::Global_PostChronometerTick_Hook;
 
 //Log
-Pitaya::Engine::Hook<void(ENGINE_CALL)(Pitaya::Log::LogLevel, std::string_view)> Pitaya::Engine::Global_PostLog_Hook;
+Pitaya::Engine::Hook<void(ENGINE_CALL)(Pitaya::Log::LogLevel, eastl::string_view)> Pitaya::Engine::Global_PostLog_Hook;

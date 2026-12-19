@@ -1,7 +1,8 @@
 #pragma once
 
+#include<Core/Utils/Type.h>
 #include<cstdint>
-#include<string_view>
+#include<eastl/string_view.h>
 
 namespace Pitaya::Import
 {
@@ -13,7 +14,7 @@ namespace Pitaya::Import
 	};
 
 	inline constexpr const size_t MeshAPICount = static_cast<size_t>(MeshAPI::Invalid);
-	inline constexpr std::string_view ToString(MeshAPI api) noexcept
+	inline constexpr const char* GetMeshAPIName(MeshAPI api) noexcept
 	{
 		switch (api)
 		{
@@ -21,5 +22,11 @@ namespace Pitaya::Import
 			case MeshAPI::Invalid:	return "Invalid";
 			default:				return "Invalid";
 		}
+	}
+
+	template<Pitaya::Core::StringViewType StringView = eastl::string_view>
+	inline constexpr StringView ToString(MeshAPI api) noexcept
+	{
+		return GetMeshAPIName(api);
 	}
 }

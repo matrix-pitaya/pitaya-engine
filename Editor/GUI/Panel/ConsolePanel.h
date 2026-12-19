@@ -9,6 +9,11 @@
 #include<Editor/GUI/Utils/Color.h>
 #include<Log/Common/LogLevel.h>
 #include<Thread/Common/FuncTable.h>
+#include<eastl/string_view.h>
+#include<array>
+#include<deque>
+#include<queue>
+#include<utility>
 
 namespace Pitaya::Editor
 {
@@ -19,14 +24,14 @@ namespace Pitaya::Editor
         struct ConsoleMessage
         {
             ImVec4 color;
-			std::array<char, 32> time;
-			std::array<char, 32> thread;
-            std::string message;
-            std::string_view level;
+            eastl::string message;
+            eastl::string_view level;
+            std::array<char, 32> time = {};
+            std::array<char, 32> thread = {};
         };
 
     private:
-        explicit ConsolePanel(std::string_view name = "Console")
+        explicit ConsolePanel(eastl::string_view name = "Console")
             : Panel(name) { }
         ~ConsolePanel() override = default;
 
@@ -37,10 +42,10 @@ namespace Pitaya::Editor
         ConsolePanel& operator=(ConsolePanel&&) = delete;
 
     public:
-        void Console(Pitaya::Log::LogLevel level, std::string_view message)
+        void Console(Pitaya::Log::LogLevel level, eastl::string_view message)
         {
             ConsoleMessage msg;
-            msg.message = message;
+            if (!message.empty()) { msg.message = message; }
             Pitaya::Core::CopyStringToBuffer(
                 Pitaya::Thread::GetThreadName(Pitaya::Core::Thread::GetCurrentThreadId()),
                 msg.thread.data(), msg.thread.size());
@@ -73,11 +78,13 @@ namespace Pitaya::Editor
     private:
         void OnImGuiRender() override
         {
-            std::queue<ConsoleMessage> messages = queue.PopAll();
-            while (!messages.empty())
+            if (renderQueue.empty())
+                queue.PopAll(renderQueue);
+
+            while (!renderQueue.empty())
             {
-                history.push_back(std::move(messages.front()));
-                messages.pop();
+                history.push_back(std::move(renderQueue.front()));
+                renderQueue.pop();
             }
 
             while (history.size() > MaxConsoleMessageCount)
@@ -143,12 +150,14 @@ namespace Pitaya::Editor
         }
 
     private:
+        inline static constexpr const uint32_t MaxConsoleMessageCount = 300u;
+
+    private:
         ImGuiTextFilter textFilter;
 
         Pitaya::Core::ThreadSafeQueue<ConsoleMessage> queue;
+        std::queue<ConsoleMessage> renderQueue;
         std::deque<ConsoleMessage> history;
         bool autoScroll = true;
-
-        inline static constexpr const uint32_t MaxConsoleMessageCount = 300u;
 	};
 }

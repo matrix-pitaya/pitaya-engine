@@ -14,6 +14,8 @@
 #include<Render/Specific/RenderItem.h>
 #include<Render/Specific/SceneEnv.h>
 
+#include<array>
+#include<eastl/vector.h>
 #include<glm.hpp>
 
 namespace Pitaya::Render
@@ -51,13 +53,13 @@ namespace Pitaya::Render
     private:
         struct RenderGraph
         {
-            std::vector<RenderPass> Passes;
-            std::vector<RenderItem> Items;
-            std::vector<LightInfo> Lights;
-            std::vector<ShadowCasterSlice> ShadowSlices;
-            std::vector<CascadeSplitInfo> CascadeSplits;
-            std::vector<glm::mat4> ShadowMatrices;
-            glm::vec3 FrustumCorners[8] = {};
+            eastl::vector<RenderPass> Passes;
+            eastl::vector<RenderItem> Items;
+            eastl::vector<LightInfo> Lights;
+            eastl::vector<ShadowCasterSlice> ShadowSlices;
+            eastl::vector<CascadeSplitInfo> CascadeSplits;
+            eastl::vector<glm::mat4> ShadowMatrices;
+            std::array<glm::vec3, 8> FrustumCorners = {};
             SceneEnv SceneEnv;
             uint32_t DirLightShadowCount = 0;
             uint32_t SpotLightShadowCount = 0;

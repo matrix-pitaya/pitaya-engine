@@ -106,7 +106,7 @@ void Pitaya::Editor::Editor::HookFunc::PostChronometerTick()
 			Pitaya::Time::TimeScale(), Pitaya::Time::Framerate(), Pitaya::Time::Seconds(), Pitaya::Time::Milliseconds() });
 	}
 }
-void Pitaya::Editor::Editor::HookFunc::PostLog(Pitaya::Log::LogLevel level, std::string_view message)
+void Pitaya::Editor::Editor::HookFunc::PostLog(Pitaya::Log::LogLevel level, eastl::string_view message)
 {
 	Pitaya::Editor::Editor::Instance().gui.panels.consolePanel.Console(level, message);
 }

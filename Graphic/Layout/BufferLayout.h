@@ -3,7 +3,8 @@
 #include<Graphic/Common/Identifier.h>
 #include<Graphic/Layout/BufferElement.h>
 
-#include<vector>
+#include<eastl/vector.h>
+#include<initializer_list>
 
 namespace Pitaya::Graphic
 {
@@ -16,19 +17,18 @@ namespace Pitaya::Graphic
         {
             CalculateOffsetsAndStride();
         }
-        BufferLayout(const std::vector<BufferElement>& elements)
+        BufferLayout(const eastl::vector<BufferElement>& elements)
             : elements(elements)
         {
             CalculateOffsetsAndStride();
         }
-        ~BufferLayout() = default;
 
     public:
         inline uint32_t GetStride() const noexcept
         { 
             return stride;
         }
-        inline const std::vector<BufferElement>& GetElements() const noexcept 
+        inline const eastl::vector<BufferElement>& GetElements() const noexcept
         { 
             return elements;
         }
@@ -47,7 +47,7 @@ namespace Pitaya::Graphic
         }
 
     private:
-        std::vector<Pitaya::Graphic::BufferElement> elements;
+        eastl::vector<Pitaya::Graphic::BufferElement> elements;
         uint32_t stride = 0;
     };
 }

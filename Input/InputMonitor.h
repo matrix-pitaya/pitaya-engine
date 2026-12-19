@@ -6,6 +6,7 @@
 
 #include<Input/Common/KeyCode.h>
 #include<Event/Common/Event.h>
+#include<array>
 
 namespace Pitaya::Input
 {
@@ -56,43 +57,45 @@ namespace Pitaya::Input
 	public:
 		inline void PrepareNewFrame(Pitaya::Core::PassKey<Pitaya::Engine::Engine>) noexcept
 		{
-			std::memcpy(previousFrameState, currentFrameState, sizeof(previousFrameState));
+			previousFrameState = currentFrameState;
 		}
 		inline void UpdateSnapshots(Pitaya::Core::PassKey<Pitaya::Engine::Engine>) noexcept
 		{
-			std::memcpy(currentFrameState, hardwareState, sizeof(currentFrameState));
+			currentFrameState = hardwareState;
 		}
 
 	public:
 		inline bool GetKeyDown(Pitaya::Input::KeyCode keyCode) const noexcept
 		{ 
-			return (static_cast<size_t>(keyCode) < Pitaya::Input::KeyCodeCount) ?
-				currentFrameState[static_cast<size_t>(keyCode)] : false;
+			const auto index = static_cast<size_t>(keyCode);
+			return index < currentFrameState.size() && currentFrameState[index];
 		}
 		inline bool GetKeyPressed(Pitaya::Input::KeyCode keyCode) const noexcept
 		{
-			return (static_cast<size_t>(keyCode) < Pitaya::Input::KeyCodeCount) ?
-				(currentFrameState[static_cast<size_t>(keyCode)] && !previousFrameState[static_cast<size_t>(keyCode)]) : false;
+			const auto index = static_cast<size_t>(keyCode);
+			return index < currentFrameState.size() && currentFrameState[index] && !previousFrameState[index];
 		}
 		inline bool GetKeyReleased(Pitaya::Input::KeyCode keyCode) const noexcept
 		{
-			return (static_cast<size_t>(keyCode) < Pitaya::Input::KeyCodeCount) ?
-				(!currentFrameState[static_cast<size_t>(keyCode)] && previousFrameState[static_cast<size_t>(keyCode)]) : false;
+			const auto index = static_cast<size_t>(keyCode);
+			return index < currentFrameState.size() && !currentFrameState[index] && previousFrameState[index];
 		}
 
 	private:
 		inline void OnKey(Pitaya::Event::Event event)
 		{
-			if (static_cast<size_t>(event.args.key.code) < Pitaya::Input::KeyCodeCount)
+			const auto index = static_cast<size_t>(event.args.key.code);
+			if (index < hardwareState.size())
 			{
-				hardwareState[static_cast<size_t>(event.args.key.code)] = (event.args.key.action != 0);
+				hardwareState[index] = (event.args.key.action != 0);
 			}
 		}
 		inline void OnMouseButton(Pitaya::Event::Event event)
 		{
-			if (static_cast<size_t>(event.args.key.code) < Pitaya::Input::KeyCodeCount)
+			const auto index = static_cast<size_t>(event.args.mouseButton.button);
+			if (index < hardwareState.size())
 			{
-				hardwareState[static_cast<size_t>(event.args.mouseButton.button)] = (event.args.mouseButton.action != 0);
+				hardwareState[index] = (event.args.mouseButton.action != 0);
 			}
 		}
 
@@ -107,9 +110,9 @@ namespace Pitaya::Input
 		}
 
 	private:
-		bool currentFrameState[Pitaya::Input::KeyCodeCount] = {};
-		bool previousFrameState[Pitaya::Input::KeyCodeCount] = {};
-		bool hardwareState[Pitaya::Input::KeyCodeCount] = {};
+		std::array<bool, Pitaya::Input::KeyCodeCount> currentFrameState = {};
+		std::array<bool, Pitaya::Input::KeyCodeCount> previousFrameState = {};
+		std::array<bool, Pitaya::Input::KeyCodeCount> hardwareState = {};
 
 		Pitaya::Event::EventToken keyToken;
 		Pitaya::Event::EventToken mouseButtonToken;

@@ -7,6 +7,8 @@
 #include<Event/Common/EventCallBack.h>
 #include<Event/Common/FuncTable.h>
 
+#include<array>
+#include<utility>
 #include<functional>
 
 namespace Pitaya::Event
@@ -70,7 +72,7 @@ namespace Pitaya::Event
 			}
 
 		private:
-			Pitaya::Core::SlotMap<EventCallBack> maps[EventTypeCount] = {};
+			std::array<Pitaya::Core::SlotMap<EventCallBack>, EventTypeCount> maps = {};
 		};
 
 	private:

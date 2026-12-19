@@ -22,6 +22,7 @@
 #include<GLFW/glfw3.h>
 #endif
 
+#include<eastl/string.h>
 #include<mimalloc.h>
 #include<exception>
 #include<stdexcept>
@@ -195,7 +196,7 @@ void Pitaya::Editor::GUI::Release_Render()
 }
 void Pitaya::Editor::GUI::SetStyle()
 {
-	static std::string imguiInPath = (Pitaya::Core::GetWorkspace() / "imgui.ini").string();
+	static const std::string imguiInPath = (Pitaya::Core::GetWorkspace() / "imgui.ini").string();
 	ImGuiIO& io = ImGui::GetIO();
 	io.IniFilename = imguiInPath.c_str();
 	io.ConfigFlags |= ImGuiConfigFlags_NavEnableKeyboard;
@@ -435,7 +436,7 @@ void Pitaya::Editor::GUI::DrawMenuBar()
 #endif
 			if (ImGui::MenuItem("MemoryAnalysis"))
 			{
-				panels.consolePanel.Console(Pitaya::Log::LogLevel::Debug, Pitaya::Core::GetMemoryState());
+				panels.consolePanel.Console(Pitaya::Log::LogLevel::Debug, Pitaya::Core::ReadMemoryState<eastl::string>());
 			}
 			if (ImGui::MenuItem("HookState"))
 			{

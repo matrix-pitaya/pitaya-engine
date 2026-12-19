@@ -1,6 +1,8 @@
 #include<Graphic/Frontend/Shader/Shader.h>
+#include<eastl/vector.h>
 #include<exception>
 #include<stdexcept>
+#include<string>
 
 #if defined(PITAYA_GRAPHICS_OPENGL)
 #include<GL/glew.h>
@@ -13,19 +15,19 @@ namespace
         const char* source = nullptr;
         GLint length = 0;
     };
-    void CleanupOpenGLShaders(const std::vector<GLuint>& shaderIds)
+    void CleanupOpenGLShaders(const eastl::vector<GLuint>& shaderIds)
     {
         for (auto id : shaderIds)
         {
             glDeleteShader(id);
         }
     }
-    GLuint CreateOpenGLShaders(const std::vector<ShaderSourceInfo>& shaders)
+    GLuint CreateOpenGLShaders(const eastl::vector<ShaderSourceInfo>& shaders)
     {
         if (shaders.empty()) { throw std::runtime_error("No shaders provided!"); }
 
         GLuint programId = glCreateProgram();
-        std::vector<GLuint> compiledShaders;
+        eastl::vector<GLuint> compiledShaders;
         for (const auto& info : shaders)
         {
             if (!info.source)

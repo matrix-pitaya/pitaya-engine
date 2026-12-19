@@ -1,7 +1,9 @@
 #pragma once
 
-#include<cstdint>
 #include<Core/Utils/String.h>
+#include<eastl/string_view.h>
+#include<eastl/string.h>
+#include<cstdint>
 
 namespace Pitaya::Graphic
 {
@@ -18,12 +20,12 @@ namespace Pitaya::Graphic
 	};
 
 	template<typename T>
-	T ToEnum(std::string_view) noexcept;
+	T ToEnum(eastl::string_view) noexcept;
 
 	template<>
-	inline Pitaya::Graphic::TextureCubemapFace ToEnum<Pitaya::Graphic::TextureCubemapFace>(std::string_view strview) noexcept
+	inline Pitaya::Graphic::TextureCubemapFace ToEnum<Pitaya::Graphic::TextureCubemapFace>(eastl::string_view strview) noexcept
 	{
-		std::string str = Pitaya::Core::ToLower(strview);
+		eastl::string str = Pitaya::Core::ToLower(strview);
 		if (str == "right") { return Pitaya::Graphic::TextureCubemapFace::Px; }
 		else if (str == "left") { return Pitaya::Graphic::TextureCubemapFace::Py; }
 		else if (str == "top") { return Pitaya::Graphic::TextureCubemapFace::Pz; }

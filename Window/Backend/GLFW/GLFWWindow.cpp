@@ -2,8 +2,8 @@
 #include<Task/Common/FuncTable.h>
 #include<Event/Common/FuncTable.h>
 #include<Core/Utils/File.h>
-#include<Application/resource.h>	//获取exe图标Id宏
-#include<algorithm>
+#include<Application/resource.h>	// get exe icon id
+#include<array>
 #include<memory>
 
 #if defined(PITAYA_WINDOW_GLFW)
@@ -118,9 +118,9 @@ namespace
 #endif
 	}
 	template <size_t N>
-	inline void FillGLFWWindowKeyMap(Pitaya::Input::KeyCode(&map)[N]) noexcept
+	inline void FillGLFWWindowKeyMap(std::array<Pitaya::Input::KeyCode, N>& map) noexcept
 	{
-		std::fill(std::begin(map), std::end(map), Pitaya::Input::KeyCode::Invalid);
+		map.fill(Pitaya::Input::KeyCode::Invalid);
 
 		//鼠标
 		map[GLFW_MOUSE_BUTTON_1] = Pitaya::Input::KeyCode::Mouse0;

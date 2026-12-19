@@ -1,3 +1,4 @@
+#include<Core/Utils/Eastl-Std-Transformer.h>
 #include<Asset/AssetHub.h>
 #include<Graphic/Common/FuncTable.h>
 #include<Graphic/Common/TextureType.h>
@@ -10,22 +11,31 @@
 #include<Import/Import.h>
 #include<Import/Common/MeshVertex.h>
 #include<Core/Utils/File.h>
+#include<Core/Utils/String.h>
 #include<Core/Utils/System.h>
 #include<Application/Built-in.h>
 
+#include<eastl/unordered_map.h>
+#include<eastl/unordered_set.h>
+#include<eastl/vector.h>
+#include<eastl/string.h>
+#include<atomic>
+#include<string>
+#include<utility>
+
 namespace
 {
-    const std::unordered_set<std::string> TextureExtensions =
+    const eastl::unordered_set<eastl::string> TextureExtensions =
     { ".png", ".jpg", ".jpeg", ".bmp", ".tga",	".gif",				//普通位图
       ".hdr", ".exr" };												//高动态范围图（仍属于2D纹理）
-    const std::unordered_map<std::string, Pitaya::Graphic::ShaderType> ShaderExtensions =
+    const eastl::unordered_map<eastl::string, Pitaya::Graphic::ShaderType> ShaderExtensions =
     { {".vert", Pitaya::Graphic::ShaderType::Vertex},{".frag", Pitaya::Graphic::ShaderType::Fragment},
       {".geom", Pitaya::Graphic::ShaderType::Geometry}, };
-    const std::unordered_set<std::string> MeshExtensions =
+    const eastl::unordered_set<eastl::string> MeshExtensions =
     { ".obj" };
-    const std::unordered_set<std::string> MaterialExtensions =
+    const eastl::unordered_set<eastl::string> MaterialExtensions =
     { ".mat" };
-    const std::unordered_set<std::string> RenderTargetExtensions =
+    const eastl::unordered_set<eastl::string> RenderTargetExtensions =
     { ".rt" };
 }
 
@@ -48,7 +58,7 @@ bool Pitaya::Asset::AssetHub::Initialize()
         result.GUID = Pitaya::Asset::Texture::White;
         buildIn.White.State.ModifyBits(Pitaya::Core::AssetState::CPULoaded, Pitaya::Core::AssetState::CPULoading);
         textures.Emplace(Pitaya::Asset::Texture::White, &buildIn.White);
-        cacheAssetOperateQueue.push({ result });
+        cacheAssetOperateQueue.push({ std::move(result) });
     } while (false);
 
     //Black Texture
@@ -68,7 +78,7 @@ bool Pitaya::Asset::AssetHub::Initialize()
         result.GUID = Pitaya::Asset::Texture::Black;
         buildIn.Black.State.ModifyBits(Pitaya::Core::AssetState::CPULoaded, Pitaya::Core::AssetState::CPULoading);
         textures.Emplace(Pitaya::Asset::Texture::Black, &buildIn.Black);
-        cacheAssetOperateQueue.push({ result });
+        cacheAssetOperateQueue.push({ std::move(result) });
     } while (false);
 
     //FlatNormal Texture
@@ -88,7 +98,7 @@ bool Pitaya::Asset::AssetHub::Initialize()
         result.GUID = Pitaya::Asset::Texture::FlatNormal;
         buildIn.FlatNormal.State.ModifyBits(Pitaya::Core::AssetState::CPULoaded, Pitaya::Core::AssetState::CPULoading);
         textures.Emplace(Pitaya::Asset::Texture::FlatNormal, &buildIn.FlatNormal);
-        cacheAssetOperateQueue.push({ result });
+        cacheAssetOperateQueue.push({ std::move(result) });
     } while (false);
 
     //PBR Static Shader
@@ -123,14 +133,14 @@ bool Pitaya::Asset::AssetHub::Initialize()
         {
             auto vsRc = Pitaya::Core::LoadBuiltInRC(IDR_PBR_STATIC_VERTEX_SHADER);
             auto fsRc = Pitaya::Core::LoadBuiltInRC(IDR_PBR_STATIC_FRAGMENT_SHADER);
-            result.VertexSource = std::string(static_cast<const char*>(vsRc.data), vsRc.size);
-            result.FragmentSource = std::string(static_cast<const char*>(fsRc.data), fsRc.size);
+            result.VertexSource.assign(static_cast<const char*>(vsRc.data), vsRc.size);
+            result.FragmentSource.assign(static_cast<const char*>(fsRc.data), fsRc.size);
         }
         result.Type = Pitaya::Graphic::Shader::VF;
         result.GUID = Pitaya::Asset::Shader::PBRStatic;
         buildIn.PBRStaticShader.State.ModifyBits(Pitaya::Core::AssetState::CPULoaded, Pitaya::Core::AssetState::CPULoading);
         shaders.Emplace(Pitaya::Asset::Shader::PBRStatic, &buildIn.PBRStaticShader);
-        cacheAssetOperateQueue.push({ result });
+        cacheAssetOperateQueue.push({ std::move(result) });
     } while (false);
 
     //PBR Skinned Shader
@@ -165,14 +175,14 @@ bool Pitaya::Asset::AssetHub::Initialize()
         {
             auto vsRc = Pitaya::Core::LoadBuiltInRC(IDR_PBR_SKINNED_VERTEX_SHADER);
             auto fsRc = Pitaya::Core::LoadBuiltInRC(IDR_PBR_SKINNED_FRAGMENT_SHADER);
-            result.VertexSource = std::string(static_cast<const char*>(vsRc.data), vsRc.size);
-            result.FragmentSource = std::string(static_cast<const char*>(fsRc.data), fsRc.size);
+            result.VertexSource.assign(static_cast<const char*>(vsRc.data), vsRc.size);
+            result.FragmentSource.assign(static_cast<const char*>(fsRc.data), fsRc.size);
         }
         result.Type = Pitaya::Graphic::Shader::VF;
         result.GUID = Pitaya::Asset::Shader::PBRSkinned;
         buildIn.PBRSkinnedShader.State.ModifyBits(Pitaya::Core::AssetState::CPULoaded, Pitaya::Core::AssetState::CPULoading);
         shaders.Emplace(Pitaya::Asset::Shader::PBRSkinned, &buildIn.PBRSkinnedShader);
-        cacheAssetOperateQueue.push({ result });
+        cacheAssetOperateQueue.push({ std::move(result) });
     } while (false);
 
     //PBR Material
@@ -212,7 +222,7 @@ bool Pitaya::Asset::AssetHub::Initialize()
         Pitaya::Import::StaticMeshImportResult result;
         result.GUID = Pitaya::Asset::Mesh::Cube;
         result.IsValid = true;
-        std::vector<Pitaya::Import::StaticMeshVertex> vertices =
+        eastl::vector<Pitaya::Import::StaticMeshVertex> vertices =
         {
             // 前面 (+Z)
             {{-0.5f, -0.5f,  0.5f}, {0.0f, 0.0f, 1.0f}, {0.0f, 0.0f}, {1.0f, 0.0f, 0.0f, 1.0f}},
@@ -278,7 +288,7 @@ bool Pitaya::Asset::AssetHub::Initialize()
         result.MaterialGUIDs.push_back(Pitaya::Asset::Material::PBR);
         buildIn.Cube.State.ModifyBits(Pitaya::Core::AssetState::CPULoaded, Pitaya::Core::AssetState::CPULoading);
         meshes.Emplace(Pitaya::Asset::Mesh::Cube, &buildIn.Cube);
-        cacheAssetOperateQueue.push({ result });
+        cacheAssetOperateQueue.push({ std::move(result) });
     } while (false);
 
     //Panel Mesh
@@ -290,7 +300,7 @@ bool Pitaya::Asset::AssetHub::Initialize()
         Pitaya::Import::StaticMeshImportResult result;
         result.GUID = Pitaya::Asset::Mesh::Panel;
         result.IsValid = true;
-        std::vector<Pitaya::Import::StaticMeshVertex> vertices =
+        eastl::vector<Pitaya::Import::StaticMeshVertex> vertices =
         {
             // Position            | Normal          | UV          | Tangent (Handedness 1.0)
             {{-0.5f, -0.5f, 0.0f}, {0.0f, 0.0f, 1.0f}, {0.0f, 0.0f}, {1.0f, 0.0f, 0.0f, 1.0f}},
@@ -317,7 +327,7 @@ bool Pitaya::Asset::AssetHub::Initialize()
         result.MaterialGUIDs.push_back(Pitaya::Asset::Material::PBR);
         buildIn.Panel.State.ModifyBits(Pitaya::Core::AssetState::CPULoaded, Pitaya::Core::AssetState::CPULoading);
         meshes.Emplace(Pitaya::Asset::Mesh::Panel, &buildIn.Panel);
-        cacheAssetOperateQueue.push({ result });
+        cacheAssetOperateQueue.push({ std::move(result) });
     } while (false);
     
     //Sphere Mesh
@@ -332,7 +342,7 @@ bool Pitaya::Asset::AssetHub::Initialize()
         result.IsValid = true;
 
         // 算法生成 CCW 球体
-        std::vector<Pitaya::Import::StaticMeshVertex> vertices;
+        eastl::vector<Pitaya::Import::StaticMeshVertex> vertices;
         constexpr const float radius = 0.5f;           // 球体半径
         constexpr const uint32_t sectorCount = 36;     // 经线段数
         constexpr const uint32_t stackCount = 18;      // 纬线段数
@@ -425,7 +435,7 @@ bool Pitaya::Asset::AssetHub::Initialize()
         // 提交到引擎系统
         buildIn.Sphere.State.ModifyBits(Pitaya::Core::AssetState::CPULoaded, Pitaya::Core::AssetState::CPULoading);
         meshes.Emplace(Pitaya::Asset::Mesh::Sphere, &buildIn.Sphere);
-        cacheAssetOperateQueue.push({ result });
+        cacheAssetOperateQueue.push({ std::move(result) });
     } while (false);
 
     //Default SkyBox
@@ -439,7 +449,7 @@ bool Pitaya::Asset::AssetHub::Initialize()
         Pitaya::Import::Import(Pitaya::Asset::SkyBox::Default, rc.data, rc.size, true, result);
         buildIn.DefaultSkyBox.State.ModifyBits(Pitaya::Core::AssetState::CPULoaded, Pitaya::Core::AssetState::CPULoading);
         skyboxes.Emplace(Pitaya::Asset::SkyBox::Default, &buildIn.DefaultSkyBox);
-        cacheAssetOperateQueue.push({ result });
+        cacheAssetOperateQueue.push({ std::move(result) });
     } while (false);
 
     // TODO 重构
@@ -573,7 +583,7 @@ void Pitaya::Asset::AssetHub::SyncAssetOperate(const std::monostate&)
 }
 void Pitaya::Asset::AssetHub::SyncAssetOperate(const Pitaya::Import::Texture2DImportResult& cpuOpResult_Inner)
 {
-    std::string log;
+    eastl::string log;
     Pitaya::Core::AssetRef<Pitaya::Asset::Texture>::AssetEntry* entry = nullptr;
     textures.FindOperateKV(cpuOpResult_Inner.GUID,
         [&log, &entry, &cpuOpResult_Inner](Core::GUID _guid, Pitaya::Core::AssetRef<Pitaya::Asset::Texture>::AssetEntry* _entry)
@@ -635,7 +645,7 @@ void Pitaya::Asset::AssetHub::SyncAssetOperate(const Pitaya::Import::Texture2DIm
 }
 void Pitaya::Asset::AssetHub::SyncAssetOperate(const Pitaya::Import::TextureCubemapImportResult& cpuOpResult_Inner)
 {
-    std::string log;
+    eastl::string log;
     Pitaya::Core::AssetRef<Pitaya::Asset::Texture>::AssetEntry* entry = nullptr;
     textures.FindOperateKV(cpuOpResult_Inner.GUID,
         [&log, &entry, &cpuOpResult_Inner](Pitaya::Core::GUID _guid, Pitaya::Core::AssetRef<Pitaya::Asset::Texture>::AssetEntry* _entry)
@@ -676,7 +686,7 @@ void Pitaya::Asset::AssetHub::SyncAssetOperate(const Pitaya::Import::TextureCube
         datas[i] = cpuOpResult_Inner.Data[i].data();
     }
     const Pitaya::Graphic::PixelFormat cubemapPixelFormat = Pitaya::Asset::TextureUsageToPixelFormat(cpuOpResult_Inner.Usage);
-    auto textureCubemapHandle = Pitaya::Graphic::CreateTextureCubemap(datas, cpuOpResult_Inner.Width, cpuOpResult_Inner.Height, cubemapPixelFormat, cpuOpResult_Inner.IsGenerateMipmap, cpuOpResult_Inner.isNearest);
+    auto textureCubemapHandle = Pitaya::Graphic::CreateTextureCubemap(datas, cpuOpResult_Inner.Width.data(), cpuOpResult_Inner.Height.data(), cubemapPixelFormat, cpuOpResult_Inner.IsGenerateMipmap, cpuOpResult_Inner.isNearest);
     if (!textureCubemapHandle)
     {
         entry->State.ModifyBits(Pitaya::Core::AssetState::GPUFailed, Pitaya::Core::AssetState::GPULoading);
@@ -701,7 +711,7 @@ void Pitaya::Asset::AssetHub::SyncAssetOperate(const Pitaya::Import::TextureCube
 }
 void Pitaya::Asset::AssetHub::SyncAssetOperate(const Pitaya::Import::ShaderImportResult& cpuOpResult_Inner)
 {
-    std::string log;
+    eastl::string log;
     Pitaya::Core::AssetRef<Pitaya::Asset::Shader>::AssetEntry* entry = nullptr;
     shaders.FindOperateKV(cpuOpResult_Inner.GUID,
         [&log,&entry,&cpuOpResult_Inner](Pitaya::Core::GUID _guid, Pitaya::Core::AssetRef<Pitaya::Asset::Shader>::AssetEntry* _entry)
@@ -789,7 +799,7 @@ void Pitaya::Asset::AssetHub::SyncAssetOperate(const Pitaya::Import::ShaderImpor
 }
 void Pitaya::Asset::AssetHub::SyncAssetOperate(const Pitaya::Import::StaticMeshImportResult& cpuOpResult_Inner)
 {
-    std::string log;
+    eastl::string log;
     Pitaya::Core::AssetRef<Pitaya::Asset::Mesh>::AssetEntry* entry = nullptr;
     meshes.FindOperateKV(cpuOpResult_Inner.GUID,
         [&log, &entry, &cpuOpResult_Inner](Pitaya::Core::GUID _guid, Pitaya::Core::AssetRef<Pitaya::Asset::Mesh>::AssetEntry* _entry)
@@ -876,7 +886,7 @@ void Pitaya::Asset::AssetHub::SyncAssetOperate(const Pitaya::Import::StaticMeshI
 }
 void Pitaya::Asset::AssetHub::SyncAssetOperate(const Pitaya::Import::SkinnedMeshImportResult& cpuOpResult_Inner)
 {
-    std::string log;
+    eastl::string log;
     Pitaya::Core::AssetRef<Pitaya::Asset::Mesh>::AssetEntry* entry = nullptr;
     meshes.FindOperateKV(cpuOpResult_Inner.GUID,
         [&log, &entry, &cpuOpResult_Inner](Pitaya::Core::GUID _guid, Pitaya::Core::AssetRef<Pitaya::Asset::Mesh>::AssetEntry* _entry)
@@ -966,7 +976,7 @@ void Pitaya::Asset::AssetHub::SyncAssetOperate(const Pitaya::Import::SkinnedMesh
 }
 void Pitaya::Asset::AssetHub::SyncAssetOperate(const Pitaya::Import::RenderTargetImportResult& cpuOpResult_Inner)
 {
-    std::string log;
+    eastl::string log;
     Pitaya::Core::AssetRef<Pitaya::Asset::RenderTarget>::AssetEntry* entry = nullptr;
     rendertargets.FindOperateKV(cpuOpResult_Inner.GUID,
         [&log, &entry, &cpuOpResult_Inner](Pitaya::Core::GUID _guid, Pitaya::Core::AssetRef<Pitaya::Asset::RenderTarget>::AssetEntry* _entry)
@@ -1041,7 +1051,7 @@ void Pitaya::Asset::AssetHub::SyncAssetOperate(const Pitaya::Asset::Texture2DUnl
 }
 void Pitaya::Asset::AssetHub::SyncAssetOperate(const Pitaya::Import::SkyBoxImportResult& cpuOpResult_Inner)
 {
-    std::string log;
+    eastl::string log;
     Pitaya::Core::AssetRef<Pitaya::Asset::SkyBox>::AssetEntry* entry = nullptr;
     skyboxes.FindOperateKV(cpuOpResult_Inner.GUID,
         [&log, &entry](Core::GUID _guid, Pitaya::Core::AssetRef<Pitaya::Asset::SkyBox>::AssetEntry* _entry)
@@ -1174,8 +1184,7 @@ bool Pitaya::Asset::AssetHub::RegisterExternalFile(const std::filesystem::path& 
 //
 //	if (std::filesystem::is_regular_file(resolvePath))
 //	{
-//		std::string ext = resolvePath.extension().string();
-//		Pitaya::Core::ToLower(ext);
+//		const auto ext = Pitaya::Core::ToLower(Pitaya::Core::StdToEastl<eastl::string_view>(resolvePath.extension().string()));
 //
 //		//Texture
 //		if (TextureExtensions.contains(ext) || ext == ".cubemap") { return Pitaya::Asset::AssetType::Texture; }
@@ -1199,7 +1208,7 @@ bool Pitaya::Asset::AssetHub::RegisterExternalFile(const std::filesystem::path& 
 
 bool Pitaya::Asset::AssetHub::CheckIsVirtualPath(const std::filesystem::path& path) const
 {
-    std::string pathstr = path.string();
+    const auto pathstr = path.string();
     return pathstr.starts_with("engine:/") || pathstr.starts_with("project:/");
 }
 bool Pitaya::Asset::AssetHub::CheckAssetValid(const std::filesystem::path& path) const
@@ -1212,16 +1221,15 @@ bool Pitaya::Asset::AssetHub::CheckIsValidTexture2DFile(const std::filesystem::p
 {
     if (!std::filesystem::is_regular_file(file)) { return false; }
 
-    std::string ext = file.extension().string();
-    Pitaya::Core::ToLower(ext);
+    const auto ext = Pitaya::Core::ToLower(file.extension().string());
     if (TextureExtensions.find(ext) == TextureExtensions.end())
     {
-        Pitaya::Log::Info("texture2D extension" + ext + ", path:" + file.string());
+        Pitaya::Log::Info("texture2D extension{}, path:{}", ext, file.string());
         return false;
     }
     return true;
 }
-bool Pitaya::Asset::AssetHub::CheckIsValidTextureCubeMapFolder(const std::filesystem::path& folder, std::vector<std::filesystem::path>& out) const
+bool Pitaya::Asset::AssetHub::CheckIsValidTextureCubeMapFolder(const std::filesystem::path& folder, eastl::vector<std::filesystem::path>& out) const
 {
     if (!std::filesystem::is_directory(folder)) { return false; }
 
@@ -1236,17 +1244,15 @@ bool Pitaya::Asset::AssetHub::CheckIsValidTextureCubeMapFolder(const std::filesy
             if (!entry.is_regular_file()) { continue; }
 
             std::filesystem::path path = entry.path();
-            std::string ext = path.extension().string();;
-            Pitaya::Core::ToLower(ext);
+            const auto ext = Pitaya::Core::ToLower(path.extension().string());
             if (ext == ".cubemap") { continue; }
             if (TextureExtensions.find(ext) == TextureExtensions.end())
             {
-                Pitaya::Log::Info("texturecubemap extension" + ext + ", path:" + path.string());
+                Pitaya::Log::Info("texturecubemap extension{}, path:{}", ext, path.string());
                 continue;
             }
 
-            std::string name = path.stem().string();
-            Pitaya::Graphic::TextureCubemapFace face = Pitaya::Graphic::ToEnum<Pitaya::Graphic::TextureCubemapFace>(name);
+            Pitaya::Graphic::TextureCubemapFace face = Pitaya::Graphic::ToEnum<Pitaya::Graphic::TextureCubemapFace>(Pitaya::Core::StdToEastl<eastl::string_view>(path.stem().string()));
             if (face != Pitaya::Graphic::TextureCubemapFace::Unknown && out[static_cast<size_t>(face)].empty())
             {
                 validCount++;
@@ -1264,7 +1270,7 @@ bool Pitaya::Asset::AssetHub::CheckIsValidTextureCubeMapFolder(const std::filesy
     }
     return validCount == 6;
 }
-bool Pitaya::Asset::AssetHub::CheckIsValidShaderFloder(const std::filesystem::path& folder, std::unordered_map<Pitaya::Graphic::ShaderType, std::filesystem::path>& out) const
+bool Pitaya::Asset::AssetHub::CheckIsValidShaderFloder(const std::filesystem::path& folder, eastl::unordered_map<Pitaya::Graphic::ShaderType, std::filesystem::path>& out) const
 {
     if (!std::filesystem::is_directory(folder)) { return false; }
 
@@ -1275,14 +1281,13 @@ bool Pitaya::Asset::AssetHub::CheckIsValidShaderFloder(const std::filesystem::pa
         {
             if (!entry.is_regular_file()) { continue; }
 
-            std::string ext = entry.path().extension().string();
-            Pitaya::Core::ToLower(ext);
+            const auto ext = Pitaya::Core::ToLower(entry.path().extension().string());
             if (ext == ".shader") { continue; }
 
             auto extIt = ShaderExtensions.find(ext);
             if (extIt == ShaderExtensions.end())
             {
-                Pitaya::Log::Info("unsupported shader file extension: " + ext + " in folder: " + folder.string());
+                Pitaya::Log::Info("unsupported shader file extension: {} in folder: {}", ext, folder.string());
                 continue;
             }
 
@@ -1313,16 +1318,14 @@ bool Pitaya::Asset::AssetHub::CheckIsValidMaterialFile(const std::filesystem::pa
 {
     if (!std::filesystem::is_regular_file(file)) { return false; }
 
-    std::string ext = file.extension().string();
-    Pitaya::Core::ToLower(ext);
+    const auto ext = Pitaya::Core::ToLower(file.extension().string());
     return MaterialExtensions.contains(ext);
 }
 bool Pitaya::Asset::AssetHub::CheckIsValidRenderTargetFile(const std::filesystem::path& file) const
 {
     if (!std::filesystem::is_regular_file(file)) { return false; }
 
-    std::string ext = file.extension().string();
-    Pitaya::Core::ToLower(ext);
+    const auto ext = Pitaya::Core::ToLower(file.extension().string());
     return RenderTargetExtensions.contains(ext);
 }
 bool Pitaya::Asset::AssetHub::CheckIsValidMeshFile(const std::filesystem::path& path) const
@@ -1333,8 +1336,7 @@ bool Pitaya::Asset::AssetHub::CheckIsValidMeshFile(const std::filesystem::path& 
         return false; 
     }
     
-    std::string ext = path.extension().string();
-    Pitaya::Core::ToLower(ext);
+    const auto ext = Pitaya::Core::ToLower(path.extension().string());
     if (MeshExtensions.find(ext) == MeshExtensions.end())
     {
         Pitaya::Log::Info("error mesh file extension" + ext);
@@ -1352,7 +1354,7 @@ void Pitaya::Asset::AssetHub::LoadTextureAsset(Pitaya::Core::GUID guid, const st
         if (LoadTexture2DAsset(guid, path, cpuOpResult_Inner))
         {
             Pitaya::Log::Info(path.string() + "Load Success");
-            assetOperateQueue.Push({ cpuOpResult_Inner });
+            CommitAssetOperate({ std::move(cpuOpResult_Inner) });
         }
         else
         {
@@ -1362,15 +1364,13 @@ void Pitaya::Asset::AssetHub::LoadTextureAsset(Pitaya::Core::GUID guid, const st
     }
 
     //文件为TextureCubemap
-    std::vector<std::filesystem::path> outFaceFiles;
+    eastl::vector<std::filesystem::path> outFaceFiles;
     if (CheckIsValidTextureCubeMapFolder(path.parent_path(), outFaceFiles))
     {
         Pitaya::Import::TextureCubemapImportResult cpuOpResult_Inner;
         if (LoadTextureCubemapAsset(guid, path, outFaceFiles, cpuOpResult_Inner))
         {
-            Pitaya::Asset::AssetOperate cpuOpResult_Out;
-            cpuOpResult_Out.Data = cpuOpResult_Inner;
-            assetOperateQueue.Push(cpuOpResult_Out);
+            CommitAssetOperate({ std::move(cpuOpResult_Inner) });
         }
         else
         {
@@ -1386,7 +1386,7 @@ void Pitaya::Asset::AssetHub::LoadTextureAsset(Pitaya::Core::GUID guid, const st
         {
             if (!_entry)
             {
-                log = _guid.ToString() + "Texture AssetEntry is empty path:" + path.string();
+                log = _guid.ToString<std::string>() + "Texture AssetEntry is empty path:" + path.string();
                 return;
             }
 
@@ -1394,7 +1394,7 @@ void Pitaya::Asset::AssetHub::LoadTextureAsset(Pitaya::Core::GUID guid, const st
         },
         [&log, &path](Pitaya::Core::GUID _guid)
         {
-            log = _guid.ToString() + "Texture AssetEntry not found" + path.string();
+            log = _guid.ToString<std::string>() + "Texture AssetEntry not found" + path.string();
         });
     if (!log.empty()) { Pitaya::Log::Error(log); }
     Pitaya::Log::Error("unknow texture file , path: " + path.string());
@@ -1408,7 +1408,7 @@ bool Pitaya::Asset::AssetHub::LoadTexture2DAsset(Pitaya::Core::GUID guid, const 
         {
             if (!_entry)
             {
-                log = "Texture AssetEntry not found" + _guid.ToString();
+                log = "Texture AssetEntry not found" + _guid.ToString<std::string>();
                 return;
             }
 
@@ -1424,7 +1424,7 @@ bool Pitaya::Asset::AssetHub::LoadTexture2DAsset(Pitaya::Core::GUID guid, const 
         },
         [&log](Pitaya::Core::GUID _guid)
         {
-            log = "Texture AssetEntry not found" + _guid.ToString();
+            log = "Texture AssetEntry not found" + _guid.ToString<std::string>();
         });
     if (!log.empty()) { Pitaya::Log::Error(log); }
     if (!entry) { return false; }
@@ -1446,7 +1446,7 @@ bool Pitaya::Asset::AssetHub::LoadTexture2DAsset(Pitaya::Core::GUID guid, const 
     entry->State.ModifyBits(Pitaya::Core::AssetState::CPULoaded, Pitaya::Core::AssetState::CPULoading);
     return true;
 }
-bool Pitaya::Asset::AssetHub::LoadTextureCubemapAsset(Pitaya::Core::GUID guid, const std::filesystem::path& file,const std::vector<std::filesystem::path>& paths, Pitaya::Import::TextureCubemapImportResult& result)
+bool Pitaya::Asset::AssetHub::LoadTextureCubemapAsset(Pitaya::Core::GUID guid, const std::filesystem::path& file,const eastl::vector<std::filesystem::path>& paths, Pitaya::Import::TextureCubemapImportResult& result)
 {
     std::string log;
     Pitaya::Core::AssetRef<Pitaya::Asset::Texture>::AssetEntry* entry = nullptr;
@@ -1455,7 +1455,7 @@ bool Pitaya::Asset::AssetHub::LoadTextureCubemapAsset(Pitaya::Core::GUID guid, c
         {
             if (!_entry)
             {
-                log = "texture cubemap asset entry not found" + _guid.ToString();
+                log = "texture cubemap asset entry not found" + _guid.ToString<std::string>();
                 return;
             }
 
@@ -1471,7 +1471,7 @@ bool Pitaya::Asset::AssetHub::LoadTextureCubemapAsset(Pitaya::Core::GUID guid, c
         },
         [&log](Pitaya::Core::GUID _guid)
         {
-            log = "texture cubemap asset entry not found" + _guid.ToString();
+            log = "texture cubemap asset entry not found" + _guid.ToString<std::string>();
         });
     if (!log.empty()) { Pitaya::Log::Error(log); }
     if (!entry) { return false; }
@@ -1497,10 +1497,10 @@ bool Pitaya::Asset::AssetHub::LoadTextureCubemapAsset(Pitaya::Core::GUID guid, c
 void Pitaya::Asset::AssetHub::LoadShaderAsset(Pitaya::Core::GUID guid, const std::filesystem::path& file)
 {
     std::filesystem::path folder = file.parent_path();
-    std::unordered_map<Pitaya::Graphic::ShaderType, std::filesystem::path> out_paths;
+    eastl::unordered_map<Pitaya::Graphic::ShaderType, std::filesystem::path> out_paths;
     if (!CheckIsValidShaderFloder(folder, out_paths))
     {
-        Pitaya::Log::Error(guid.ToString() + " shader asset is invalid path: " + folder.string());
+        Pitaya::Log::Error("{} shader asset is invalid path: {}", guid.ToString(), folder.string());
         return;
     }
 
@@ -1532,7 +1532,7 @@ void Pitaya::Asset::AssetHub::LoadShaderAsset(Pitaya::Core::GUID guid, const std
         if (LoadVFShaderAsset(guid, folder, vertexPath, fragmentPath, cpuOpResult_Inner))
         {
             Pitaya::Log::Info(folder.string() + " load success, in shader VF");
-            assetOperateQueue.Push({ cpuOpResult_Inner });
+            CommitAssetOperate({ std::move(cpuOpResult_Inner) });
         }
         else
         {
@@ -1547,9 +1547,7 @@ void Pitaya::Asset::AssetHub::LoadShaderAsset(Pitaya::Core::GUID guid, const std
         if (LoadVFGShaderAsset(guid, folder, vertexPath, fragmentPath, geometryPath,cpuOpResult_Inner))
         {
             Pitaya::Log::Info(folder.string() + " load success");
-            Pitaya::Asset::AssetOperate cpuOpResult_Out;
-            cpuOpResult_Out.Data = cpuOpResult_Inner;
-            assetOperateQueue.Push(cpuOpResult_Out);
+            CommitAssetOperate({ std::move(cpuOpResult_Inner) });
         }
         else
         {
@@ -1565,7 +1563,7 @@ void Pitaya::Asset::AssetHub::LoadShaderAsset(Pitaya::Core::GUID guid, const std
         {
             if (!_entry)
             {
-                log = _guid.ToString() + "Shader AssetEntry is empty path:" + folder.string();
+                log = _guid.ToString<std::string>() + "Shader AssetEntry is empty path:" + folder.string();
                 return;
             }
 
@@ -1573,7 +1571,7 @@ void Pitaya::Asset::AssetHub::LoadShaderAsset(Pitaya::Core::GUID guid, const std
         },
         [&log, &folder](Pitaya::Core::GUID _guid)
         {
-            log = _guid.ToString() + "Shader AssetEntry not found" + folder.string();
+            log = _guid.ToString<std::string>() + "Shader AssetEntry not found" + folder.string();
         });
     if (!log.empty()) { Pitaya::Log::Error(log); }
     Pitaya::Log::Error("Unknow shader file, path: " + folder.string());
@@ -1582,21 +1580,20 @@ bool Pitaya::Asset::AssetHub::LoadVFShaderAsset(Pitaya::Core::GUID guid, const s
     const std::filesystem::path& fragmentPath, Pitaya::Import::ShaderImportResult& cpuOpResult_Inner)
 {
     std::string log;
-    std::string strPath = folder.string();
     
     Pitaya::Core::AssetRef<Pitaya::Asset::Shader>::AssetEntry* entry = nullptr;
     shaders.FindOperateKV(guid,
-        [strPath, &log, &entry](Pitaya::Core::GUID _guid, Pitaya::Core::AssetRef<Pitaya::Asset::Shader>::AssetEntry* _entry)
+        [&folder, &log, &entry](Pitaya::Core::GUID _guid, Pitaya::Core::AssetRef<Pitaya::Asset::Shader>::AssetEntry* _entry)
         {
             if (!_entry)
             {
-                log = "shader AssetEntry not found" + _guid.ToString();
+                log = "shader AssetEntry not found" + _guid.ToString<std::string>();
                 return;
             }
 
             if (_entry->State.HasBits(Pitaya::Core::AssetState::Unload))
             {
-                log = "shader asset marked as Unload, abort CPU load: " + strPath;
+                log = "shader asset marked as Unload, abort CPU load: " + folder.string();
                 _entry->State.SetBits(Pitaya::Core::AssetState::CPUFailed);
                 return;
             }
@@ -1606,7 +1603,7 @@ bool Pitaya::Asset::AssetHub::LoadVFShaderAsset(Pitaya::Core::GUID guid, const s
         },
         [&log](Pitaya::Core::GUID _guid)
         {
-            log = "Shader AssetEntry not found" + _guid.ToString();
+            log = "Shader AssetEntry not found" + _guid.ToString<std::string>();
         });
 
     if (!log.empty()) { Pitaya::Log::Error(log); }
@@ -1614,14 +1611,14 @@ bool Pitaya::Asset::AssetHub::LoadVFShaderAsset(Pitaya::Core::GUID guid, const s
 
     if (!Pitaya::Import::Import(guid, folder, vertexPath, fragmentPath, cpuOpResult_Inner))
     {
-        Pitaya::Log::Error("shader load failed: " + strPath);
+        Pitaya::Log::Error("shader load failed: " + folder.string());
         entry->State.ModifyBits(Pitaya::Core::AssetState::CPUFailed, Pitaya::Core::AssetState::CPULoading);
         return false;
     }
 
     if (entry->State.HasBits(Pitaya::Core::AssetState::Unload))
     {
-        Pitaya::Log::Error("shader asset marked as Unload, abort CPU load: " + strPath);
+        Pitaya::Log::Error("shader asset marked as Unload, abort CPU load: " + folder.string());
         entry->State.ModifyBits(Pitaya::Core::AssetState::CPUFailed, Pitaya::Core::AssetState::CPULoading);
         return false;
     }
@@ -1633,21 +1630,20 @@ bool Pitaya::Asset::AssetHub::LoadVFGShaderAsset(Pitaya::Core::GUID guid, const 
     const std::filesystem::path& fragmentPath, const std::filesystem::path& geometry, Pitaya::Import::ShaderImportResult& cpuOpResult_Inner)
 {
     std::string log;
-    std::string strPath = folder.string();
     
     Pitaya::Core::AssetRef<Pitaya::Asset::Shader>::AssetEntry* entry = nullptr;
     shaders.FindOperateKV(guid,
-        [strPath, &log, &entry](Pitaya::Core::GUID _guid, Pitaya::Core::AssetRef<Pitaya::Asset::Shader>::AssetEntry* _entry)
+        [&folder, &log, &entry](Pitaya::Core::GUID _guid, Pitaya::Core::AssetRef<Pitaya::Asset::Shader>::AssetEntry* _entry)
         {
             if (!_entry)
             {
-                log = "shader assetEntry not found" + _guid.ToString();
+                log = "shader assetEntry not found" + _guid.ToString<std::string>();
                 return;
             }
 
             if (_entry->State.HasBits(Pitaya::Core::AssetState::Unload))
             {
-                log = "shader asset marked as Unload, abort CPU load: " + strPath;
+                log = "shader asset marked as Unload, abort CPU load: " + folder.string();
                 _entry->State.SetBits(Pitaya::Core::AssetState::CPUFailed);
                 return;
             }
@@ -1657,7 +1653,7 @@ bool Pitaya::Asset::AssetHub::LoadVFGShaderAsset(Pitaya::Core::GUID guid, const 
         },
         [&log](Pitaya::Core::GUID _guid)
         {
-            log = "Shader AssetEntry not found" + _guid.ToString();
+            log = "Shader AssetEntry not found" + _guid.ToString<std::string>();
         });
 
     if (!log.empty()) { Pitaya::Log::Error(log); }
@@ -1671,7 +1667,7 @@ bool Pitaya::Asset::AssetHub::LoadVFGShaderAsset(Pitaya::Core::GUID guid, const 
 
     if (entry->State.HasBits(Pitaya::Core::AssetState::Unload))
     {
-        Pitaya::Log::Error("Shader asset marked as Unload, abort CPU load: " + strPath);
+        Pitaya::Log::Error("Shader asset marked as Unload, abort CPU load: " + folder.string());
         entry->State.ModifyBits(Pitaya::Core::AssetState::CPUFailed, Pitaya::Core::AssetState::CPULoading);
         return false;
     }
@@ -1684,14 +1680,14 @@ void Pitaya::Asset::AssetHub::LoadMeshAsset(Pitaya::Core::GUID guid, const std::
 {
     if (!CheckIsValidMeshFile(file))
     {
-        Pitaya::Log::Error(guid.ToString() + " mesh path error, path:" + file.string());
+        Pitaya::Log::Error("{} mesh path error, path:{}", guid.ToString(), file.string());
         return;
     }
 
     Pitaya::Import::MeshPreloadResult preloadResult;
     if (!Pitaya::Import::Import(guid, file, preloadResult))
     {
-        Pitaya::Log::Error("GUID:" + guid.ToString() + " preload fail, path:" + file.string());
+        Pitaya::Log::Error("GUID:{} preload fail, path:{}", guid.ToString(), file.string());
         return;
     }
 
@@ -1701,9 +1697,7 @@ void Pitaya::Asset::AssetHub::LoadMeshAsset(Pitaya::Core::GUID guid, const std::
         if (LoadStaticMeshAsset(guid, file, preloadResult, cpuOpResult_Inner))
         {	
             Pitaya::Log::Info("static mesh asset load success in cpu");
-            Pitaya::Asset::AssetOperate cpuOpResult_Out;
-            cpuOpResult_Out.Data = cpuOpResult_Inner;
-            assetOperateQueue.Push(cpuOpResult_Out);
+            CommitAssetOperate({ std::move(cpuOpResult_Inner) });
         }
         else
         {
@@ -1718,25 +1712,24 @@ void Pitaya::Asset::AssetHub::LoadMeshAsset(Pitaya::Core::GUID guid, const std::
         return;
     }
 
-    Pitaya::Log::Error("load emsh fail,unknwon mesh type, GUID:" + guid.ToString() + " ,path:" + file.string());
+    Pitaya::Log::Error("load emsh fail,unknwon mesh type, GUID:{} ,path:{}", guid.ToString(), file.string());
 }
 bool Pitaya::Asset::AssetHub::LoadStaticMeshAsset(Pitaya::Core::GUID guid, const std::filesystem::path& file, const Pitaya::Import::MeshPreloadResult& preloadResult, Pitaya::Import::StaticMeshImportResult& out)
 {
     std::string log;
-    std::string path = file.string();
     Pitaya::Core::AssetRef<Pitaya::Asset::Mesh>::AssetEntry* entry = nullptr;
     meshes.FindOperateKV(guid,
-        [path, &log, &entry](Pitaya::Core::GUID _guid, Pitaya::Core::AssetRef<Pitaya::Asset::Mesh>::AssetEntry* _entry)
+        [&file, &log, &entry](Pitaya::Core::GUID _guid, Pitaya::Core::AssetRef<Pitaya::Asset::Mesh>::AssetEntry* _entry)
         {
             if (!_entry)
             {
-                log = "mesh asset entry is empty, GUID:" + _guid.ToString();
+                log = "mesh asset entry is empty, GUID:" + _guid.ToString<std::string>();
                 return;
             }
 
             if (_entry->State.HasBits(Pitaya::Core::AssetState::Unload))
             {
-                log = "mesh asset marked as Unload, abort CPU load: " + path;
+                log = "mesh asset marked as Unload, abort CPU load: " + file.string();
                 _entry->State.SetBits(Pitaya::Core::AssetState::CPUFailed);
                 return;
             }
@@ -1746,7 +1739,7 @@ bool Pitaya::Asset::AssetHub::LoadStaticMeshAsset(Pitaya::Core::GUID guid, const
         },
         [&log](Pitaya::Core::GUID _guid)
         {
-            log = "mesh asset entry not found" + _guid.ToString();
+            log = "mesh asset entry not found" + _guid.ToString<std::string>();
         });
 
     if (!log.empty()) { Pitaya::Log::Error(log); }
@@ -1754,14 +1747,14 @@ bool Pitaya::Asset::AssetHub::LoadStaticMeshAsset(Pitaya::Core::GUID guid, const
 
     if (!Pitaya::Import::Import(guid, file, preloadResult, out))
     {
-        Pitaya::Log::Error("static mesh load fail, GUID:" + guid.ToString() + ", path:" + path);
+        Pitaya::Log::Error("static mesh load fail, GUID:{}, path:{}", guid.ToString(), file.string());
         entry->State.ModifyBits(Pitaya::Core::AssetState::CPUFailed, Pitaya::Core::AssetState::CPULoading);
         return false;
     }
 
     if (entry->State.HasBits(Pitaya::Core::AssetState::Unload))
     {
-        Pitaya::Log::Error("mesh asset marked as Unload, abort CPU load: " + path);
+        Pitaya::Log::Error("mesh asset marked as Unload, abort CPU load: " + file.string());
         entry->State.ModifyBits(Pitaya::Core::AssetState::CPUFailed, Pitaya::Core::AssetState::CPULoading);
         return false;
     }
@@ -1772,8 +1765,7 @@ bool Pitaya::Asset::AssetHub::LoadStaticMeshAsset(Pitaya::Core::GUID guid, const
 bool Pitaya::Asset::AssetHub::LoadSkinnedMeshAsset(Pitaya::Core::GUID guid, const std::filesystem::path& path, const Pitaya::Import::MeshPreloadResult& detectResult,Pitaya::Import::SkinnedMeshImportResult& out)
 {
     //TODO 加载骨骼动画
-    Pitaya::Log::Debug("current engine version cant load skinned mesh asset, TAT... GUID:" +
-        guid.ToString() + ".path:" + path.string());
+    Pitaya::Log::Debug("current engine version cant load skinned mesh asset, TAT... GUID:{}.path:{}", guid.ToString(), path.string());
     return false;
 }
 
@@ -1786,20 +1778,19 @@ void Pitaya::Asset::AssetHub::LoadMaterialAsset(Pitaya::Core::GUID guid, const s
     }
 
     std::string log;
-    std::string path = file.string();
     Pitaya::Core::AssetRef<Pitaya::Asset::Material>::AssetEntry* entry = nullptr;
     materials.FindOperateKV(guid,
-        [path,&log,&entry](Pitaya::Core::GUID _guid, Pitaya::Core::AssetRef<Pitaya::Asset::Material>::AssetEntry* _entry)
+        [&file, &log, &entry](Pitaya::Core::GUID _guid, Pitaya::Core::AssetRef<Pitaya::Asset::Material>::AssetEntry* _entry)
         {
             if (!_entry)
             {
-                log = "material asset entry is empty" + _guid.ToString();
+                log = "material asset entry is empty" + _guid.ToString<std::string>();
                 return;
             }
 
             if (_entry->State.HasBits(Pitaya::Core::AssetState::Unload))
             {
-                log = "material asset marked as unload, abort CPU load: " + path;
+                log = "material asset marked as unload, abort CPU load: " + file.string();
                 _entry->State.SetBits(Pitaya::Core::AssetState::CPUFailed);
                 return;
             }
@@ -1809,7 +1800,7 @@ void Pitaya::Asset::AssetHub::LoadMaterialAsset(Pitaya::Core::GUID guid, const s
         },
         [&log](Pitaya::Core::GUID _guid)
         {
-            log = "material asset entry not found" + _guid.ToString();
+            log = "material asset entry not found" + _guid.ToString<std::string>();
         });
     if (!log.empty()){ Pitaya::Log::Error(log); }
     if (!entry) { return; }
@@ -1817,7 +1808,7 @@ void Pitaya::Asset::AssetHub::LoadMaterialAsset(Pitaya::Core::GUID guid, const s
     auto* material = entry->Data.load(std::memory_order_acquire);
     if (!material)
     {
-        Pitaya::Log::Error(guid.ToString() + " asset entry data is empty,path:" + path);
+        Pitaya::Log::Error("{} asset entry data is empty,path:{}", guid.ToString(), file.string());
         return;
     }
 
@@ -1831,7 +1822,7 @@ void Pitaya::Asset::AssetHub::LoadMaterialAsset(Pitaya::Core::GUID guid, const s
     //Material无GPU资源 直接标记为GPULoaded即可
     entry->State.SetBits(Pitaya::Core::AssetState::GPULoaded);
     entry->State.ModifyBits(Pitaya::Core::AssetState::CPULoaded, Pitaya::Core::AssetState::CPULoading);
-    Pitaya::Log::Info("material load success, path: " + path + " , GUID: " + guid.ToString());
+    Pitaya::Log::Info("material load success, path: {} , GUID: {}", file.string(), guid.ToString());
 }
 
 void Pitaya::Asset::AssetHub::LoadRenderTarget(Pitaya::Core::GUID guid, const std::filesystem::path& file)
@@ -1843,20 +1834,19 @@ void Pitaya::Asset::AssetHub::LoadRenderTarget(Pitaya::Core::GUID guid, const st
     }
 
     std::string log;
-    std::string path = file.string();
     Pitaya::Core::AssetRef<Pitaya::Asset::RenderTarget>::AssetEntry* entry = nullptr;
     rendertargets.FindOperateKV(guid,
-        [path, &log, &entry](Pitaya::Core::GUID _guid, Pitaya::Core::AssetRef<Pitaya::Asset::RenderTarget>::AssetEntry* _entry)
+        [&file, &log, &entry](Pitaya::Core::GUID _guid, Pitaya::Core::AssetRef<Pitaya::Asset::RenderTarget>::AssetEntry* _entry)
         {
             if (!_entry)
             {
-                log = "rendertarget asset entry is empty" + _guid.ToString();
+                log = "rendertarget asset entry is empty" + _guid.ToString<std::string>();
                 return;
             }
 
             if (_entry->State.HasBits(Pitaya::Core::AssetState::Unload))
             {
-                log = "rendertarget asset marked as unload, abort CPU load: " + path;
+                log = "rendertarget asset marked as unload, abort CPU load: " + file.string();
                 _entry->State.SetBits(Pitaya::Core::AssetState::CPUFailed);
                 return;
             }
@@ -1866,7 +1856,7 @@ void Pitaya::Asset::AssetHub::LoadRenderTarget(Pitaya::Core::GUID guid, const st
         },
         [&log](Pitaya::Core::GUID _guid)
         {
-            log = "rendertarget asset entry not found" + _guid.ToString();
+            log = "rendertarget asset entry not found" + _guid.ToString<std::string>();
         });
     if (!log.empty()) { Pitaya::Log::Error(log); }
     if (!entry) { return; }
@@ -1874,7 +1864,7 @@ void Pitaya::Asset::AssetHub::LoadRenderTarget(Pitaya::Core::GUID guid, const st
     auto* rendertarget = entry->Data.load(std::memory_order_acquire);
     if (!rendertarget)
     {
-        Pitaya::Log::Error(guid.ToString() + "rendertarget asset entry data is empty,path:" + path);
+        Pitaya::Log::Error("{}rendertarget asset entry data is empty,path:{}", guid.ToString(), file.string());
         return;
     }
 
@@ -1888,9 +1878,7 @@ void Pitaya::Asset::AssetHub::LoadRenderTarget(Pitaya::Core::GUID guid, const st
     Pitaya::Log::Info("rendertarget CPU laod success, GUID:" + guid.ToString());
     Pitaya::Import::RenderTargetImportResult cpuOpResult_Inner;
     cpuOpResult_Inner.GUID = guid;
-    Pitaya::Asset::AssetOperate cpuOpResult_Out;
-    cpuOpResult_Out.Data = cpuOpResult_Inner;
-    assetOperateQueue.Push(cpuOpResult_Out);
+    CommitAssetOperate({ std::move(cpuOpResult_Inner) });
 
     entry->State.ModifyBits(Pitaya::Core::AssetState::CPULoaded, Pitaya::Core::AssetState::CPULoading);
 }
@@ -1899,7 +1887,7 @@ void Pitaya::Asset::AssetHub::LoadSkyBoxAsset(Pitaya::Core::GUID guid, const std
     Pitaya::Import::SkyBoxImportResult result;
     if (Pitaya::Import::Import(guid, path, true, result))
     {
-        assetOperateQueue.Push({ result });
+        CommitAssetOperate({ std::move(result) });
     }
     else
     {

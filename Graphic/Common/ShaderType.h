@@ -1,8 +1,10 @@
 #pragma once
 
-#include<cstdint>
 #include<Core/Utils/String.h>
 #include<Core/Utils/StateFlags.h>
+#include<eastl/string_view.h>
+#include<eastl/string.h>
+#include<cstdint>
 
 namespace Pitaya::Graphic
 {
@@ -16,12 +18,12 @@ namespace Pitaya::Graphic
 	};
 
 	template<typename T>
-	T ToEnum(std::string_view) noexcept;
+	T ToEnum(eastl::string_view) noexcept;
 
 	template<>
-	inline Pitaya::Graphic::ShaderType ToEnum<Pitaya::Graphic::ShaderType>(std::string_view strview) noexcept
+	inline Pitaya::Graphic::ShaderType ToEnum<Pitaya::Graphic::ShaderType>(eastl::string_view strview) noexcept
 	{
-		std::string str = Pitaya::Core::ToLower(strview);
+		eastl::string str = Pitaya::Core::ToLower(strview);
 		if (str == "vertex") { return Pitaya::Graphic::ShaderType::Vertex; }
 		else if (str == "fragment") { return Pitaya::Graphic::ShaderType::Fragment; }
 		else if (str == "geometry") { return Pitaya::Graphic::ShaderType::Geometry; }

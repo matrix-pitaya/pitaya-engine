@@ -4,6 +4,7 @@
 #include<Editor/GUI/IconFontCppHeaders/IconsFontAwesome6.h>
 #include<Editor/GUI/ImGui/ImGuizmo/ImGuizmo.h>
 #include<Editor/Common/TransformTool.h>
+#include<eastl/string_view.h>
 #include<entt/entt.hpp>
 
 namespace Pitaya::Editor
@@ -12,7 +13,7 @@ namespace Pitaya::Editor
     {
         friend class GUI;
     private:
-        explicit SceneViewportPanel(std::string_view name = "Scene")
+        explicit SceneViewportPanel(eastl::string_view name = "Scene")
             : ViewportPanel(name) { }
         ~SceneViewportPanel() override = default;
 

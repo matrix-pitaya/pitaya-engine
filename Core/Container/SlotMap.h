@@ -1,9 +1,9 @@
 #pragma once
 
+#include<eastl/vector.h>
 #include<cstdint>
-#include<vector>
 #include<limits>
-#include<utility> 
+#include<utility>
 
 namespace Pitaya::Core
 {
@@ -77,7 +77,7 @@ namespace Pitaya::Core
             {
                 uint32_t sparseIndex = map->denseToSparse[denseIndex];
                 uint32_t gen = map->sparse[sparseIndex].generation;
-                return { { sparseIndex, gen }, map->dense[denseIndex] };
+                return { Handle{ sparseIndex, gen }, map->dense[denseIndex] };
             }
             inline Iterator& operator++()
             {
@@ -232,10 +232,10 @@ namespace Pitaya::Core
         }
 
     private:
-        std::vector<SparseSlot> sparse;
-        std::vector<Item> dense;
-        std::vector<uint32_t> denseToSparse;
-        std::vector<uint32_t> freeList;
+        eastl::vector<SparseSlot> sparse;
+        eastl::vector<Item> dense;
+        eastl::vector<uint32_t> denseToSparse;
+        eastl::vector<uint32_t> freeList;
     };
 
     template<typename Item>

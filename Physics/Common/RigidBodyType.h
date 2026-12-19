@@ -1,7 +1,8 @@
 #pragma once
 
+#include<Core/Utils/Type.h>
+#include<eastl/string_view.h>
 #include<cstdint>
-#include<string_view>
 
 namespace Pitaya::Physics
 {
@@ -12,14 +13,21 @@ namespace Pitaya::Physics
 		Kinematic
 	};
 
-	inline std::string_view ToString(RigidBodyType type) noexcept
+
+	inline constexpr const char* GetRigidBodyTypeName(RigidBodyType rigidBodyType) noexcept
 	{
-		switch (type)
+		switch (rigidBodyType)
 		{
-			case RigidBodyType::Static:    return "Static";
-			case RigidBodyType::Dynamic:   return "Dynamic";
-			case RigidBodyType::Kinematic: return "Kinematic";
-			default: return "Unknown";
+			case RigidBodyType::Static:			return "Static";
+			case RigidBodyType::Dynamic:		return "Dynamic";
+			case RigidBodyType::Kinematic:		return "Kinematic";
+			default:							return "unknwon";
 		}
+	}
+
+	template<Pitaya::Core::StringViewType StringView = eastl::string_view>
+	inline constexpr StringView ToString(RigidBodyType rigidBodyType) noexcept
+	{
+		return GetRigidBodyTypeName(rigidBodyType);
 	}
 }

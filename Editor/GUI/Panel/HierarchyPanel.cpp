@@ -1,5 +1,6 @@
 #include<Editor/GUI/Panel/HierarchyPanel.h>
 #include<Editor/Editor.h>
+#include<algorithm>
 
 void Pitaya::Editor::HierarchyPanel::OnImGuiRender()
 {

@@ -1,6 +1,7 @@
 #pragma once
 
-#include<Core/Utils/String.h>
+#include<Core/Utils/Type.h>
+#include<eastl/string_view.h>
 #include<cstdint>
 
 namespace Pitaya::Graphic
@@ -15,7 +16,7 @@ namespace Pitaya::Graphic
 		Unknown
 	};
 
-	inline std::string_view ToString(Pitaya::Graphic::TextureType type)
+	inline constexpr const char* GetTextureTypeName(TextureType type) noexcept
 	{
 		switch (type)
 		{
@@ -24,7 +25,13 @@ namespace Pitaya::Graphic
 			case Pitaya::Graphic::TextureType::Texture3D:		return "Texture3D";
 			case Pitaya::Graphic::TextureType::TextureCubemap:	return "TextureCubemap";
 			case Pitaya::Graphic::TextureType::Unknown:			return "Unknown";
-			default:										return "Unknown";
+			default:											return "Unknown";
 		}
+	}
+
+	template<Pitaya::Core::StringViewType StringView = eastl::string_view>
+	inline constexpr StringView ToString(TextureType type) noexcept
+	{
+		return GetTextureTypeName(type);
 	}
 }

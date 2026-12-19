@@ -1,5 +1,6 @@
 #pragma once
 
+#include<Core/Utils/Type.h>
 #include<cstdint>
 
 #define MODULE(Namespace, Type) namespace Namespace { class Type; }
@@ -16,7 +17,7 @@ namespace Pitaya::Engine
         Invalid
     };
 
-    inline constexpr const char* ToString(ModuleTag tag) noexcept
+    inline constexpr const char* GetModuleTagName(ModuleTag tag) noexcept
     {
         switch (tag)
         {
@@ -30,6 +31,12 @@ namespace Pitaya::Engine
             default:
                 return "Unknown";
         }
+    }
+
+    template<Pitaya::Core::StringViewType StringView = eastl::string_view>
+    inline constexpr StringView ToString(ModuleTag tag) noexcept
+    {
+        return GetModuleTagName(tag);
     }
 
     template<typename T>

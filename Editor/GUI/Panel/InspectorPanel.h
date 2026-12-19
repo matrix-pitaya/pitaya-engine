@@ -3,6 +3,8 @@
 #include<Editor/GUI/Panel/Panel.h>
 #include<Editor/GUI/IconFontCppHeaders/IconsFontAwesome6.h>
 
+#include<eastl/string_view.h>
+
 namespace Pitaya::Game
 {
     class Metadata;
@@ -15,7 +17,7 @@ namespace Pitaya::Editor
     {
         friend class Pitaya::Editor::GUI;
     private:
-        explicit InspectorPanel(std::string_view name = "Inspector")
+        explicit InspectorPanel(eastl::string_view name = "Inspector")
             : Panel(name) {}
         ~InspectorPanel() override = default;
 

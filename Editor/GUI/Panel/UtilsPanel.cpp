@@ -5,7 +5,6 @@
 #include<Import/Import.h>
 #include<Core/Utils/String.h>
 
-#include<string>
 #include<filesystem>
 #include<fstream>
 
@@ -50,7 +49,7 @@ namespace
         Pitaya::Import::Texture2DImportResult result;
         if (!Pitaya::Import::Import(Pitaya::Core::GUID(), hdrPath, true, false, result))
         {
-            Pitaya::Log::Error("offline prebaking HDR fail, path:" + hdrPath.string());
+            Pitaya::Log::Error("offline prebaking HDR fail, path:{}", hdrPath.string());
             return false; 
         }
 
@@ -168,11 +167,9 @@ void Pitaya::Editor::UtilsPanel::DrawOfflinePreBakingTool()
 
     if (ImGui::Button("Offline PreBaking", ImVec2(240, 30)))
     {
-        std::string_view inPath(inputObjPath);
-        std::string_view outPath(outputPath);
-        if (!inPath.empty() && !outPath.empty())
+        if (inputObjPath[0] != '\0' && outputPath[0] != '\0')
         {
-            OfflinePreBaking_HDR(inPath, outPath);
+            OfflinePreBaking_HDR(inputObjPath, outputPath);
         }
     }
 }

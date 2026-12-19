@@ -27,7 +27,10 @@
 #include<Game/Component/RigidBody.h>
 #include<Hook/def.h>
 
+#include<eastl/string_view.h>
 #include<array>
+#include<functional>
+#include<utility>
 #include<cstddef>
 #include<cstdint>
 
@@ -66,7 +69,7 @@ namespace
 
 
 #pragma region Log
-    void ENGINE_CALL OnLog(Pitaya::Log::LogLevel level,std::string_view info) noexcept
+    void ENGINE_CALL OnLog(Pitaya::Log::LogLevel level, eastl::string_view info) noexcept
     {
         Pitaya::Engine::Context::Instance().GetModule<Pitaya::Log::Logger>()->Write(level, info);
     }
@@ -74,7 +77,7 @@ namespace
 
 
 #pragma region Thread
-    Pitaya::Core::Thread::Identifier ENGINE_CALL OnRegisterThread(Pitaya::Thread::ThreadType type, std::string_view name, void(*Thread)(void*, void*), void* bootstraper, void* args)
+    Pitaya::Core::Thread::Identifier ENGINE_CALL OnRegisterThread(Pitaya::Thread::ThreadType type, eastl::string_view name, void(*Thread)(void*, void*), void* bootstraper, void* args)
     {
         return Pitaya::Engine::Context::Instance().GetModule<Pitaya::Thread::ThreadTracker>()->RegisterThread(type, name, Thread, bootstraper, args);
     }
@@ -82,7 +85,7 @@ namespace
     {
         return Pitaya::Engine::Context::Instance().GetModule<Pitaya::Thread::ThreadTracker>()->UnregisterThread(id);
     }
-    std::string_view ENGINE_CALL OnGetThreadName(Pitaya::Core::Thread::Identifier id) noexcept
+    eastl::string_view ENGINE_CALL OnGetThreadName(Pitaya::Core::Thread::Identifier id) noexcept
     {
         return Pitaya::Engine::Context::Instance().GetModule<Pitaya::Thread::ThreadTracker>()->GetThreadName(id);
     }
@@ -130,7 +133,7 @@ namespace
 
 
 #pragma region Task
-    void ENGINE_CALL OnPostJob(std::function<void()> func, std::string_view name) noexcept
+    void ENGINE_CALL OnPostJob(std::function<void()> func, eastl::string_view name) noexcept
     {
         Pitaya::Engine::Context::Instance().GetModule<Pitaya::Task::TaskScheduler>()->PostJob(std::move(func), name);
     }

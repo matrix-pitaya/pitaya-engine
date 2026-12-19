@@ -5,6 +5,7 @@
 #include<Core/Asset/AssetRef.h>
 
 #include<Hook/def.h>
+#include<limits>
 
 void Pitaya::Render::RenderPipeline::Execute(Pitaya::Core::PassKey<Pitaya::Engine::Engine> passkey, Pitaya::Render::Renderer* renderer)
 {

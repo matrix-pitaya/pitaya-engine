@@ -1,15 +1,17 @@
 #pragma once
 
-#include<unordered_map>
+#include<Core/Utils/Type.h>
+#include<eastl/unordered_map.h>
+#include<eastl/vector.h>
+#include<initializer_list>
+#include<mutex>
 #include<optional>
 #include<shared_mutex>
-#include<initializer_list> 
 #include<utility>
-#include<vector>
 
 namespace Pitaya::Core
 {
-    template<typename Key1, typename Key2>
+    template<typename Key1, typename Key2, typename Key1Hash = DefaultHash<Key1>, typename Key2Hash = DefaultHash<Key2>>
     class ThreadSafeBidirectionalMap
     {
     public:
@@ -58,44 +60,24 @@ namespace Pitaya::Core
         }
         inline void BatchInsert(const std::initializer_list<std::pair<Key1, Key2>>& init_list) noexcept
         {
-            std::unique_lock lock(mutex);
-            for (const auto& pair : init_list)
-            {
-                map1[pair.first] = pair.second;
-                map2[pair.second] = pair.first;
-            }
+            BatchInsertForward(init_list);
         }
         inline void BatchInsert(const std::initializer_list<std::pair<Key2, Key1>>& init_list) noexcept
         {
-            std::unique_lock lock(mutex);
-            for (const auto& pair : init_list)
-            {
-                map1[pair.second] = pair.first;
-                map2[pair.first] = pair.second;
-            }
+            BatchInsertReverse(init_list);
         }
-        inline void BatchInsert(const std::vector<std::pair<Key1, Key2>>& pairs) noexcept
+        inline void BatchInsert(const eastl::vector<std::pair<Key1, Key2>>& pairs) noexcept
         {
-            std::unique_lock lock(mutex);
-            for (const auto& pair : pairs)
-            {
-                map1[pair.first] = pair.second;
-                map2[pair.second] = pair.first;
-            }
+            BatchInsertForward(pairs);
         }
-        inline void BatchInsert(const std::vector<std::pair<Key2, Key1>>& pairs) noexcept
+        inline void BatchInsert(const eastl::vector<std::pair<Key2, Key1>>& pairs) noexcept
         {
-            std::unique_lock lock(mutex);
-            for (const auto& pair : pairs)
-            {
-                map1[pair.second] = pair.first;
-                map2[pair.first] = pair.second;
-            }
+            BatchInsertReverse(pairs);
         }
-        inline std::vector<std::pair<Key1, Key2>> GetAllKeyValuePairs() const noexcept
+        inline eastl::vector<std::pair<Key1, Key2>> GetAllKeyValuePairs() const noexcept
         {
             std::shared_lock lock(mutex);
-            std::vector<std::pair<Key1, Key2>> result;
+            eastl::vector<std::pair<Key1, Key2>> result;
             result.reserve(map1.size());
             for (const auto& [k1, k2] : map1)
             {
@@ -103,7 +85,6 @@ namespace Pitaya::Core
             }
             return result;
         }
-
         inline bool Contains(const Key1& k1) const noexcept
         {
             std::shared_lock lock(mutex);
@@ -182,8 +163,29 @@ namespace Pitaya::Core
         }
 
     private:
+        template<typename Pairs>
+        inline void BatchInsertForward(const Pairs& pairs) noexcept
+        {
+            std::unique_lock lock(mutex);
+            for (const auto& pair : pairs)
+            {
+                map1[pair.first] = pair.second;
+                map2[pair.second] = pair.first;
+            }
+        }
+        template<typename Pairs>
+        inline void BatchInsertReverse(const Pairs& pairs) noexcept
+        {
+            std::unique_lock lock(mutex);
+            for (const auto& pair : pairs)
+            {
+                map1[pair.second] = pair.first;
+                map2[pair.first] = pair.second;
+            }
+        }
+    private:
         mutable std::shared_mutex mutex;
-        std::unordered_map<Key1, Key2> map1;
-        std::unordered_map<Key2, Key1> map2;
+        eastl::unordered_map<Key1, Key2, Key1Hash> map1;
+        eastl::unordered_map<Key2, Key1, Key2Hash> map2;
     };
 }

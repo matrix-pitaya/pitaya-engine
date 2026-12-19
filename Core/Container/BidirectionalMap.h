@@ -1,14 +1,15 @@
 #pragma once
 
-#include<unordered_map>
+#include<Core/Utils/Type.h>
+#include<eastl/unordered_map.h>
 #include<cstdint>
+#include<initializer_list>
 #include<optional>
-#include<initializer_list> 
 #include<utility>
 
 namespace Pitaya::Core
 {
-    template<typename Key1, typename Key2>
+    template<typename Key1, typename Key2, typename Key1Hash = DefaultHash<Key1>, typename Key2Hash = DefaultHash<Key2>>
     class BidirectionalMap
     {
     public:
@@ -89,7 +90,7 @@ namespace Pitaya::Core
         }
 
     private:
-        std::unordered_map<Key1, Key2> map1;
-        std::unordered_map<Key2, Key1> map2;
+        eastl::unordered_map<Key1, Key2, Key1Hash> map1;
+        eastl::unordered_map<Key2, Key1, Key2Hash> map2;
     };
 }

@@ -1,24 +1,28 @@
 #pragma once
 
-#include<unordered_map>
-#include<shared_mutex> 
-#include<mutex>        
-#include<utility>      
-#include<type_traits>  
+#include<Core/Utils/Type.h>
+#include<eastl/unordered_map.h>
+#include<functional>
 #include<initializer_list>
+#include<mutex>
 #include<optional>
+#include<shared_mutex>
+#include<utility>
 
 namespace Pitaya::Core
 {
-    template <typename Key, typename Value, typename Hash = std::hash<Key>, typename KeyEqual = std::equal_to<Key>>
+    template <typename Key, typename Value, typename Hash = DefaultHash<Key>, typename KeyEqual = std::equal_to<Key>>
     class ThreadSafeHashMap
     {
     public:
         ThreadSafeHashMap() noexcept = default;
         ~ThreadSafeHashMap() noexcept = default;
-
-        ThreadSafeHashMap(std::initializer_list<typename std::unordered_map<Key, Value, Hash, KeyEqual>::value_type> init)
-            : map(init) {}
+        ThreadSafeHashMap(std::initializer_list<std::pair<const Key, Value>> init)
+        {
+            map.reserve(init.size());
+            for (const auto& [key, value] : init)
+                map.emplace(key, value);
+        }
 
     public:
         ThreadSafeHashMap(const ThreadSafeHashMap&) = delete;
@@ -42,12 +46,11 @@ namespace Pitaya::Core
             std::shared_lock<std::shared_mutex> lock(mutex);
             return map.size() == 0;
         }
-
-        inline std::unordered_map<Key, Value, Hash, KeyEqual> ExtractAll()
+        inline eastl::unordered_map<Key, Value, Hash, KeyEqual> ExtractAll()
         {
             std::unique_lock<std::shared_mutex> lock(mutex);
-            std::unordered_map<Key, Value, Hash, KeyEqual> out;
-            std::swap(out, map);
+            eastl::unordered_map<Key, Value, Hash, KeyEqual> out(0, map.hash_function(), map.key_eq(), map.get_allocator());
+            out.swap(map);
             return out;
         }
         inline bool Emplace(const Key& key, Value value)
@@ -114,7 +117,7 @@ namespace Pitaya::Core
                     std::forward<InsertDecisionCallback>(insertDecisionCallback)(key);
                 if (insertPair.has_value())
                 {
-                    map.emplace(std::move(insertPair.value()));
+                    map.emplace(std::move(insertPair->first), std::move(insertPair->second));
                 }
             }
         }
@@ -136,7 +139,7 @@ namespace Pitaya::Core
         }
 
     private:
-        std::unordered_map<Key, Value, Hash, KeyEqual> map;
-        mutable std::shared_mutex mutex;           
+        mutable std::shared_mutex mutex;
+        eastl::unordered_map<Key, Value, Hash, KeyEqual> map;
     };
 }

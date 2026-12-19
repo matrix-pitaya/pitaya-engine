@@ -1,7 +1,8 @@
 #pragma once
 
+#include<Core/Utils/Type.h>
+#include<eastl/string_view.h>
 #include<cstdint>
-#include<string>
 
 namespace Pitaya::Log
 {
@@ -13,15 +14,21 @@ namespace Pitaya::Log
 		Debug
 	};
 
-	inline std::string_view ToString(LogLevel level) noexcept
+	inline constexpr const char* GetLogLevelName(LogLevel logLevel) noexcept
 	{
-		switch (level)
+		switch (logLevel)
 		{
-			case Pitaya::Log::LogLevel::Info:		return "Info";
-			case Pitaya::Log::LogLevel::Debug:		return "Debug";
-			case Pitaya::Log::LogLevel::Warning:	return "Warning";
-			case Pitaya::Log::LogLevel::Error:		return "Error";
-			default:								return "";
+			case LogLevel::Info:		return "Info";
+			case LogLevel::Warning:		return "Warning";
+			case LogLevel::Error:		return "Error";
+			case LogLevel::Debug:		return "Debug";
+			default:					return "unknwon";
 		}
+	}
+
+	template<Pitaya::Core::StringViewType StringView = eastl::string_view>
+	inline constexpr StringView ToString(LogLevel logLevel) noexcept
+	{
+		return GetLogLevelName(logLevel);
 	}
 }

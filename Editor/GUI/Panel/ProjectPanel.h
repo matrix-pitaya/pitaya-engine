@@ -4,7 +4,13 @@
 #include<Editor/GUI/IconFontCppHeaders/IconsFontAwesome6.h>
 #include<Core/Utils/File.h>
 
+#include<eastl/string_view.h>
+#include<eastl/vector.h>
+#include<algorithm>
+#include<filesystem>
+#include<string>
 #include<unordered_map>
+#include<utility>
 
 namespace Pitaya::Editor
 {
@@ -16,18 +22,19 @@ namespace Pitaya::Editor
         {
             std::filesystem::path path;
             std::string name;
-            bool isDirectory;
-            bool isEmptyDir;
+            std::string pathText;
+            bool isDirectory = false;
+            bool isEmptyDir = false;
         };
         struct DirectoryCache
         {
-            std::vector<FileNode> nodes;
+            eastl::vector<FileNode> nodes;
             std::filesystem::file_time_type lastWriteTime;
             double nextCheckTime = 0.0f;
         };
 
     private:
-        explicit ProjectPanel(std::string_view name = "Project")
+        explicit ProjectPanel(eastl::string_view name = "Project")
             : Panel(name) { }
         ~ProjectPanel() override = default;
 
@@ -87,12 +94,12 @@ namespace Pitaya::Editor
                     if (selectedPath == node.path) { flags |= ImGuiTreeNodeFlags_Selected; }
                     if (node.isEmptyDir) { flags |= ImGuiTreeNodeFlags_Leaf; }
 
-                    ImGuiID nodeID = ImGui::GetID(node.path.string().c_str());
+                    ImGuiID nodeID = ImGui::GetID(node.pathText.c_str());
                     bool isNodeOpen = ImGui::GetStateStorage()->GetInt(nodeID, 0) != 0;
                     const char* icon = isNodeOpen ? ICON_FA_FOLDER_OPEN : ICON_FA_FOLDER;
 
                     ImGui::PushStyleColor(ImGuiCol_Text, ImVec4(0.9f, 0.7f, 0.3f, 1.0f));
-                    bool opened = ImGui::TreeNodeEx(node.path.string().c_str(), flags, "%s", icon);
+                    bool opened = ImGui::TreeNodeEx(node.pathText.c_str(), flags, "%s", icon);
                     ImGui::PopStyleColor();
 
                     ImGui::SameLine();
@@ -116,7 +123,7 @@ namespace Pitaya::Editor
                     if (selectedPath == node.path) { flags |= ImGuiTreeNodeFlags_Selected; }
 
                     ImGui::PushStyleColor(ImGuiCol_Text, ImVec4(0.7f, 0.7f, 0.7f, 1.0f));
-                    ImGui::TreeNodeEx(node.path.string().c_str(), flags, "%s", ICON_FA_FILE);
+                    ImGui::TreeNodeEx(node.pathText.c_str(), flags, "%s", ICON_FA_FILE);
                     ImGui::PopStyleColor();
 
                     ImGui::SameLine();
@@ -144,7 +151,7 @@ namespace Pitaya::Editor
             ImGui::SameLine();
 
             std::filesystem::path relativePath = std::filesystem::relative(currentDirectory, baseDirectory);
-            std::string pathText = (relativePath == ".") ? "Workspace" : relativePath.string();
+            const std::string pathText = (relativePath == ".") ? "Workspace" : relativePath.string();
             ImGui::Text("Path: %s", pathText.c_str());
 
             ImGui::Separator();
@@ -162,7 +169,7 @@ namespace Pitaya::Editor
                 for (const auto& node : nodes)
                 {
                     ImGui::TableNextColumn();
-                    ImGui::PushID(node.path.string().c_str());
+                    ImGui::PushID(node.pathText.c_str());
 
                     ImVec4 iconColor = node.isDirectory ? ImVec4(0.9f, 0.7f, 0.3f, 1.0f) : ImVec4(0.7f, 0.7f, 0.7f, 1.0f);
 
@@ -206,10 +213,9 @@ namespace Pitaya::Editor
         }
 
     private:
-        const std::vector<FileNode>& GetCachedDirectoryNodes(const std::filesystem::path& dirPath)
+        const eastl::vector<FileNode>& GetCachedDirectoryNodes(const std::filesystem::path& dirPath)
         {
-            std::string key = dirPath.string();
-            auto& cache = directoryCache[key]; // 获取或自动创建缓存结构
+            auto& cache = directoryCache[dirPath];
 
             double currentTime = ImGui::GetTime();
             bool needsRebuild = false;
@@ -251,6 +257,7 @@ namespace Pitaya::Editor
                         FileNode node;
                         node.path = entry.path();
                         node.name = node.path.filename().string();
+                        node.pathText = node.path.string();
                         node.isDirectory = entry.is_directory();
                         node.isEmptyDir = true;
 
@@ -266,7 +273,7 @@ namespace Pitaya::Editor
                             }
                             catch (...) {}
                         }
-                        cache.nodes.push_back(node);
+                        cache.nodes.push_back(std::move(node));
                     }
                 }
                 catch (...) {}
@@ -294,6 +301,6 @@ namespace Pitaya::Editor
         std::filesystem::path currentDirectory;     // 当前右侧/下方网格正在浏览的文件夹
         std::filesystem::path selectedPath;         // 当前树状图或被选中的确切目标 (文件或文件夹) 
 
-        std::unordered_map<std::string, DirectoryCache> directoryCache; // 高速缓存池
+        std::unordered_map<std::filesystem::path, DirectoryCache> directoryCache; // 高速缓存池
     };
 }

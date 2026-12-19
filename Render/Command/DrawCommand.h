@@ -3,6 +3,7 @@
 #include<Core/Container/SlotMap.h>
 #include<Graphic/Common/GraphicResource.h>
 
+#include<eastl/vector.h>
 #include<glm.hpp>
 
 namespace Pitaya::Asset { struct Material; }
@@ -22,7 +23,7 @@ namespace Pitaya::Render
 		uint32_t BaseVertex = 0;
 
 		glm::mat4 ModelMatrix;
-		const std::vector<glm::mat4>* BoneInverseMatrices = nullptr;
+		const eastl::vector<glm::mat4>* BoneInverseMatrices = nullptr;
 		const Pitaya::Asset::Material* MaterialPtr = nullptr;
 
 	    bool DepthTest = true;

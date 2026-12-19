@@ -1,8 +1,9 @@
 #pragma once
 
+#include<eastl/functional.h>
+#include<functional>
 #include<cstdint>
 #include<atomic>
-#include<functional>
 
 namespace Pitaya::Core
 {
@@ -42,7 +43,7 @@ namespace Pitaya::Core
         [[nodiscard]]
         static UID Next() noexcept
         { 
-            static std::atomic<uint64_t> uid = 1;
+            static std::atomic<uint64_t> uid{1};
             return UID(uid.fetch_add(1, std::memory_order_relaxed));
         }
 
@@ -56,14 +57,20 @@ namespace Pitaya::Core
     inline constexpr const UID UID::Invalid = UID(0);
 }
 
-namespace std 
+namespace std
 {
     template <>
     struct hash<::Pitaya::Core::UID>
     {
         size_t operator()(const ::Pitaya::Core::UID& uid) const noexcept
         {
-            return std::hash<uint64_t>{}(uid);
+            return static_cast<size_t>(static_cast<uint64_t>(uid));
         }
     };
+}
+
+namespace eastl
+{
+    template <>
+    struct hash<Pitaya::Core::UID> : std::hash<Pitaya::Core::UID> {};
 }

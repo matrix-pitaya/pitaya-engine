@@ -8,6 +8,7 @@
 #include<Window/Common/Platform.h>
 #include<Window/Frontend/Window.h>
 
+#include<array>
 #include<glm.hpp>
 
 namespace Pitaya::Window
@@ -68,11 +69,11 @@ namespace Pitaya::Window
 	public:
 		inline Pitaya::Input::KeyCode ToKeyCode(int key) const noexcept
 		{
-			return (key < 0 || key >= 512) ? static_cast<Pitaya::Input::KeyCode>(Pitaya::Input::KeyCodeCount) : map[key];
+			return (key < 0 || static_cast<size_t>(key) >= map.size()) ? Pitaya::Input::KeyCode::Invalid : map[key];
 		}
 
 	private:
-		Pitaya::Input::KeyCode map[512] = {};
+		std::array<Pitaya::Input::KeyCode, 512> map = {};
 		Pitaya::Core::Storage<sizeof(void*)> backendStorage;
 		bool isInitialized = false;
 	};

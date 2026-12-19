@@ -56,7 +56,7 @@ namespace Pitaya::Engine
 
             void* entry = resolve(tag, target);
             if (!entry)
-                throw std::runtime_error(std::string("Failed to resolve module or function table for tag: ") + ToString(tag));
+                throw std::runtime_error(std::string("Failed to resolve module or function table for tag: ") + GetModuleTagName(tag));
 
             return entry;
         }

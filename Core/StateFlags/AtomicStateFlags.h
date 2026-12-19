@@ -2,6 +2,7 @@
 
 #include<Core/Utils/StateFlags.h>
 
+#include<utility>
 #include<atomic>
 #include<type_traits>
 #include<cstdint>
@@ -109,6 +110,6 @@ namespace Pitaya::Core
         }
 
 	private:
-		std::atomic<std::underlying_type_t<TEnum>> atomicState = 0;
+		std::atomic<std::underlying_type_t<TEnum>> atomicState{0};
 	};
 }

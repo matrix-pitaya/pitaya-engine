@@ -12,8 +12,10 @@
 #include<Asset/Common/Mesh.h>
 #include<Asset/Common/TextureUsage.h>
 
+#include<array>
+#include<eastl/vector.h>
 #include<glm.hpp>
-#include<variant>
+#include<string>
 
 namespace Pitaya::Import
 {
@@ -25,18 +27,18 @@ namespace Pitaya::Import
 		bool IsGenerateMipmap = true;
 		bool isNearest = false;
 		Pitaya::Asset::TextureUsage Usage = Pitaya::Asset::TextureUsage::Color;
-		std::vector<uint8_t> Data; //STB加载的像素数据
+		eastl::vector<uint8_t> Data; //STB加载的像素数据
 		Pitaya::Core::GUID GUID;
 	};
 	struct TextureCubemapImportResult
 	{
-		int Width[6] = {};
-		int Height[6] = {};
-		int Channels[6] = {};
+		std::array<int, 6> Width = {};
+		std::array<int, 6> Height = {};
+		std::array<int, 6> Channels = {};
 		bool IsGenerateMipmap = true;
 		bool isNearest = false;
 		Pitaya::Asset::TextureUsage Usage = Pitaya::Asset::TextureUsage::Color;
-		std::vector<uint8_t> Data[6] = {}; //STB加载的像素数据
+		std::array<eastl::vector<uint8_t>, 6> Data = {}; //STB加载的像素数据
 		Pitaya::Core::GUID GUID;
 	};
 
@@ -76,9 +78,9 @@ namespace Pitaya::Import
 		Pitaya::Graphic::MeshType Type = Pitaya::Graphic::MeshType::Unknwon;
 
 		uint32_t SubMeshCount = 0;
-		std::vector<SubMeshPreloadResult> SubMeshPreloadResults;
-		std::vector<Pitaya::Core::GUID> MaterialGUIDs;
-		std::vector<MeshNodeInfo> MeshNodeInfos;
+		eastl::vector<SubMeshPreloadResult> SubMeshPreloadResults;
+		eastl::vector<Pitaya::Core::GUID> MaterialGUIDs;
+		eastl::vector<MeshNodeInfo> MeshNodeInfos;
 
 		uint32_t TotalVertexCount = 0;
 		uint32_t TotalIndexCount = 0;
@@ -86,25 +88,25 @@ namespace Pitaya::Import
 	struct StaticMeshImportResult
 	{
 		Pitaya::Core::GUID GUID;
-		std::vector<float> Vertices;							//顶点数据 VertexBuffer
-		std::vector<uint32_t> Indices;							//索引数据 IndexBuffer
+		eastl::vector<float> Vertices;							//顶点数据 VertexBuffer
+		eastl::vector<uint32_t> Indices;							//索引数据 IndexBuffer
 		Pitaya::Graphic::BufferLayout VertexLayout;					//顶点布局 VertexBuffer::SetLayout
-		std::vector<Pitaya::Asset::Mesh::SubMesh> SubMeshs;
-		std::vector<Pitaya::Core::GUID> MaterialGUIDs;
+		eastl::vector<Pitaya::Asset::Mesh::SubMesh> SubMeshs;
+		eastl::vector<Pitaya::Core::GUID> MaterialGUIDs;
 		Pitaya::Core::AABB BoundingBox;
 		bool IsValid = false;
 	};
 	struct SkinnedMeshImportResult
 	{
 		Pitaya::Core::GUID GUID;
-		std::vector<float> Vertices;
-		std::vector<uint32_t> Indices;
+		eastl::vector<float> Vertices;
+		eastl::vector<uint32_t> Indices;
 		Pitaya::Graphic::BufferLayout VertexLayout;
-		std::vector<Pitaya::Asset::Mesh::SubMesh> SubMeshs;
-		std::vector<Pitaya::Core::GUID> MaterialGUIDs;
+		eastl::vector<Pitaya::Asset::Mesh::SubMesh> SubMeshs;
+		eastl::vector<Pitaya::Core::GUID> MaterialGUIDs;
 		Pitaya::Core::AABB BoundingBox;
 		uint32_t BoneCount = 0;						
-		std::vector<glm::mat4> BoneInverseMatrices;	
+		eastl::vector<glm::mat4> BoneInverseMatrices;
 		bool IsValid = false;
 	};
 
@@ -112,7 +114,7 @@ namespace Pitaya::Import
 	{
 		int Width = 0;
 		int Height = 0;
-		std::vector<float> Data;
+		eastl::vector<float> Data;
 		Pitaya::Core::GUID GUID;
 	};
 

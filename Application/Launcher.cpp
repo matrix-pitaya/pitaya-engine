@@ -6,6 +6,7 @@
 #include<Core/Utils/Memory.h>
 #include<Core/Utils/System.h>
 
+#include<string>
 #include<mimalloc.h>
 #include<exception>
 #include<stdexcept>
@@ -139,7 +140,7 @@ namespace
                 std::string msg = std::string(exName) + "\n\n" + "Crash dump: " + dumpPath.string();
                 Pitaya::Core::PopMessageBox("Fatal Error", msg.c_str());
                 Pitaya::Core::GenerateFile(Pitaya::Core::GetWorkspace(), "memory.profile",
-                    "Pitaya Engine Memory Analysis File", Pitaya::Core::GetMemoryState().c_str());
+                    "Pitaya Engine Memory Analysis File", Pitaya::Core::ReadMemoryState<eastl::string>().c_str());
                 SafeTerminateInSEH();
                 DetachEditorEnvironment();
                 return EXCEPTION_EXECUTE_HANDLER;
@@ -196,7 +197,7 @@ namespace
 
         //Mono Check
         //{
-        //	const constexpr std::string_view CheckList[] =
+        //	const constexpr eastl::string_view CheckList[] =
         //	{
         //		"bin/mono-2.0-sgen.dll",
         //		"lib/mono/4.5/mscorlib.dll",	
@@ -207,7 +208,7 @@ namespace
         //	};
         //
         //	const std::filesystem::path folder = Pitaya::Core::GetExecutableDirectory() / "mono";
-        //	for (const std::string_view fileName : CheckList)
+        //	for (const eastl::string_view fileName : CheckList)
         //	{
         //		if (fileName.empty()) { continue; }
         //		std::filesystem::path absPath = folder / fileName;
@@ -222,7 +223,7 @@ namespace
     void GenerateMemoryProfile()
     {
         Pitaya::Core::GenerateFile(Pitaya::Core::GetWorkspace(), "memory.profile",
-            "Pitaya Engine Memory Analysis File", Pitaya::Core::GetMemoryState().c_str());
+            "Pitaya Engine Memory Analysis File", Pitaya::Core::ReadMemoryState<eastl::string>().c_str());
 	}
     void PopMessageBox(const char* title, const char* message)
     {

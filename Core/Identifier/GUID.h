@@ -1,8 +1,16 @@
 #pragma once
 
-#include<string>
+#include<Core/Utils/String.h>
+#include<Core/Utils/Type.h>
+#include<eastl/functional.h>
+#include<array>
+#include<cstddef>
+#include<cstdio>
 #include<cstdint>
+#include<cstring>
+#include<functional>
 #include<stdexcept>
+#include<string>
 
 #if defined(PITAYA_PLATFORM_WINDOWS)
 #define NOMINMAX
@@ -14,8 +22,9 @@ namespace Pitaya::Core
 	struct GUID
 	{
 		constexpr GUID() = default;
-		constexpr GUID(std::string_view strview)
+		constexpr GUID(const StringSource auto& text)
 		{
+			const auto strview = ToStringView(text);
 			constexpr auto HexToByte = [](char c) constexpr -> std::byte
 				{
 					if (c >= '0' && c <= '9') { return static_cast<std::byte>(c - '0'); }
@@ -84,20 +93,26 @@ namespace Pitaya::Core
 		{
 			return value[index == 0 ? 0 : 1];
 		}
-		inline std::string ToString() const noexcept
+		template<StringType String = eastl::string>
+		inline String ToString() const noexcept
+		{
+			char buffer[37] = {};
+			WriteString(buffer);
+			return buffer;
+		}
+
+	private:
+		inline void WriteString(char (&buffer)[37]) const noexcept
 		{
 			uint64_t value[2] = {};
 			value[0] = this->value[0];
 			value[1] = this->value[1];
 
-			char buf[37] = {};
 			const std::byte* p = reinterpret_cast<const std::byte*>(value);
 
-			std::snprintf(buf, sizeof(buf),
+			std::snprintf(buffer, sizeof(buffer),
 				"%02x%02x%02x%02x-%02x%02x-%02x%02x-%02x%02x-%02x%02x%02x%02x%02x%02x",
 				p[0], p[1], p[2], p[3], p[4], p[5], p[6], p[7], p[8], p[9], p[10], p[11], p[12], p[13], p[14], p[15]);
-
-			return buf;
 		}
 
 	public:
@@ -108,27 +123,34 @@ namespace Pitaya::Core
 			::GUID winGuid;
 			if (::CoCreateGuid(&winGuid) == S_OK)
 			{
-				std::memcpy(&result, &winGuid, sizeof(GUID));
+				static_assert(sizeof(result.value) == sizeof(winGuid));
+				std::memcpy(result.value.data(), &winGuid, sizeof(winGuid));
 			}
 #endif
 			return result;
 		}
 
 	private:
-		uint64_t value[2] = {};
+		std::array<uint64_t, 2> value = {};
 	};
 }
 
-namespace std 
+namespace std
 {
 	template<> 
 	struct hash<Pitaya::Core::GUID>
 	{
 		size_t operator()(const Pitaya::Core::GUID& guid) const noexcept
 		{
-			auto h1 = std::hash<uint64_t>{}(guid[1]);
-			auto h2 = std::hash<uint64_t>{}(guid[0]);
+			const auto h1 = static_cast<size_t>(guid[1]);
+			const auto h2 = static_cast<size_t>(guid[0]);
 			return h1 ^ (h2 + 0x9e3779b9 + (h1 << 6) + (h1 >> 2));
 		}
 	};
+}
+
+namespace eastl
+{
+	template<>
+	struct hash<Pitaya::Core::GUID> : std::hash<Pitaya::Core::GUID> {};
 }

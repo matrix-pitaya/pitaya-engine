@@ -2,6 +2,9 @@
 
 #include<Editor/GUI/Panel/Panel.h>
 
+#include<eastl/string_view.h>
+#include<array>
+
 namespace Pitaya::Editor
 {
     class PreferencesPanel final : public Panel
@@ -17,7 +20,7 @@ namespace Pitaya::Editor
         };
 
     private:
-        explicit PreferencesPanel(std::string_view name = "Preferences")
+        explicit PreferencesPanel(eastl::string_view name = "Preferences")
             : Panel(name) {}
         ~PreferencesPanel() override = default;
 
@@ -145,7 +148,7 @@ namespace Pitaya::Editor
             ImGui::Separator();
             ImGui::Spacing();
 
-            ImGui::DragFloat3("Gravity", m_DefaultGravity, 0.1f);
+            ImGui::DragFloat3("Gravity", m_DefaultGravity.data(), 0.1f);
         }
 
     private:
@@ -156,6 +159,6 @@ namespace Pitaya::Editor
         int   m_AutoSaveInterval = 5; // 分钟
         int   m_CurrentTheme = 0;     // 0: Dark, 1: Light
         int   m_ExternalScriptEditor = 0; // 0: VS, 1: VS Code, 2: Rider
-        float m_DefaultGravity[3] = { 0.0f, -9.81f, 0.0f };
+        std::array<float, 3> m_DefaultGravity = { 0.0f, -9.81f, 0.0f };
     };
 }

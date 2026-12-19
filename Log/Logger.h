@@ -5,14 +5,17 @@
 #include<Log/Common/LogLevel.h>
 #include<Context/Common/Module.h>
 
+#include<eastl/vector.h>
+#include<eastl/string_view.h>
+
+#include<array>
+#include<atomic>
 #include<fstream>
 #include<sstream>
-#include<string>
 #include<chrono>
 #include<iomanip>
 #include<mutex>
 #include<condition_variable>
-#include<atomic>
 #include<filesystem>
 #include<ctime>
 #include<cstddef>
@@ -53,7 +56,7 @@ namespace Pitaya::Log
 		struct [[deprecated("Use Byte Stream")]] LogMessage
 		{
 			time_t time;
-			char message[1024];
+			std::array<char, 1024> message;
 			Pitaya::Core::Thread::Identifier thread;
 			Pitaya::Log::LogLevel level;
 		};
@@ -73,7 +76,7 @@ namespace Pitaya::Log
 		void Release();
 
 	public:
-		void Write(Pitaya::Log::LogLevel level, std::string_view message);
+		void Write(Pitaya::Log::LogLevel level, eastl::string_view message);
 
 	private:
 		inline static void BootstrapLogThread(void* log, void*)
@@ -83,16 +86,16 @@ namespace Pitaya::Log
 		void LogThread();
 
 	private:
-		void ParseBuffer(const std::vector<std::byte>& buffer);
+		void ParseBuffer(const eastl::vector<std::byte>& buffer);
 		void Flush();
 
 	private:
 		std::ofstream ofs;
 		std::mutex mutex;
-		std::vector<std::byte> front;
-		std::vector<std::byte> back;
 		std::condition_variable cond;
-		std::atomic<bool> isRunning = false;
+		std::atomic<bool> isRunning{ false };
+		eastl::vector<std::byte> front;
+		eastl::vector<std::byte> back;
 		Pitaya::Core::Thread::Identifier logThread;
 		uint32_t frontMessageCount = 0;
 

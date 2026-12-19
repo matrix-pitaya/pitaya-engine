@@ -4,6 +4,7 @@
 #include<Core/Asset/AssetRef.h>
 #include<Asset/Common/RenderTarget.h>
 #include<Asset/Common/FuncTable.h>
+#include<eastl/string_view.h>
 
 namespace Pitaya::Editor
 {
@@ -11,7 +12,7 @@ namespace Pitaya::Editor
     {
         friend class Pitaya::Editor::GUI;
     protected:
-        explicit ViewportPanel(std::string_view name = "Viewport")
+        explicit ViewportPanel(eastl::string_view name = "Viewport")
             : Panel(name) { }
         ~ViewportPanel() override = default;
 

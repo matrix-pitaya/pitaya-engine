@@ -3,7 +3,8 @@
 #include<Editor/GUI/ImGui/imgui.h>
 #include<Editor/GUI/ImGui/imgui_internal.h>
 
-#include<string>
+#include<eastl/string.h>
+#include<eastl/string_view.h>
 
 namespace Pitaya::Editor
 {
@@ -12,8 +13,8 @@ namespace Pitaya::Editor
 	{
         friend class Pitaya::Editor::GUI;
     protected:
-        explicit Panel(std::string_view name)
-            : name(name) {}
+        explicit Panel(eastl::string_view name)
+            : name(name.empty() ? "" : name.data(), name.size()) {}
         virtual ~Panel() = default;
 
     public:
@@ -75,7 +76,7 @@ namespace Pitaya::Editor
         {
             return isVisable;
         }
-        inline std::string_view GetName() const noexcept
+        inline eastl::string_view GetName() const noexcept
         {
             return name;
         }
@@ -91,7 +92,7 @@ namespace Pitaya::Editor
         }
 
     protected:
-        std::string name;
+        eastl::string name;
         bool isOpen = true;
         bool isFocused = false;
         bool isHovered = false;

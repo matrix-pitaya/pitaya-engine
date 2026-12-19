@@ -1,7 +1,8 @@
 #pragma once
 
+#include<Core/Utils/Type.h>
+#include<eastl/string_view.h>
 #include<cstdint>
-#include<string_view>
 
 namespace Pitaya::Render
 {
@@ -17,17 +18,22 @@ namespace Pitaya::Render
 		All           = 0xFFFFFFFF
 	};
 
-	inline std::string_view ToString(RenderLayer layer) noexcept
+	inline constexpr const char* GetRenderLayerName(RenderLayer renderLayer) noexcept
 	{
-		switch (layer)
+		switch (renderLayer)
 		{
-			case RenderLayer::Empty:        return "Empty";
-			case RenderLayer::Default:      return "Default";
-			case RenderLayer::Transparent:  return "Transparent";
-			case RenderLayer::UI:           return "UI";
-			case RenderLayer::EditorOnly:   return "Editor Only";
-			case RenderLayer::All:          return "All";
-			default:                        return "Unknown";
+			case RenderLayer::Empty:			return "Empty";
+			case RenderLayer::Default:			return "Default";
+			case RenderLayer::Transparent:		return "Transparent";
+			case RenderLayer::UI:				return "UI";
+			case RenderLayer::EditorOnly:	    return "EditorOnly";
+			case RenderLayer::All:				return "All";
+			default:							return "unknwon";
 		}
+	}
+	template<Pitaya::Core::StringViewType StringView = eastl::string_view>
+	inline constexpr StringView ToString(RenderLayer renderLayer) noexcept
+	{
+		return GetRenderLayerName(renderLayer);
 	}
 }

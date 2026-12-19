@@ -1,11 +1,11 @@
 #pragma once
 
+#include<eastl/vector.h>
 #include<cstdint>
-#include<vector>
 #include<limits>
+#include<mutex>
+#include<shared_mutex>
 #include<utility>
-#include<shared_mutex> 
-#include<mutex> 
 
 namespace Pitaya::Core
 {
@@ -67,7 +67,6 @@ namespace Pitaya::Core
         ThreadSafeSlotMap& operator=(ThreadSafeSlotMap&& other) = delete;
 
     public:
-        //[Main] 申请Slot槽位 (写操作：由 vector 扩容风险，必须独占)
         inline Handle Alloc()
         {
             std::unique_lock<std::shared_mutex> lock(_mutex);
@@ -84,7 +83,6 @@ namespace Pitaya::Core
             }
             return Handle(index, slots[index].Generation);
         }
-        //[Render] 向Slot槽填充实际数据 (写操作：需修改 slot 内容，必须独占)
         template<typename... Args>
         inline bool Construct(Handle handle, Args&&... args)
         {
@@ -110,7 +108,6 @@ namespace Pitaya::Core
                 return false;
             }
         }
-        //[Render] 向Slot槽填充实际数据 (写操作：需修改 slot 内容，必须独占)
         bool Attach(Handle handle, Item* ptr)
         {
             std::unique_lock<std::shared_mutex> lock(_mutex);
@@ -121,7 +118,6 @@ namespace Pitaya::Core
             slot.Instance = ptr;
             return true;
         }
-        //[Render] 移除Slot槽的资源 (写操作：需修改 slot/freeIndices，必须独占)
         inline bool Remove(Handle handle) noexcept
         {
             std::unique_lock<std::shared_mutex> lock(_mutex);
@@ -137,12 +133,10 @@ namespace Pitaya::Core
             freeIndices.push_back(handle.index);
             return true;
         }
-        //[Render] 清空全部Slot槽资源
         inline void Clear() noexcept
         {
             std::unique_lock<std::shared_mutex> lock(_mutex);
 
-            //析构对象并增加代数
             for (auto& slot : slots)
             {
                 if (slot.Instance)
@@ -153,7 +147,6 @@ namespace Pitaya::Core
                 slot.Generation++;
             }
 
-            //重建空闲链表
             freeIndices.clear();
             freeIndices.reserve(slots.size());
 
@@ -163,7 +156,6 @@ namespace Pitaya::Core
                 freeIndices.push_back(static_cast<uint32_t>(--i));
             }
         }
-        //[Main] 获取Handle句柄对应的槽数据 (读操作：允许多线程并发读)
         inline Item* Get(Handle handle) const noexcept
         {
             std::shared_lock<std::shared_mutex> lock(_mutex);
@@ -173,7 +165,6 @@ namespace Pitaya::Core
             if (slot.Generation != handle.generation) { return nullptr; }
             return slot.Instance;
         }
-        //[Main] 检查handle句柄是否有效 (读操作)
         inline bool IsValid(Handle handle) const noexcept
         {
             std::shared_lock<std::shared_mutex> lock(_mutex);
@@ -182,14 +173,12 @@ namespace Pitaya::Core
             const Slot& slot = slots[handle.index];
             return slot.Generation == handle.generation && slot.Instance != nullptr;
         }
-        //[Main/Render] (读操作)
         inline bool IsReserved(Handle handle) const noexcept
         {
             std::shared_lock<std::shared_mutex> lock(_mutex);
             if (handle.index >= slots.size()) { return false; }
             return slots[handle.index].Generation == handle.generation;
         }
-        //[Main/Render] (读操作)
         inline size_t Size() const noexcept
         {
             std::shared_lock<std::shared_mutex> lock(_mutex);
@@ -197,8 +186,8 @@ namespace Pitaya::Core
         }
 
     private:
-        std::vector<Slot> slots;
-        std::vector<uint32_t> freeIndices;
+        eastl::vector<Slot> slots;
+        eastl::vector<uint32_t> freeIndices;
         mutable std::shared_mutex _mutex;
     };
 

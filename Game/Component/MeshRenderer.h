@@ -6,6 +6,7 @@
 #include<Asset/Common/Material.h>
 #include<Asset/Common/Mesh.h>
 #include<Render/Common/RenderLayer.h>
+#include<eastl/vector.h>
 
 namespace Pitaya::Game
 {
@@ -20,9 +21,9 @@ namespace Pitaya::Game
 		{
 			return mesh;
 		}
-		inline const std::vector<Pitaya::Core::AssetRef<Pitaya::Asset::Material>>& GetMaterials() const noexcept
+		inline const eastl::vector<Pitaya::Core::AssetRef<Pitaya::Asset::Material>>& GetMaterials() const noexcept
 		{
-			static const std::vector<Pitaya::Core::AssetRef<Pitaya::Asset::Material>> Empty;
+			static const eastl::vector<Pitaya::Core::AssetRef<Pitaya::Asset::Material>> Empty;
 			return mesh.IsReady() ? mesh->Materials : Empty;
 		}
 		inline Pitaya::Render::RenderLayer GetLayerMask() const noexcept

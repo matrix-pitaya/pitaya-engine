@@ -7,7 +7,7 @@ bool Pitaya::Import::ShaderImporter::Import(Pitaya::Core::GUID guid, const std::
 {
 	if (vertexPath.empty() || fragmentPath.empty())
 	{
-		Pitaya::Log::Error(guid.ToString() + "shader vertex | fragment path is empty in folder:" + folder.string());
+		Pitaya::Log::Error("{}shader vertex | fragment path is empty in folder:{}", guid.ToString(), folder.string());
 		return false;
 	}
 
@@ -30,7 +30,7 @@ bool Pitaya::Import::ShaderImporter::Import(Pitaya::Core::GUID guid, const std::
 {
 	if (vertexPath.empty() || fragmentPath.empty() || geometryPath.empty())
 	{
-		Pitaya::Log::Error(guid.ToString() + "shader vertex | fragment | geometry path is empty in folder:" + folder.string());
+		Pitaya::Log::Error("{}shader vertex | fragment | geometry path is empty in folder:{}", guid.ToString(), folder.string());
 		return false;
 	}
 

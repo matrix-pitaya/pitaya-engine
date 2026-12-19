@@ -56,16 +56,18 @@
 
 #include<Application/Built-in.h>
 
+#include<memory>
 #include<array>
-#include<algorithm>
 #include<atomic>
+#include<numeric>
+#include<type_traits>
+#include<utility>
+#include<eastl/vector.h>
+#include<algorithm>
 #include<condition_variable>
 #include<mutex>
-#include<vector>
 #include<functional>
-#include<numeric>
 #include<optional>
-#include<memory>
 #include<cstddef>
 #include<future>
 #include<filesystem>
@@ -148,7 +150,7 @@ namespace Pitaya::Render
             struct RenderTarget
             {
                 Pitaya::Core::SlotMap<Pitaya::Graphic::FrameBuffer>::Handle SceneFrameBufferHandle;
-                Pitaya::Core::SlotMap<Pitaya::Graphic::FrameBuffer>::Handle PingPongFrameBufferHandles[2] = { };
+                std::array<Pitaya::Core::SlotMap<Pitaya::Graphic::FrameBuffer>::Handle, 2> PingPongFrameBufferHandles = {};
                 Pitaya::Core::SlotMap<Pitaya::Graphic::FrameBuffer>::Handle FinalFrameBufferHandle;
             } MainDisplayRenderTarget;
             //Shadow
@@ -359,13 +361,13 @@ namespace Pitaya::Render
         public:
             struct Buffer
             {
-                std::vector<std::byte> CommandBuffer;
-                std::vector<InstanceInfo> InstanceInfo;
-                std::vector<glm::mat4> BoneMatrices;
-                std::vector<std::byte> MaterialParams;
-                std::vector<uint32_t> MaterialTexturePatches;
-                std::vector<LightInfo> Lights;
-                std::vector<std::byte> ShadowSSBOData;
+                eastl::vector<std::byte> CommandBuffer;
+                eastl::vector<InstanceInfo> InstanceInfo;
+                eastl::vector<glm::mat4> BoneMatrices;
+                eastl::vector<std::byte> MaterialParams;
+                eastl::vector<uint32_t> MaterialTexturePatches;
+                eastl::vector<LightInfo> Lights;
+                eastl::vector<std::byte> ShadowSSBOData;
                 SceneInfoSetup SceneInfoSetup;
                 uint32_t RequiredCSMLayers = 0;
                 uint32_t RequiredSpotLayers = 0;
@@ -525,30 +527,32 @@ namespace Pitaya::Render
                     skinnedPass.emplace_back(std::move(cmd));
                 }
             }
-            inline void CompilePass(const Pitaya::Render::Renderer const* renderer)
+            inline void CompilePass(const Pitaya::Render::Renderer* renderer, bool sortByKey)
             {
                 uint32_t beforeBatch = skinnedPass.size() + staticPass.size();
                 if (beforeBatch == 0) { return; }
 
                 uint32_t currentMaterialOffset = 0;
                 auto ProcessQueue =
-                    [&](std::vector<DrawCommand>& currentPass) -> uint32_t
+                    [&](eastl::vector<DrawCommand>& currentPass) -> uint32_t
                     {
                         if (currentPass.empty()) { return 0; }
 
-                        static std::vector<uint32_t> sortedIndices;
-                        uint32_t drawCommandCount = currentPass.size();
-                        sortedIndices.resize(drawCommandCount);
-                        std::iota(sortedIndices.begin(), sortedIndices.end(), 0);
-                        std::sort(sortedIndices.begin(), sortedIndices.end(),
-                            [&](uint32_t a, uint32_t b) { return currentPass[a].SortKey < currentPass[b].SortKey; });
+                        static eastl::vector<uint32_t> sortedIndices;
+                        if (sortByKey)
+                        {
+                            sortedIndices.resize(currentPass.size());
+                            std::iota(sortedIndices.begin(), sortedIndices.end(), 0u);
+                            std::sort(sortedIndices.begin(), sortedIndices.end(),
+                                [&](uint32_t a, uint32_t b) { return currentPass[a].SortKey < currentPass[b].SortKey; });
+                        }
 
                         bool isBatching = false;
                         uint32_t drawtimes = 0;
                         InstancedDrawCommand currentBatch;
-                        for (uint32_t idx : sortedIndices)
+                        for (size_t i = 0; i < currentPass.size(); ++i)
                         {
-                            const auto& cmd = currentPass[idx];
+                            const auto& cmd = currentPass[sortByKey ? sortedIndices[i] : i];
                             bool canBatch = isBatching &&
                                 cmd.VertexArrayHandle == currentBatch.VertexArrayHandle &&
                                 cmd.BaseIndex == currentBatch.BaseIndex &&
@@ -627,10 +631,11 @@ namespace Pitaya::Render
                                 size_t paddingBones = MaxBonesPerInstance - bonesToCopy;
                                 if (bonesToCopy > 0)
                                 {
+                                    const auto* boneMatrices = cmd.BoneInverseMatrices->data();
                                     buffers[writeIndex].BoneMatrices.insert(
                                         buffers[writeIndex].BoneMatrices.end(),
-                                        cmd.BoneInverseMatrices->begin(),
-                                        cmd.BoneInverseMatrices->begin() + bonesToCopy);
+                                        boneMatrices,
+                                        boneMatrices + bonesToCopy);
                                 }
                                 if (paddingBones > 0)
                                 {
@@ -687,9 +692,9 @@ namespace Pitaya::Render
 
         private:
             uint32_t writeIndex = 0;
-            std::array<Buffer, 2> buffers;	// [writeIndex] = 主线程写入, [1-writeIndex] = 渲染线程读取
-            std::vector<DrawCommand> skinnedPass;
-            std::vector<DrawCommand> staticPass;		
+            std::array<Buffer, 2> buffers;	// [writeIndex] = main thread write, [1-writeIndex] = render thread read
+            eastl::vector<DrawCommand> skinnedPass;
+            eastl::vector<DrawCommand> staticPass;
         };
 
     private:
@@ -724,7 +729,10 @@ namespace Pitaya::Render
         inline void Release()
         {
             // terminate render thread
-            isRunning.store(false, std::memory_order_release);
+            {
+                std::lock_guard lock(mutex);
+                isRunning.store(false, std::memory_order_release);
+            }
             cond.notify_one();
             Pitaya::Thread::UnregisterThread(renderThread);
 
@@ -841,7 +849,7 @@ namespace Pitaya::Render
                 auto& shadowData = renderPacket.GetWriteBuffer().ShadowSSBOData;
                 shadowData.resize(totalSize);
 
-                Pitaya::Render::ShadowSSBOHeader header;
+                Pitaya::Render::ShadowSSBOHeader header{};
                 header.DirectionalLightCount = setup.DirCount;
                 header.SpotLightCount = setup.SpotCount;
                 header.PointLightCount = setup.PointCount;
@@ -855,17 +863,12 @@ namespace Pitaya::Render
                     std::memcpy(shadowData.data() + headerSize, setup.CascadeSplits.data(), splitsSize);
                 }
 
-                if (slicesSize > 0)
+                auto* sliceData = shadowData.data() + headerSize + splitsSize;
+                for (const auto& slice : setup.Slices)
                 {
-                    std::vector<Pitaya::Render::ShadowSliceGPU> gpuSlices(setup.Slices.size());
-                    for (size_t i = 0; i < setup.Slices.size(); ++i)
-                    {
-                        gpuSlices[i].MatrixOffset = setup.Slices[i].MatrixOffset;
-                        gpuSlices[i].LayerOffset = setup.Slices[i].LayerOffset;
-                        gpuSlices[i].LightType = setup.Slices[i].LightType;
-                        gpuSlices[i]._pad0 = 0;
-                    }
-                    std::memcpy(shadowData.data() + headerSize + splitsSize, gpuSlices.data(), slicesSize);
+                    const Pitaya::Render::ShadowSliceGPU gpuSlice{ slice.MatrixOffset, slice.LayerOffset, slice.LightType, 0 };
+                    std::memcpy(sliceData, &gpuSlice, sizeof(gpuSlice));
+                    sliceData += sizeof(gpuSlice);
                 }
 
                 if (matricesSize > 0)
@@ -919,7 +922,8 @@ namespace Pitaya::Render
         }
         inline void EndShadowPass(Pitaya::Core::PassKey<RenderPipeline>)
         {
-            renderPacket.CompilePass(this);
+            // Shadow draws all have the same sort key.
+            renderPacket.CompilePass(this, false);
         }
         inline void BeginPass(Pitaya::Core::PassKey<RenderPipeline>, const RenderPass& pass)
         {
@@ -1062,7 +1066,7 @@ namespace Pitaya::Render
         }
         inline void EndPass(Pitaya::Core::PassKey<RenderPipeline>)
         {
-            renderPacket.CompilePass(this);
+            renderPacket.CompilePass(this, true);
         }
         inline void SubmitPostProcess(Pitaya::Core::PassKey<RenderPipeline>, const RenderPass& pass)
         {
@@ -1122,7 +1126,7 @@ namespace Pitaya::Render
                 pingpongIndex = 1 - pingpongIndex;
                 firstPass = false;
 
-                Pitaya::Core::Print(Pitaya::Core::Color::Purple, "Post Process Submitted: %s", Pitaya::Render::ToString(currentStep.Type).data());
+                Pitaya::Core::Print(Pitaya::Core::Color::Purple, "Post Process Submitted: %s", Pitaya::Render::GetPostProcessTypeName(currentStep.Type));
             }
 
             // Bypass 若无后处理 则直接将源 FBO Blit 到最终 FBO
@@ -1176,7 +1180,7 @@ namespace Pitaya::Render
     private:
         std::mutex mutex;
         std::condition_variable cond;
-        std::atomic<bool> isRunning = false;
+        std::atomic<bool> isRunning { false };
         Pitaya::Core::Thread::Identifier renderThread;
         Pitaya::Core::Storage<sizeof(void*)> backendStorage;
         Pitaya::Render::Renderer::RenderKit renderKit;

@@ -7,7 +7,7 @@
 #include<Graphic/Common/MeshType.h>
 #include<Asset/Common/Material.h>
 
-#include<vector>
+#include<eastl/vector.h>
 #include<glm.hpp>
 
 namespace Pitaya::Asset
@@ -24,15 +24,15 @@ namespace Pitaya::Asset
 		};
 
 		Pitaya::Core::SlotMap<Pitaya::Graphic::VertexArray>::Handle VertexArrayHandle;
-		std::vector<SubMesh> SubMeshs;
+		eastl::vector<SubMesh> SubMeshs;
 		Pitaya::Core::AABB BoundingBox;
 
-		std::vector<Pitaya::Core::AssetRef<Pitaya::Asset::Material>> Materials;
+		eastl::vector<Pitaya::Core::AssetRef<Pitaya::Asset::Material>> Materials;
 		Pitaya::Graphic::MeshType Type = Pitaya::Graphic::MeshType::Static;
 
 		//骨骼数据专属
 		uint32_t BoneCount = 0;
-		std::vector<glm::mat4> BoneInverseMatrices;
+		eastl::vector<glm::mat4> BoneInverseMatrices;
 
 		//Mesh 25-32
 		inline static constexpr const Pitaya::Core::GUID Cube = Pitaya::Core::GUID("00000001-0000-0000-0000-000000000000");

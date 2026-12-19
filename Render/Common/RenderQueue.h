@@ -1,7 +1,7 @@
 #pragma once
 
+#include<Core/Utils/Type.h>
 #include<cstdint>
-#include<string>
 
 namespace Pitaya::Render
 {
@@ -14,7 +14,7 @@ namespace Pitaya::Render
 		Overlay = 4000
 	};
 
-	inline std::string ToString(Pitaya::Render::RenderQueue renderQueue) noexcept
+	inline constexpr const char* GetRenderQueueName(Pitaya::Render::RenderQueue renderQueue) noexcept
 	{
 		switch (renderQueue)
 		{
@@ -25,5 +25,11 @@ namespace Pitaya::Render
 			case Pitaya::Render::RenderQueue::Overlay:	    return "Overlay";
 			default:									    return "unknwon";
 		}
+	}
+
+	template<Pitaya::Core::StringViewType StringView = eastl::string_view>
+	inline constexpr StringView ToString(RenderQueue renderQueue) noexcept
+	{
+		return GetRenderQueueName(renderQueue);
 	}
 }

@@ -6,6 +6,7 @@
 #include<Core/Container/SlotMap.h>
 #include<Log/Common/LogLevel.h>
 #include<Engine/API/def.h>
+#include<eastl/string_view.h>
 
 namespace Pitaya::Engine { class Engine; }
 namespace Pitaya::Render { class Renderer; class RenderPipeline; }
@@ -43,5 +44,5 @@ namespace Pitaya::Engine
 	extern "C" ENGINE_API extern Hook<void(ENGINE_CALL)()> Global_PostChronometerTick_Hook;
 	
 	//Log
-	extern "C" ENGINE_API extern Hook<void(ENGINE_CALL)(Pitaya::Log::LogLevel, std::string_view)> Global_PostLog_Hook;
+	extern "C" ENGINE_API extern Hook<void(ENGINE_CALL)(Pitaya::Log::LogLevel, eastl::string_view)> Global_PostLog_Hook;
 }

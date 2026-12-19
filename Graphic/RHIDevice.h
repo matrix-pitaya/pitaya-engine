@@ -17,6 +17,7 @@
 #include<Graphic/Frontend/Buffer/VertexArray.h>
 #include<Log/Common/FuncTable.h>
 
+#include<eastl/string.h>
 #include<tuple>
 #include<type_traits>
 #include<utility>
@@ -67,12 +68,12 @@ namespace Pitaya::Graphic
                 }
                 catch (const std::exception& e) 
                 {
-                    Pitaya::Log::Error(std::string("RHI: Create [") + typeid(T).name() + "] failed! " + e.what());
+                    Pitaya::Log::Error(eastl::string("RHI: Create [") + typeid(T).name() + "] failed! " + e.what());
                     return Pitaya::Core::SlotMap<T>::Handle::Invalid;
                 }
                 catch (...)
                 {
-                    Pitaya::Log::Error(std::string("RHI: Create [") + typeid(T).name() + "] failed! unknown error!");
+                    Pitaya::Log::Error(eastl::string("RHI: Create [") + typeid(T).name() + "] failed! unknown error!");
                     return Pitaya::Core::SlotMap<T>::Handle::Invalid;
                 }
             }
@@ -94,7 +95,7 @@ namespace Pitaya::Graphic
             }
             inline void DestroyAll() 
             {
-                std::apply([](auto&... map) 
+                std::apply([](auto&... map)
                     {
                         ([&](auto& m) 
                         {

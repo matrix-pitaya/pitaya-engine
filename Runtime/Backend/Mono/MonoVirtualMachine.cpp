@@ -3,6 +3,12 @@
 #include<Log/Common/FuncTable.h>
 #include<Time/Common/FuncTable.h>
 
+#include<eastl/string.h>
+#include<eastl/string_view.h>
+#include<eastl/unordered_map.h>
+
+#include<memory>
+
 #if defined(PITAYA_RUNTIME_MONO)
 #include<mono/jit/jit.h>
 #include<mono/metadata/appdomain.h>
@@ -14,11 +20,6 @@
 #include<mono/metadata/object.h>
 #include<mono/metadata/reflection.h>
 #include<mono/metadata/row-indexes.h>
-
-#include<memory>
-#include<string>
-#include<string_view>
-#include<unordered_map>
 
 namespace
 {
@@ -41,8 +42,8 @@ namespace
 		MonoDomain* RootDomain = nullptr;
 		MonoDomain* ProgramDomain = nullptr;
 		MonoImage* ProgramImage = nullptr;
-		std::unordered_map<MonoClass*, MonoScriptType> ScriptTypes;
-		std::unordered_map<uint32_t, const MonoScriptType*> ScriptInstances;
+		eastl::unordered_map<MonoClass*, MonoScriptType> ScriptTypes;
+		eastl::unordered_map<uint32_t, const MonoScriptType*> ScriptInstances;
 	};
 	struct MonoVirtualMachineContext
 	{
@@ -75,7 +76,7 @@ namespace
 		}
 		return false;
 	}
-	MonoMethod* FindInstanceMethod(MonoClass* type, std::string_view name)
+	MonoMethod* FindInstanceMethod(MonoClass* type, eastl::string_view name)
 	{
 		void* methods = nullptr;
 		while (auto* method = mono_class_get_methods(type, &methods))
@@ -94,7 +95,7 @@ namespace
 
 		return nullptr;
 	}
-	MonoMethod* FindCallback(MonoClass* type, std::string_view name)
+	MonoMethod* FindCallback(MonoClass* type, eastl::string_view name)
 	{
 		for (auto* current = type; current; current = mono_class_get_parent(current))
 		{
@@ -199,13 +200,13 @@ void Pitaya::Runtime::VirtualMachine::UnloadProgramInContext() noexcept
 	mono_domain_unload(virtualMachine->ProgramDomain);
 	virtualMachine->ProgramDomain = nullptr;
 }
-uint32_t Pitaya::Runtime::VirtualMachine::CreateScriptInstanceInContext(std::string_view className)
+uint32_t Pitaya::Runtime::VirtualMachine::CreateScriptInstanceInContext(eastl::string_view className)
 {
 	auto* virtualMachine = backendStorage.Cast<MonoVirtualMachineContext>().VirtualMachine;
 	if (!virtualMachine->ProgramImage || className.empty())
 		return 0;
 
-	std::string typeName(className);
+	eastl::string typeName(className);
 	auto* reflectedType = mono_reflection_type_from_name(typeName.data(), virtualMachine->ProgramImage);
 	auto* type = reflectedType ? mono_class_from_mono_type(reflectedType) : nullptr;
 	if (!type || mono_class_get_image(type) != virtualMachine->ProgramImage ||

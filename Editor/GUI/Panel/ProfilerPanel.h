@@ -2,6 +2,7 @@
 
 #include<Editor/GUI/Panel/Panel.h>
 
+#include<eastl/string_view.h>
 
 namespace Pitaya::Editor
 {
@@ -9,7 +10,7 @@ namespace Pitaya::Editor
     {
         friend class Pitaya::Editor::GUI;
     private:
-        explicit ProfilerPanel(std::string_view name = "Profiler")
+        explicit ProfilerPanel(eastl::string_view name = "Profiler")
             : Panel(name) {}
         ~ProfilerPanel() override = default;
 

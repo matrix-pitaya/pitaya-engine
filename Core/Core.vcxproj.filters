@@ -48,10 +48,16 @@
     <ClInclude Include="Utils\Time.h">
       <Filter>头文件</Filter>
     </ClInclude>
+    <ClInclude Include="Utils\Type.h">
+      <Filter>头文件</Filter>
+    </ClInclude>
     <ClInclude Include="Utils\File.h">
       <Filter>头文件</Filter>
     </ClInclude>
     <ClInclude Include="Utils\String.h">
+      <Filter>头文件</Filter>
+    </ClInclude>
+    <ClInclude Include="Utils\Eastl-Std-Transformer.h">
       <Filter>头文件</Filter>
     </ClInclude>
     <ClInclude Include="Utils\StateFlags.h">

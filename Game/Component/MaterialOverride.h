@@ -2,17 +2,18 @@
 
 #include<Core/Asset/AssetRef.h>
 #include<Asset/Common/Material.h>
+#include<eastl/vector.h>
 
 namespace Pitaya::Game
 {
 	struct MaterialOverride
 	{
-		inline std::vector<Pitaya::Core::AssetRef<Pitaya::Asset::Material>>& GetOverrideMaterials() noexcept
+		inline eastl::vector<Pitaya::Core::AssetRef<Pitaya::Asset::Material>>& GetOverrideMaterials() noexcept
 		{
 			return overrideMaterials;
 		}
 
 	private:
-		std::vector<Pitaya::Core::AssetRef<Pitaya::Asset::Material>> overrideMaterials;
+		eastl::vector<Pitaya::Core::AssetRef<Pitaya::Asset::Material>> overrideMaterials;
 	};
 }

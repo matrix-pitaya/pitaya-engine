@@ -3,27 +3,30 @@
 #include<Core/PassKey/PassKey.h>
 #include<Core/Utils/String.h>
 
+#include<array>
+#include<eastl/string_view.h>
+
 namespace Pitaya::Game
 {
 	class SceneECS;
 	struct Metadata
 	{
 	public:
-		Metadata(std::string_view name)
+		Metadata(eastl::string_view name)
 		{
-			Pitaya::Core::CopyStringToCharArray(name, this->name);
+			Pitaya::Core::CopyStringToBuffer(name, this->name.data(), this->name.size());
 		}
 
 	public:
-		inline std::string_view GetName() const noexcept
+		inline eastl::string_view GetName() const noexcept
 		{
-			return name;
+			return name.data();
 		}
 
 	public:
-		inline void SetName(std::string_view name) noexcept
+		inline void SetName(eastl::string_view name) noexcept
 		{
-			Pitaya::Core::CopyStringToCharArray(name, this->name);
+			Pitaya::Core::CopyStringToBuffer(name, this->name.data(), this->name.size());
 		}
 		inline void SetActive(bool active) noexcept
 		{
@@ -58,7 +61,7 @@ namespace Pitaya::Game
 		inline static constexpr const uint32_t MAX_STR_SIZE = 64;
 
 	private:
-		char name[MAX_STR_SIZE] = {};
+		std::array<char, MAX_STR_SIZE> name = {};
 		bool active = true;	// 处理物体是否激活
 		bool dirty = true;	// 活性脏标记
 	};

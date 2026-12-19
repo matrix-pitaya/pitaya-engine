@@ -1,4 +1,5 @@
 #include<Serialize/Backend/YAML/YAMLSerializeContext.h>
+#include<Core/Utils/Eastl-Std-Transformer.h>
 
 #include<fstream>
 #include<string>
@@ -7,36 +8,26 @@
 void Pitaya::Serialize::YAMLSerializeContext::OpenFile(const std::filesystem::path& file)
 {
     if (isSubContext)
-    {
         throw std::runtime_error("YAMLSerializeContext: Sub context cannot call OpenFile");
-    }
 
-	this->file = file;
-	root = YAML::Node();
+    this->file = file;
+    root = YAML::Node();
+    subContexts.clear();
 }
 void Pitaya::Serialize::YAMLSerializeContext::Save()
 {
     if (isSubContext)
-    {
         throw std::runtime_error("YAMLSerializeContext: Sub context cannot call Save");
-    }
 
     if (file.empty()) 
-    { 
         throw std::runtime_error("YamlSerializeContext: No file path set");
-    }
-
 
     if (!std::filesystem::exists(file.parent_path()))
-    {
         std::filesystem::create_directories(file.parent_path());
-    }
         
     std::ofstream filestream(file, std::ios::trunc);
     if (!filestream.is_open()) 
-    { 
-        throw std::runtime_error("YamlSerializeContext: Failed to open file - " + file.string()); 
-    }
+        throw std::runtime_error("YamlSerializeContext: Failed to open file - " + file.string());
 
     filestream << YAML::Dump(root);
     filestream.flush();
@@ -44,15 +35,26 @@ void Pitaya::Serialize::YAMLSerializeContext::Save()
 }
 Pitaya::Serialize::SerializeContext& Pitaya::Serialize::YAMLSerializeContext::GetSubContext(const std::string& key)
 {
-    if (subContexts.count(key) == 0)
-    {
-        subContexts[key] = std::make_unique<YAMLSerializeContext>(root, key);
-    }
-    return *subContexts[key];
+    if (const auto it = subContexts.find(key); it != subContexts.end())
+        return *it->second;
+
+    return *subContexts.emplace(key, std::make_unique<YAMLSerializeContext>(root, key)).first->second;
+}
+Pitaya::Serialize::SerializeContext& Pitaya::Serialize::YAMLSerializeContext::GetSubContext(const eastl::string& key)
+{
+    return GetSubContext(Pitaya::Core::EastlToStd<std::string>(key));
+}
+Pitaya::Serialize::SerializeContext& Pitaya::Serialize::YAMLSerializeContext::GetSubContext(const char* key)
+{
+    return GetSubContext(std::string(key));
 }
 void Pitaya::Serialize::YAMLSerializeContext::Write(const std::string& key, const std::string& value)
 {
     root[key] = value;
+}
+void Pitaya::Serialize::YAMLSerializeContext::Write(const std::string& key, const eastl::string& value)
+{
+    root[key] = Pitaya::Core::EastlToStd<std::string>(value);
 }
 void Pitaya::Serialize::YAMLSerializeContext::Write(const std::string& key, const char* value)
 {
@@ -98,26 +100,55 @@ void Pitaya::Serialize::YAMLSerializeContext::Write(const std::string& key, uint
 {
     root[key] = value;
 }
-std::string Pitaya::Serialize::YAMLSerializeContext::ToString() const
+
+#define YAML_WRITE_KEY_OVERLOADS(Type)                                                          \
+void Pitaya::Serialize::YAMLSerializeContext::Write(const eastl::string& key, Type value)       \
+{                                                                                               \
+    Write(Pitaya::Core::EastlToStd<std::string>(key), value);                                   \
+}                                                                                               \
+void Pitaya::Serialize::YAMLSerializeContext::Write(const char* key, Type value)                \
+{                                                                                               \
+    Write(std::string(key), value);                                                             \
+}
+
+YAML_WRITE_KEY_OVERLOADS(const std::string&)
+YAML_WRITE_KEY_OVERLOADS(const eastl::string&)
+YAML_WRITE_KEY_OVERLOADS(const char*)
+YAML_WRITE_KEY_OVERLOADS(float)
+YAML_WRITE_KEY_OVERLOADS(glm::vec2)
+YAML_WRITE_KEY_OVERLOADS(glm::vec3)
+YAML_WRITE_KEY_OVERLOADS(glm::vec4)
+YAML_WRITE_KEY_OVERLOADS(int)
+YAML_WRITE_KEY_OVERLOADS(glm::ivec2)
+YAML_WRITE_KEY_OVERLOADS(glm::ivec3)
+YAML_WRITE_KEY_OVERLOADS(glm::ivec4)
+YAML_WRITE_KEY_OVERLOADS(bool)
+YAML_WRITE_KEY_OVERLOADS(uint32_t)
+
+#undef YAML_WRITE_KEY_OVERLOADS
+
+void Pitaya::Serialize::YAMLSerializeContext::ToString(std::string& out) const
 {
-    return YAML::Dump(root);
+    out = YAML::Dump(root);
+}
+void Pitaya::Serialize::YAMLSerializeContext::ToString(eastl::string& out) const
+{
+    const auto data = YAML::Dump(root);
+    out.assign(data.data(), data.size());
 }
 
 void Pitaya::Serialize::YAMLDeserializeContext::LoadFile(const std::filesystem::path& file)
 {
     if (isSubContext)
-    {
         throw std::runtime_error("YAMLDeserializeContext: Sub context cannot call LoadFile");
-    }
 
     if (!std::filesystem::exists(file))
-    {
         throw std::runtime_error("YamlDeserializeContext: File not exists - " + file.string());
-    }
         
     try 
     {
         root = YAML::LoadFile(file.string());
+        subContexts.clear();
     }
     catch (const YAML::Exception& e) 
     {
@@ -127,41 +158,66 @@ void Pitaya::Serialize::YAMLDeserializeContext::LoadFile(const std::filesystem::
 void Pitaya::Serialize::YAMLDeserializeContext::LoadString(const std::string& data)
 {
     if (isSubContext)
-    {
         throw std::runtime_error("YAMLDeserializeContext: Sub context cannot call LoadString");
-    }
 
     try 
     {
         root = YAML::Load(data);
+        subContexts.clear();
     }
     catch (const YAML::Exception& e) 
     {
         throw std::runtime_error("YamlDeserializeContext: Parse string failed - " + std::string(e.what()));
     }
 }
+void Pitaya::Serialize::YAMLDeserializeContext::LoadString(const eastl::string& data)
+{
+    LoadString(Pitaya::Core::EastlToStd<std::string>(data));
+}
+void Pitaya::Serialize::YAMLDeserializeContext::LoadString(const char* data)
+{
+    LoadString(std::string(data));
+}
 const Pitaya::Serialize::DeserializeContext& Pitaya::Serialize::YAMLDeserializeContext::GetSubContext(const std::string& key) const
 {
-    if (subContexts.count(key) == 0)
-    {
-        subContexts[key] = std::make_unique<YAMLDeserializeContext>(root, key);
-    }
-    return *subContexts[key];
+    if (const auto it = subContexts.find(key); it != subContexts.end())
+        return *it->second;
+
+    return *subContexts.emplace(key, std::make_unique<YAMLDeserializeContext>(root, key)).first->second;
+}
+const Pitaya::Serialize::DeserializeContext& Pitaya::Serialize::YAMLDeserializeContext::GetSubContext(const eastl::string& key) const
+{
+    return GetSubContext(Pitaya::Core::EastlToStd<std::string>(key));
+}
+const Pitaya::Serialize::DeserializeContext& Pitaya::Serialize::YAMLDeserializeContext::GetSubContext(const char* key) const
+{
+    return GetSubContext(std::string(key));
 }
 bool Pitaya::Serialize::YAMLDeserializeContext::HasSubContext(const std::string& key) const
 {
-    return root[key] && !root[key].IsNull();
+    const auto node = root[key];
+    return node && !node.IsNull();
 }
-std::vector<std::string> Pitaya::Serialize::YAMLDeserializeContext::GetAllSubKeys() const
+bool Pitaya::Serialize::YAMLDeserializeContext::HasSubContext(const eastl::string& key) const
 {
-    std::vector<std::string> keys;
+    return HasSubContext(Pitaya::Core::EastlToStd<std::string>(key));
+}
+bool Pitaya::Serialize::YAMLDeserializeContext::HasSubContext(const char* key) const
+{
+    return HasSubContext(std::string(key));
+}
+eastl::vector<eastl::string> Pitaya::Serialize::YAMLDeserializeContext::GetAllSubKeys() const
+{
+    eastl::vector<eastl::string> keys;
     if (root.IsMap()) 
     {
-        for (const auto& pair : root) 
+        keys.reserve(root.size());
+        for (const auto& pair : root)
         {
             if (pair.first.IsScalar()) 
             { 
-                keys.push_back(pair.first.as<std::string>());
+                const auto& key = pair.first.Scalar();
+                keys.emplace_back(key.data(), key.size());
             }
         }
     }
@@ -169,103 +225,126 @@ std::vector<std::string> Pitaya::Serialize::YAMLDeserializeContext::GetAllSubKey
 }
 bool Pitaya::Serialize::YAMLDeserializeContext::Read(const std::string& key, std::string& out) const
 {
-    if (root[key] && root[key].IsScalar())
-    {
-        out = root[key].as<std::string>();
-        return true;
-    }
-    return false;
+    const auto node = root[key];
+    if (!node || !node.IsScalar()) { return false; }
+
+    out = node.Scalar();
+    return true;
+}
+bool Pitaya::Serialize::YAMLDeserializeContext::Read(const std::string& key, eastl::string& out) const
+{
+    const auto node = root[key];
+    if (!node || !node.IsScalar()) { return false; }
+
+    const auto& value = node.Scalar();
+    out.assign(value.data(), value.size());
+    return true;
 }
 bool Pitaya::Serialize::YAMLDeserializeContext::Read(const std::string& key, float& out) const
 {
-    if (root[key] && root[key].IsScalar())
-    {
-        out = root[key].as<float>();
-        return true;
-    }
-    return false;
+    const auto node = root[key];
+    if (!node || !node.IsScalar()) { return false; }
+
+    out = node.as<float>();
+    return true;
 }
 bool Pitaya::Serialize::YAMLDeserializeContext::Read(const std::string& key, glm::vec2& out) const
 {
-    if (root[key] && root[key].IsScalar())
-    {
-        out = root[key].as<glm::vec2>();
-        return true;
-    }
-    return false;
+    const auto node = root[key];
+    if (!node || !node.IsSequence()) { return false; }
+
+    out = node.as<glm::vec2>();
+    return true;
 }
 bool Pitaya::Serialize::YAMLDeserializeContext::Read(const std::string& key, glm::vec3& out) const
 {
-    if (root[key] && root[key].IsScalar())
-    {
-        out = root[key].as<glm::vec3>();
-        return true;
-    }
-    return false;
+    const auto node = root[key];
+    if (!node || !node.IsSequence()) { return false; }
+
+    out = node.as<glm::vec3>();
+    return true;
 }
 bool Pitaya::Serialize::YAMLDeserializeContext::Read(const std::string& key, glm::vec4& out) const
 {
-    if (root[key] && root[key].IsScalar())
-    {
-        out = root[key].as<glm::vec4>();
-        return true;
-    }
-    return false;
+    const auto node = root[key];
+    if (!node || !node.IsSequence()) { return false; }
+
+    out = node.as<glm::vec4>();
+    return true;
 }
 bool Pitaya::Serialize::YAMLDeserializeContext::Read(const std::string& key, int& out) const
 {
-    if (root[key] && root[key].IsScalar())
-    {
-        out = root[key].as<int>();
-        return true;
-    }
-    return false;
+    const auto node = root[key];
+    if (!node || !node.IsScalar()) { return false; }
+
+    out = node.as<int>();
+    return true;
 }
 bool Pitaya::Serialize::YAMLDeserializeContext::Read(const std::string& key, glm::ivec2& out) const
 {
-    if (root[key] && root[key].IsScalar())
-    {
-        out = root[key].as<glm::ivec2>();
-        return true;
-    }
-    return false;
+    const auto node = root[key];
+    if (!node || !node.IsSequence()) { return false; }
+
+    out = node.as<glm::ivec2>();
+    return true;
 }
 bool Pitaya::Serialize::YAMLDeserializeContext::Read(const std::string& key, glm::ivec3& out) const
 {
-    if (root[key] && root[key].IsScalar())
-    {
-        out = root[key].as<glm::ivec3>();
-        return true;
-    }
-    return false;
+    const auto node = root[key];
+    if (!node || !node.IsSequence()) { return false; }
+
+    out = node.as<glm::ivec3>();
+    return true;
 }
 bool Pitaya::Serialize::YAMLDeserializeContext::Read(const std::string& key, glm::ivec4& out) const
 {
-    if (root[key] && root[key].IsScalar())
-    {
-        out = root[key].as<glm::ivec4>();
-        return true;
-    }
-    return false;
+    const auto node = root[key];
+    if (!node || !node.IsSequence()) { return false; }
+
+    out = node.as<glm::ivec4>();
+    return true;
 }
 bool Pitaya::Serialize::YAMLDeserializeContext::Read(const std::string& key, bool& out) const
 {
-    if (root[key] && root[key].IsScalar())
-    {
-        out = root[key].as<bool>();
-        return true;
-    }
-    return false;
+    const auto node = root[key];
+    if (!node || !node.IsScalar()) { return false; }
+
+    out = node.as<bool>();
+    return true;
 }
-bool Pitaya::Serialize::YAMLDeserializeContext::Read(const std::string& key, uint32_t& out) const 
+bool Pitaya::Serialize::YAMLDeserializeContext::Read(const std::string& key, uint32_t& out) const
 {
-    if (root[key] && root[key].IsScalar())
-    {
-        out = root[key].as<uint32_t>();
-        return true;
-    }
-    return false;
+    const auto node = root[key];
+    if (!node || !node.IsScalar()) { return false; }
+
+    out = node.as<uint32_t>();
+    return true;
 }
+
+#define YAML_READ_KEY_OVERLOADS(Type)                                                           \
+bool Pitaya::Serialize::YAMLDeserializeContext::Read(const eastl::string& key, Type& out) const \
+{                                                                                               \
+    return Read(Pitaya::Core::EastlToStd<std::string>(key), out);                               \
+}                                                                                               \
+bool Pitaya::Serialize::YAMLDeserializeContext::Read(const char* key, Type& out) const          \
+{                                                                                               \
+    return Read(std::string(key), out);                                                         \
+}
+
+YAML_READ_KEY_OVERLOADS(std::string)
+YAML_READ_KEY_OVERLOADS(eastl::string)
+YAML_READ_KEY_OVERLOADS(float)
+YAML_READ_KEY_OVERLOADS(glm::vec2)
+YAML_READ_KEY_OVERLOADS(glm::vec3)
+YAML_READ_KEY_OVERLOADS(glm::vec4)
+YAML_READ_KEY_OVERLOADS(int)
+YAML_READ_KEY_OVERLOADS(glm::ivec2)
+YAML_READ_KEY_OVERLOADS(glm::ivec3)
+YAML_READ_KEY_OVERLOADS(glm::ivec4)
+YAML_READ_KEY_OVERLOADS(bool)
+YAML_READ_KEY_OVERLOADS(uint32_t)
+
+#undef YAML_READ_KEY_OVERLOADS
 
 namespace YAML 
 {
@@ -370,8 +449,8 @@ namespace YAML
         static bool decode(const Node& node, glm::ivec2& rhs)
         {
             if (!node.IsSequence() || node.size() != 2) { return false; }
-            rhs.x = node[0].as<float>();
-            rhs.y = node[1].as<float>();
+            rhs.x = node[0].as<int>();
+            rhs.y = node[1].as<int>();
             return true;
         }
     };
@@ -390,9 +469,9 @@ namespace YAML
         static bool decode(const Node& node, glm::ivec3& rhs)
         {
             if (!node.IsSequence() || node.size() != 3) { return false; }
-            rhs.x = node[0].as<float>();
-            rhs.y = node[1].as<float>();
-            rhs.z = node[2].as<float>();
+            rhs.x = node[0].as<int>();
+            rhs.y = node[1].as<int>();
+            rhs.z = node[2].as<int>();
             return true;
         }
     };
@@ -412,10 +491,10 @@ namespace YAML
         static bool decode(const Node& node, glm::ivec4& rhs)
         {
             if (!node.IsSequence() || node.size() != 4) { return false; }
-            rhs.x = node[0].as<float>();
-            rhs.y = node[1].as<float>();
-            rhs.z = node[2].as<float>();
-            rhs.w = node[3].as<float>();
+            rhs.x = node[0].as<int>();
+            rhs.y = node[1].as<int>();
+            rhs.z = node[2].as<int>();
+            rhs.w = node[3].as<int>();
             return true;
         }
     };

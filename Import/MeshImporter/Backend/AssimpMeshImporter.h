@@ -4,6 +4,9 @@
 #include<Graphic/Common/TextureSlot.h>
 
 #include<assimp/scene.h>
+#include<eastl/vector.h>
+#include<string_view>
+#include<string>
 
 namespace Pitaya::Asset
 {
@@ -33,7 +36,7 @@ namespace Pitaya::Import
 		bool Import(Pitaya::Core::GUID guid, const std::filesystem::path& file, const Pitaya::Import::MeshPreloadResult& preload, Pitaya::Import::SkinnedMeshImportResult& out) override;
 	
 	private:
-		void TraverseNodes(aiNode* node, const glm::mat4& parentTransform, std::vector<Pitaya::Import::MeshPreloadResult::MeshNodeInfo>& outMeshInfos);
+		void TraverseNodes(aiNode* node, const glm::mat4& parentTransform, eastl::vector<Pitaya::Import::MeshPreloadResult::MeshNodeInfo>& outMeshInfos);
 		bool ParseMaterial(const aiMaterial* aimaterial, const std::filesystem::path& matFilePath, const std::filesystem::path& modelFilePath);
 
 	private:
@@ -89,13 +92,13 @@ namespace Pitaya::Import
 		}
         inline std::filesystem::path GetTextureAbsolutePath(const std::filesystem::path& modelFilePath, const aiString& aiPath)
         {
-            std::string texPathStr = aiPath.C_Str();
+            const std::string_view texPathStr(aiPath.C_Str(), aiPath.length);
 
             //TODO 嵌入纹理 需要单独aiScene::GetEmbeddedTexture处理
             if (texPathStr.empty() || texPathStr[0] == '*') { return std::filesystem::path(); }
 
             //转为 path 清理 "/" 和 "\\" 混用
-            std::filesystem::path texPath = texPathStr;
+            std::filesystem::path texPath(texPathStr);
 
             //拼接 模型所在目录 + 纹理相对路径
             std::filesystem::path modelDir = modelFilePath.parent_path();

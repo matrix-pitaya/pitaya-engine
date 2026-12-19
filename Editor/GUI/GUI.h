@@ -13,9 +13,8 @@
 #include<Editor/GUI/Panel/UtilsPanel.h>
 #include<Editor/Common/TransformTool.h>
 
-#include<string>
-#include<atomic>
 #include<array>
+#include<atomic>
 #include<glm.hpp>
 
 namespace Pitaya::Editor

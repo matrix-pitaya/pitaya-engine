@@ -2,6 +2,7 @@
 
 #include<Core/Layout/def.h>
 #include<Render/Common/PostProcessType.h>
+#include<type_traits>
 
 namespace Pitaya::Render
 {

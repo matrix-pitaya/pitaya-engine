@@ -4,6 +4,7 @@
 #include<Physics/Command/SetTransformCommand.h>
 #include<Physics/Specific/BodyTransform.h>
 
+#include<eastl/vector.h>
 #include<cmath>
 #include<memory>
 #include<utility>
@@ -219,7 +220,7 @@ void Pitaya::Physics::PhysicsSimulator::StepSimulation(float fixedDelta)
 {
     backendStorage.Cast<BulletPhysicsContext>().World->DynamicsWorld.stepSimulation(fixedDelta, 0);
 }
-void Pitaya::Physics::PhysicsSimulator::CaptureSnapshot(std::vector<Pitaya::Physics::BodyTransform>& out) const
+void Pitaya::Physics::PhysicsSimulator::CaptureSnapshot(eastl::vector<Pitaya::Physics::BodyTransform>& out) const
 {
     out.clear();
     for (const auto [handle, record] : backendStorage.Cast<BulletPhysicsContext>().World->Bodies.Each())

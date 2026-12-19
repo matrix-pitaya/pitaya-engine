@@ -5,8 +5,10 @@
 #include<Render/Common/PostProcessParams.h>
 
 #include<algorithm>
+#include<array>
 #include<cstdint>
 #include<cstddef>
+#include<cstring>
 
 namespace Pitaya::Render
 {
@@ -15,7 +17,7 @@ namespace Pitaya::Render
         inline static constexpr const size_t UniformBufferBytes =
             std::max({ sizeof(BloomParams), sizeof(ToneMappingParams), sizeof(GammaCorrectionParams) });
 
-        std::byte ShaderParams[UniformBufferBytes] = {};
+        std::array<std::byte, UniformBufferBytes> ShaderParams = {};
         PostProcessType Type = PostProcessType::Invalid;
         uint32_t Size = 0;
 
@@ -24,7 +26,7 @@ namespace Pitaya::Render
         {
             static_assert(sizeof(T) <= UniformBufferBytes, "Requested number of bytes exceeds the maximum");
 
-            std::memcpy(ShaderParams, &data, sizeof(T));
+            std::memcpy(ShaderParams.data(), &data, sizeof(T));
             Size = sizeof(T);
             Type = T::Type;
         }

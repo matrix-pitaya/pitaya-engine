@@ -152,7 +152,7 @@
       <ConformanceMode>true</ConformanceMode>
       <LanguageStandard>stdcpp20</LanguageStandard>
       <LanguageStandard_C>stdc17</LanguageStandard_C>
-      <AdditionalIncludeDirectories>$(SolutionDir);$(SolutionDir)thirdparty\entt\;$(SolutionDir)thirdparty\glm\;$(SolutionDir)thirdparty\mimalloc\include\;$(SolutionDir)thirdparty\Mono\include\mono-2.0\</AdditionalIncludeDirectories>
+      <AdditionalIncludeDirectories>$(SolutionDir);$(SolutionDir)thirdparty\entt\;$(SolutionDir)thirdparty\glm\;$(SolutionDir)thirdparty\mimalloc\include\;$(SolutionDir)thirdparty\Mono\include\mono-2.0\;$(ProjectDir)..\thirdparty\eastl\include\</AdditionalIncludeDirectories>
       <ObjectFileName>$(IntDir)%(RelativeDir)%(Filename).obj</ObjectFileName>
       <AdditionalOptions>/utf-8 %(AdditionalOptions)</AdditionalOptions>
       <ForcedIncludeFiles>$(SolutionDir)Engine\Build-Options.h</ForcedIncludeFiles>

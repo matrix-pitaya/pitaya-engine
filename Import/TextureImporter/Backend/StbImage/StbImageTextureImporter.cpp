@@ -4,7 +4,7 @@
 
 bool Pitaya::Import::StbImageTextureImporter::Import(Pitaya::Core::GUID guid, const std::filesystem::path& file, bool isFlipVerticallyOnLoad, bool isGenerateMipmap, Pitaya::Import::Texture2DImportResult& out)
 {
-    const std::string filePath = file.string();
+    const auto filePath = file.string();
 
     // 启发式 Usage 推断（用户可在 Editor 显式覆盖）：
     //   stbi_is_hdr 检测 Radiance .hdr 文件头 → HDR
@@ -18,17 +18,18 @@ bool Pitaya::Import::StbImageTextureImporter::Import(Pitaya::Core::GUID guid, co
         &out.Width, &out.Height, &out.Channels, 4);
     if (!data)
     {
-        Pitaya::Log::Error("stbimage load fail GUID:" + guid.ToString() + " path:" + filePath);
+        Pitaya::Log::Error("stbimage load fail GUID:{} path:{}", guid.ToString(), filePath);
         return false;
     }
 
-    Pitaya::Log::Info("stbimage load data success GUID:" + guid.ToString() + " path:" + filePath);
+    const auto guidText = guid.ToString();
+    Pitaya::Log::Info("stbimage load data success GUID:{} path:{}", guidText, filePath);
     size_t totalByteSize = static_cast<size_t>(out.Width) * static_cast<size_t>(out.Height) * 4;
     out.Data.clear();
     out.Data.resize(totalByteSize);
     std::memcpy(out.Data.data(), data, totalByteSize);
     stbi_image_free(data);
-    Pitaya::Log::Info("stbimage free data success GUID:" + guid.ToString() + " path:" + filePath);
+    Pitaya::Log::Info("stbimage free data success GUID:{} path:{}", guidText, filePath);
 
     out.isNearest = false;
     out.Usage = isHDR ? Pitaya::Asset::TextureUsage::HDR : Pitaya::Asset::TextureUsage::Color;
@@ -36,29 +37,34 @@ bool Pitaya::Import::StbImageTextureImporter::Import(Pitaya::Core::GUID guid, co
     out.GUID = guid;
     return true;
 }
-bool Pitaya::Import::StbImageTextureImporter::Import(Pitaya::Core::GUID guid, const std::filesystem::path& file, const std::vector<std::filesystem::path>& paths,bool isFlipVerticallyOnLoad, bool isGenerateMipmap, Pitaya::Import::TextureCubemapImportResult& out)
+bool Pitaya::Import::StbImageTextureImporter::Import(Pitaya::Core::GUID guid, const std::filesystem::path& file, const eastl::vector<std::filesystem::path>& paths,bool isFlipVerticallyOnLoad, bool isGenerateMipmap, Pitaya::Import::TextureCubemapImportResult& out)
 {
-    // 6 面统一推断（用首面作准；混 HDR/LDR 不在支持范围）
-    const bool isHDR = !paths.empty() && (stbi_is_hdr(paths[0].string().c_str()) != 0);
+    if (paths.size() < 6) { return false; }
+
+    const auto filePath = file.string();
+    const auto guidText = guid.ToString();
+    bool isHDR = false;
 
     stbi_set_flip_vertically_on_load(isFlipVerticallyOnLoad);
     for (uint32_t i = 0; i < 6; i++)
     {
-        unsigned char* data = stbi_load(paths[i].string().c_str(),
+        const auto facePath = paths[i].string();
+        if (i == 0) { isHDR = stbi_is_hdr(facePath.c_str()) != 0; }
+        unsigned char* data = stbi_load(facePath.c_str(),
             &out.Width[i], &out.Height[i], &out.Channels[i], 4);
         if (!data)
         {
-            Pitaya::Log::Error("stbimage load fail in cubemap GUID:" + guid.ToString() + " path:" + file.string());
+            Pitaya::Log::Error("stbimage load fail in cubemap GUID:{} path:{}", guidText, filePath);
             return false;
         }
 
-        Pitaya::Log::Info("stbimage load data success GUID:" + guid.ToString() + " path:" + file.string());
+        Pitaya::Log::Info("stbimage load data success GUID:{} path:{}", guidText, filePath);
         size_t totalByteSize = static_cast<size_t>(out.Width[i]) * static_cast<size_t>(out.Height[i]) * 4;
         out.Data[i].clear();
         out.Data[i].resize(totalByteSize);
         std::memcpy(out.Data[i].data(), data, totalByteSize);
         stbi_image_free(data);
-        Pitaya::Log::Info("stbimage free data success GUID:" + guid.ToString() + " path:" + file.string());
+        Pitaya::Log::Info("stbimage free data success GUID:{} path:{}", guidText, filePath);
     }
 
     out.isNearest = false;
@@ -73,7 +79,7 @@ bool Pitaya::Import::StbImageTextureImporter::Import(Pitaya::Core::GUID guid, co
     float* pixels = stbi_loadf(file.string().c_str(), &out.Width, &out.Height, nullptr, 4);
     if (!pixels)
     {
-        Pitaya::Log::Error("stbimage load hdr fail GUID:" + guid.ToString() + " path:" + file.string());
+        Pitaya::Log::Error("stbimage load hdr fail GUID:{} path:{}", guid.ToString(), file.string());
         return false;
     }
 

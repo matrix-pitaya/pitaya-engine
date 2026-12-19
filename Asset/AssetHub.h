@@ -23,7 +23,19 @@
 #include<Asset/Common/AssetType.h>
 #include<Asset/Common/SkyBox.h>
 
+#include<eastl/string.h>
+#include<eastl/string_view.h>
+#include<eastl/unordered_map.h>
+#include<eastl/vector.h>
+#include<atomic>
 #include<chrono>
+#include<optional>
+#include<string>
+#include<string_view>
+#include<queue>
+#include<type_traits>
+#include<utility>
+#include<variant>
 
 namespace Pitaya::Asset
 {
@@ -120,7 +132,7 @@ namespace Pitaya::Asset
                 return false;
             }
 
-            std::string log;
+            eastl::string log;
             Pitaya::Log::LogLevel level = Pitaya::Log::LogLevel::Info;
             bool success = false;
             auto& map = GetAssetEntryMap<T>();
@@ -167,7 +179,7 @@ namespace Pitaya::Asset
                 return nullptr;
             }
 
-            std::string log;
+            eastl::string log;
             Pitaya::Log::LogLevel level = Pitaya::Log::LogLevel::Info;
             bool asyncLoad = false;
             typename Pitaya::Core::AssetRef<T> asset = nullptr;
@@ -212,6 +224,16 @@ namespace Pitaya::Asset
         template<AssetType T>
         inline void AsyncLoadAsset(Pitaya::Core::GUID guid, const std::filesystem::path& path)
         {
+            constexpr eastl::string_view prefix = "Async Load Asset path: ";
+            constexpr eastl::string_view separator = " GUID: ";
+            const auto pathName = path.string();
+            const auto guidName = guid.ToString();
+            eastl::string jobName;
+            jobName.reserve(prefix.size() + pathName.size() + separator.size() + guidName.size());
+            jobName.append(prefix.data(), prefix.size());
+            jobName.append(pathName.data(), pathName.size());
+            jobName.append(separator.data(), separator.size());
+            jobName.append(guidName);
             Pitaya::Task::PostJob(
                 [this, guid, path]()
                 {
@@ -221,8 +243,8 @@ namespace Pitaya::Asset
                     else if constexpr (std::is_same_v<T, Pitaya::Asset::Material>) { LoadMaterialAsset(guid, path); }
                     else if constexpr (std::is_same_v<T, Pitaya::Asset::RenderTarget>) { LoadRenderTarget(guid, path); }
                     else if constexpr (std::is_same_v<T, Pitaya::Asset::SkyBox>) { LoadSkyBoxAsset(guid, path); }
-                    else { Pitaya::Log::Error("async load asset fail,GUID:" + guid.ToString() + " path:" + path.string()); }
-                }, "Async Load Asset path: " + path.string() + " GUID: " + guid.ToString());
+                    else { Pitaya::Log::Error("async load asset fail,GUID:{} path:{}", guid.ToString(), path.string()); }
+                }, jobName);
         }
 
     public:
@@ -245,20 +267,15 @@ namespace Pitaya::Asset
     public:
         inline bool GetAssetPathByGUID(Pitaya::Core::GUID guid, std::filesystem::path& out_path)
         {
-            std::string log;
-            bool success = false;
-            registry.Map.FindOperateKV(guid,
-                [&success, &out_path](Pitaya::Core::GUID _guid, const std::filesystem::path& _path)
-                {
-                    out_path = _path;
-                    success = true;
-                },
-                [&log](Pitaya::Core::GUID _guid)
-                {
-                    log = "find path fail, GUID:" + _guid.ToString();
-                });
-            if (!log.empty()) { Pitaya::Log::Error(log); }
-            return success;
+            auto path = registry.Map.Get(guid);
+            if (!path)
+            {
+                Pitaya::Log::Error("find path fail, GUID:{}", guid.ToString());
+                return false;
+            }
+
+            out_path = std::move(*path);
+            return true;
         }
         inline bool GetAssetGUIDByPath(const std::filesystem::path& path, Pitaya::Core::GUID& out_guid)
         {
@@ -268,34 +285,30 @@ namespace Pitaya::Asset
                 return false;
             }
 
-            std::string log;
-            bool success = false;
-            registry.Map.FindOperateKV(path,
-                [&success, &out_guid](const std::filesystem::path& _path, Pitaya::Core::GUID _guid)
-                {
-                    out_guid = _guid;
-                    success = true;
-                },
-                [&log](const std::filesystem::path& _path)
-                {
-                    log = "find guid fail, path:" + _path.string();
-                });
-            if (!log.empty()) { Pitaya::Log::Error(log); }
-            return success;
+            const auto guid = registry.Map.Get(path);
+            if (!guid)
+            {
+                Pitaya::Log::Error("find guid fail, path:{}", path.string());
+                return false;
+            }
+
+            out_guid = *guid;
+            return true;
         }
 
     private:
         inline std::filesystem::path GetResolvePath(const std::filesystem::path& virtualPath) const
         {
-            std::string virtualPathStr = virtualPath.string();
-            if (virtualPathStr.starts_with("engine:/"))
+            const auto virtualPathStr = virtualPath.string();
+            const std::string_view virtualPathView = virtualPathStr;
+            if (virtualPathView.starts_with("engine:/"))
             {
-                return engineRoot / virtualPathStr.substr(8);
+                return engineRoot / virtualPathView.substr(8);
             }
 
-            if (virtualPathStr.starts_with("project:/"))
+            if (virtualPathView.starts_with("project:/"))
             {
-                return projectRoot / virtualPathStr.substr(9);
+                return projectRoot / virtualPathView.substr(9);
             }
 
             return projectRoot / virtualPath;
@@ -327,7 +340,7 @@ namespace Pitaya::Asset
     private:
         void LoadTextureAsset(Core::GUID guid, const std::filesystem::path& path);
         bool LoadTexture2DAsset(Core::GUID guid, const std::filesystem::path& path, Pitaya::Import::Texture2DImportResult& result);
-        bool LoadTextureCubemapAsset(Core::GUID guid, const std::filesystem::path& path, const std::vector<std::filesystem::path>& paths, Pitaya::Import::TextureCubemapImportResult& result);
+        bool LoadTextureCubemapAsset(Core::GUID guid, const std::filesystem::path& path, const eastl::vector<std::filesystem::path>& paths, Pitaya::Import::TextureCubemapImportResult& result);
 
     private:
         void LoadShaderAsset(Core::GUID guid, const std::filesystem::path& folder);
@@ -356,8 +369,8 @@ namespace Pitaya::Asset
 
     private:
         bool CheckIsValidTexture2DFile(const std::filesystem::path& file) const;
-        bool CheckIsValidTextureCubeMapFolder(const std::filesystem::path& folder, std::vector<std::filesystem::path>& out) const;
-        bool CheckIsValidShaderFloder(const std::filesystem::path& folder, std::unordered_map<Pitaya::Graphic::ShaderType, std::filesystem::path>& out) const;
+        bool CheckIsValidTextureCubeMapFolder(const std::filesystem::path& folder, eastl::vector<std::filesystem::path>& out) const;
+        bool CheckIsValidShaderFloder(const std::filesystem::path& folder, eastl::unordered_map<Pitaya::Graphic::ShaderType, std::filesystem::path>& out) const;
         bool CheckIsValidMaterialFile(const std::filesystem::path&) const;
         bool CheckIsValidRenderTargetFile(const std::filesystem::path&) const;
         bool CheckIsValidMeshFile(const std::filesystem::path& file) const;
@@ -367,12 +380,16 @@ namespace Pitaya::Asset
         {
             assetOperateQueue.Push(operate);
         }
+        inline void CommitAssetOperate(Pitaya::Asset::AssetOperate&& operate)
+        {
+            assetOperateQueue.Push(std::move(operate));
+        }
 
     public:
         inline void SyncAssetToGPU(Pitaya::Core::PassKey<Pitaya::Render::Renderer>)
         {
             // 每一帧最多处理5个资源操作 避免过多资源操作导致的卡顿
-            if (cacheAssetOperateQueue.empty()) { cacheAssetOperateQueue = assetOperateQueue.PopN(5); }
+            if (cacheAssetOperateQueue.empty()) { assetOperateQueue.PopN(5, cacheAssetOperateQueue); }
 
             // 在时间预算内处理资产
             Pitaya::Core::InvokeWithTimeBudget(

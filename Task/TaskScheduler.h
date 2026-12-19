@@ -6,11 +6,15 @@
 #include<Context/Common/Module.h>
 #include<Log/Common/FuncTable.h>
 
-#include<queue>
-#include<mutex>
+#include<eastl/vector.h>
+#include<eastl/string.h>
+#include<eastl/string_view.h>
+#include<atomic>
 #include<functional>
-
-namespace Pitaya::Engine { class Engine; }
+#include<queue>
+#include<utility>
+#include<condition_variable>
+#include<mutex>
 
 namespace Pitaya::Task
 {
@@ -47,8 +51,8 @@ namespace Pitaya::Task
 	private:
 		struct Job
 		{
-			explicit Job(std::function<void()> func, std::string_view name)
-				:func(std::move(func)), name(name) {}
+			explicit Job(std::function<void()> func, eastl::string_view name)
+				:func(std::move(func)), name(name.empty() ? "" : name.data(), name.size()) {}
 			Job() = default;
 			Job(const Job&) = delete;
 			Job& operator=(const Job&) = delete;
@@ -69,7 +73,7 @@ namespace Pitaya::Task
 
 		private:
 			std::function<void()> func;
-			std::string name;
+			eastl::string name;
 		};
 
 	private:
@@ -90,7 +94,7 @@ namespace Pitaya::Task
 		void TuneThreadPool(Pitaya::Core::PassKey<Pitaya::Engine::Engine>);
 
 	public:
-		inline void PostJob(std::function<void()> func, std::string_view name = "Unknown")
+		inline void PostJob(std::function<void()> func, eastl::string_view name = "Unknown")
 		{
 			Pitaya::Log::Info("{} Job is Posted!", name);
 			{
@@ -122,10 +126,10 @@ namespace Pitaya::Task
 		}
 
 	private:
-		std::queue<Job> jobs;
 		mutable std::mutex mutex;
 		std::condition_variable cond;
-		std::vector<Pitaya::Core::Thread::Identifier> jobThreads;
 		std::atomic<bool> isRunning = false;
+		std::queue<Job> jobs;
+		eastl::vector<Pitaya::Core::Thread::Identifier> jobThreads;
 	};
 }

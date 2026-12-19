@@ -1,17 +1,18 @@
 #pragma once
 
-#include<string>
+#include<Core/Utils/Type.h>
 #include<mimalloc.h>
 
 namespace Pitaya::Core
 {
-	inline std::string GetMemoryState() noexcept
+	template<StringType String = eastl::string>
+	inline String ReadMemoryState() noexcept
 	{
-		std::string message;
+		String message;
 		mi_stats_print_out([](const char* message, void* arg)
 			{
 				if (message == nullptr || arg == nullptr) { return; }
-				std::string* str = static_cast<std::string*>(arg);
+				auto* str = static_cast<String*>(arg);
 				str->append(message);
 			}, &message);
 		return message;

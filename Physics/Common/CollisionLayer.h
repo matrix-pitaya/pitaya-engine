@@ -1,7 +1,8 @@
 #pragma once
 
+#include<Core/Utils/Type.h>
+#include<eastl/string_view.h>
 #include<cstdint>
-#include<string_view>
 
 namespace Pitaya::Physics
 {
@@ -12,14 +13,20 @@ namespace Pitaya::Physics
 		All     = 0xFFFFFFFF,
 	};
 
-	inline std::string_view ToString(CollisionLayer layer) noexcept
+	inline constexpr const char* GetCollisionLayerName(CollisionLayer collisionLayer) noexcept
 	{
-		switch (layer)
+		switch (collisionLayer)
 		{
-			case CollisionLayer::Empty:			return "Empty";
-			case CollisionLayer::Default:		return "Default";
-			case CollisionLayer::All:			return "All";
-			default:							return "Unknown";
+			case Pitaya::Physics::CollisionLayer::Empty:		return "Empty";
+			case Pitaya::Physics::CollisionLayer::Default:		return "Default";
+			case Pitaya::Physics::CollisionLayer::All:			return "All";
+			default:											return "unknwon";
 		}
+	}
+
+	template<Pitaya::Core::StringViewType StringView = eastl::string_view>
+	inline constexpr StringView ToString(CollisionLayer collisionLayer) noexcept
+	{
+		return GetCollisionLayerName(collisionLayer);
 	}
 }

@@ -2,6 +2,7 @@
 
 #include<Graphic/Common/GraphicResource.h>
 
+#include<eastl/functional.h>
 #include<cstdint>
 #include<functional>
 #include<type_traits>
@@ -77,12 +78,18 @@ namespace Pitaya::Graphic
 
 namespace std
 {
-    template <GraphicResource T>
+    template <::GraphicResource T>
     struct hash<::Pitaya::Graphic::Identifier<T>>
     {
         size_t operator()(const ::Pitaya::Graphic::Identifier<T>& GPUID) const noexcept
         {
-            return std::hash<uint64_t>{}(GPUID);
+            return static_cast<size_t>(static_cast<uint64_t>(GPUID));
         }
     };
+}
+
+namespace eastl
+{
+    template <::GraphicResource T>
+    struct hash<Pitaya::Graphic::Identifier<T>> : std::hash<Pitaya::Graphic::Identifier<T>> {};
 }

@@ -2,12 +2,13 @@
 
 #include<Core/Math/AABB.h>
 #include<Core/Math/Plane.h>
+#include<array>
 
 namespace Pitaya::Core
 {
     struct Frustum
     {
-        Plane Planes[6] = {};
+        std::array<Plane, 6> Planes = {};
 
         Frustum() = default;
         Frustum(glm::mat4 vp)

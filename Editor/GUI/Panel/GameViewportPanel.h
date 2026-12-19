@@ -1,6 +1,7 @@
 #pragma once
 
 #include<Editor/GUI/Panel/ViewportPanel.h>
+#include<eastl/string_view.h>
 
 namespace Pitaya::Editor
 {
@@ -8,7 +9,7 @@ namespace Pitaya::Editor
     {
         friend class GUI;
     private:
-        explicit GameViewportPanel(std::string_view name = "Game")
+        explicit GameViewportPanel(eastl::string_view name = "Game")
             : ViewportPanel(name) {}
         ~GameViewportPanel() override = default;
 

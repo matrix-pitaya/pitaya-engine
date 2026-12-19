@@ -2,6 +2,7 @@
 #include<Thread/Common/FuncTable.h>
 #include<Hook/def.h>
 #include<Core/Utils/String.h>
+#include<Core/Utils/Eastl-Std-Transformer.h>
 #include<Core/Utils/Time.h>
 #include<Core/Utils/File.h>
 
@@ -22,7 +23,10 @@ bool Pitaya::Log::Logger::Initialize()
 }
 void Pitaya::Log::Logger::Release()
 {
-	isRunning.store(false, std::memory_order_release);
+	{
+		std::lock_guard lock(mutex);
+		isRunning.store(false, std::memory_order_release);
+	}
 	cond.notify_one();
 	Pitaya::Thread::UnregisterThread(logThread);
 	Flush();
@@ -35,7 +39,7 @@ void Pitaya::Log::Logger::LogThread()
 		std::unique_lock<std::mutex> lock(mutex);
 		if (!cond.wait_for(lock, WaitTimeoutThreshold,
 			[this] { return !front.empty() || !isRunning.load(std::memory_order_acquire); })) { continue; }
-		std::swap(front, back);
+		front.swap(back);
 		frontMessageCount = 0;
 		lock.unlock();
 
@@ -51,7 +55,7 @@ void Pitaya::Log::Logger::LogThread()
 		if (!isRunning.load(std::memory_order_acquire)) { break; }
 	}
 }
-void Pitaya::Log::Logger::Write(Pitaya::Log::LogLevel level, std::string_view message)
+void Pitaya::Log::Logger::Write(Pitaya::Log::LogLevel level, eastl::string_view message)
 {
 	if (message.empty()) { return; }
 
@@ -89,7 +93,7 @@ void Pitaya::Log::Logger::Write(Pitaya::Log::LogLevel level, std::string_view me
 
 	INVOKE_POSTLOG_HOOK(level, message)
 }
-void Pitaya::Log::Logger::ParseBuffer(const std::vector<std::byte>& buffer)
+void Pitaya::Log::Logger::ParseBuffer(const eastl::vector<std::byte>& buffer)
 {
 	size_t offset = 0;
 	const size_t totalSize = buffer.size();
@@ -111,13 +115,14 @@ void Pitaya::Log::Logger::ParseBuffer(const std::vector<std::byte>& buffer)
 		std::memcpy(&msgLen, buffer.data() + offset, sizeof(uint32_t));
 		offset += sizeof(uint32_t);
 
-		std::string_view msgText(reinterpret_cast<const char*>(buffer.data() + offset), msgLen);
+		eastl::string_view msgText(reinterpret_cast<const char*>(buffer.data() + offset), msgLen);
 		offset += msgLen;
 
 		char date[32] = {};
 		Pitaya::Core::Date(date, logTime);
-		ofs << "[" << date << "][" << ToString(level) << "][" <<
-			Pitaya::Thread::GetThreadName(threadId) << "]" << msgText << "\n";
+		ofs << "[" << date << "][" << ToString<std::string_view>(level) << "][" <<
+			Pitaya::Core::EastlToStd<std::string_view>(Pitaya::Thread::GetThreadName(threadId)) << "]" <<
+			Pitaya::Core::EastlToStd<std::string_view>(msgText) << "\n";
 	}
 }
 void Pitaya::Log::Logger::Flush()

@@ -1,9 +1,10 @@
 #pragma once
 
-#include<vector>
-#include<unordered_set>
+#include<eastl/unordered_set.h>
+#include<eastl/vector.h>
 #include<functional>
 #include<stdexcept>
+#include<utility>
 #include<mimalloc.h>
 
 namespace Pitaya::Core
@@ -84,7 +85,7 @@ namespace Pitaya::Core
     private:
         std::function<void(T*)> OnGet;
         std::function<void(T*)> OnRelease;
-        std::vector<T*> idleObjects;
-        std::unordered_set<T*, std::hash<T*>, std::equal_to<T*>> activeObjects;
+        eastl::vector<T*> idleObjects;
+        eastl::unordered_set<T*> activeObjects;
     };
 }

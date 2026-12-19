@@ -12,8 +12,16 @@
 
 #include<Core/Asset/AssetRef.h>
 
+#include<eastl/vector.h>
+#include<eastl/string_view.h>
+#include<eastl/unordered_map.h>
 #include<glm.hpp>
 #include<gtc/type_ptr.hpp>
+#include<algorithm>
+#include<atomic>
+#include<string>
+#include<string_view>
+#include<utility>
 
 namespace
 {
@@ -87,17 +95,17 @@ bool Pitaya::Import::AssimpMeshImporter::Import(Pitaya::Core::GUID guid, const s
 
     if (!scene || !scene->mRootNode || (scene->mFlags & AI_SCENE_FLAGS_INCOMPLETE) != 0)
     {
-        Pitaya::Log::Error("assimp scene is nor root node or error, GUID:" + guid.ToString() + " , path:" + file.string());
+        Pitaya::Log::Error("assimp scene is nor root node or error, GUID:{} , path:{}", guid.ToString(), file.string());
         out.IsValid = false;
         return false;
     }
 
-    std::vector<Pitaya::Import::MeshPreloadResult::MeshNodeInfo> meshNodeInfos;
+    eastl::vector<Pitaya::Import::MeshPreloadResult::MeshNodeInfo> meshNodeInfos;
     TraverseNodes(scene->mRootNode, glm::mat4(1.0f), meshNodeInfos);
 
     if (meshNodeInfos.empty())
     {
-        Pitaya::Log::Error("traverse mesh node info si empty, GUID:" + guid.ToString() + " , path:" + file.string());
+        Pitaya::Log::Error("traverse mesh node info si empty, GUID:{} , path:{}", guid.ToString(), file.string());
         out.IsValid = false;
         return false;
     }
@@ -116,7 +124,7 @@ bool Pitaya::Import::AssimpMeshImporter::Import(Pitaya::Core::GUID guid, const s
         const aiMaterial* aiMat = scene->mMaterials[matIdx];
         aiString aiMatName;
         aiMat->Get(AI_MATKEY_NAME, aiMatName);
-        std::string matName = aiMatName.C_Str();
+        std::string matName(aiMatName.C_Str(), aiMatName.length);
         if (matName == AI_DEFAULT_MATERIAL_NAME || matName.empty())
         {
             //默认材质则使用引擎内置材质
@@ -124,7 +132,8 @@ bool Pitaya::Import::AssimpMeshImporter::Import(Pitaya::Core::GUID guid, const s
             continue;
         }
 
-        std::filesystem::path matFilePath = file.parent_path() / std::filesystem::path(matName + ".mat");
+        matName += ".mat";
+        std::filesystem::path matFilePath = file.parent_path() / matName;
         std::filesystem::path virtualpath;
         if (!Pitaya::Asset::TransformToVirtualPath(matFilePath, file.parent_path(), virtualpath)) { continue; }
         Pitaya::Core::GUID matGuid;
@@ -202,7 +211,7 @@ bool Pitaya::Import::AssimpMeshImporter::Import(Pitaya::Core::GUID guid, const s
 
     if (!scene || scene->mFlags & AI_SCENE_FLAGS_INCOMPLETE || !scene->mRootNode)
     {
-        Pitaya::Log::Error("Assimp Import Failed:" + std::string(importer.GetErrorString()));
+        Pitaya::Log::Error("Assimp Import Failed:{}", importer.GetErrorString());
         return false;
     }
 
@@ -339,7 +348,7 @@ bool Pitaya::Import::AssimpMeshImporter::Import(Pitaya::Core::GUID guid, const s
 {
     if (!preload.IsValid || preload.Type != Pitaya::Graphic::MeshType::SkinnedMesh)
     {
-        Pitaya::Log::Error("Mesh is invalid or type error, GUID:" + guid.ToString() + " , path:" + file.string());
+        Pitaya::Log::Error("Mesh is invalid or type error, GUID:{} , path:{}", guid.ToString(), file.string());
         out.IsValid = false;
         return false;
     }
@@ -401,8 +410,8 @@ bool Pitaya::Import::AssimpMeshImporter::Import(Pitaya::Core::GUID guid, const s
     uint32_t globalVertexOffset = 0;
     uint32_t globalIndexOffset = 0;
 
-    // 骨骼映射表 (Name -> Local ID)
-    std::unordered_map<std::string, uint32_t> boneNameToIdMap;
+    // The Assimp scene owns the bone names throughout this import.
+    eastl::unordered_map<eastl::string_view, uint32_t> boneNameToIdMap;
     for (uint32_t i = 0; i < preload.SubMeshCount; i++)
     {
         const auto& currentSubPreload = preload.SubMeshPreloadResults[i];
@@ -486,15 +495,13 @@ bool Pitaya::Import::AssimpMeshImporter::Import(Pitaya::Core::GUID guid, const s
         for (uint32_t b = 0; b < currentAiMesh->mNumBones; b++)
         {
             const aiBone* currentBone = currentAiMesh->mBones[b];
-            std::string boneName(currentBone->mName.C_Str());
-            uint32_t boneId = 0;
+            const eastl::string_view boneName(currentBone->mName.C_Str(), currentBone->mName.length);
 
             // 注册/查找骨骼 ID
-            if (boneNameToIdMap.find(boneName) == boneNameToIdMap.end())
+            const auto [bone, inserted] = boneNameToIdMap.try_emplace(boneName, static_cast<uint32_t>(out.BoneInverseMatrices.size()));
+            const uint32_t boneId = bone->second;
+            if (inserted)
             {
-                boneId = static_cast<uint32_t>(out.BoneInverseMatrices.size());
-                boneNameToIdMap[boneName] = boneId;
-
                 // 转换 Offset Matrix (Assimp 格式 -> GLM)
                 const aiMatrix4x4& aiOffset = currentBone->mOffsetMatrix;
                 glm::mat4 offsetMat;
@@ -512,10 +519,6 @@ bool Pitaya::Import::AssimpMeshImporter::Import(Pitaya::Core::GUID guid, const s
                 // 如果我们写 mat[0][0] = a1 ... 这是把行数据直接填入，等同于没有转置。
                 // 此时 mat * vec 行为正确。
                 out.BoneInverseMatrices.push_back(glm::transpose(offsetMat));
-            }
-            else
-            {
-                boneId = boneNameToIdMap[boneName];
             }
 
             // 填充受影响的顶点
@@ -588,7 +591,7 @@ bool Pitaya::Import::AssimpMeshImporter::Import(Pitaya::Core::GUID guid, const s
     return true;
 }
 
-void Pitaya::Import::AssimpMeshImporter::TraverseNodes(aiNode* node, const glm::mat4& parentTransform, std::vector<Pitaya::Import::MeshPreloadResult::MeshNodeInfo>& outMeshInfos)
+void Pitaya::Import::AssimpMeshImporter::TraverseNodes(aiNode* node, const glm::mat4& parentTransform, eastl::vector<Pitaya::Import::MeshPreloadResult::MeshNodeInfo>& outMeshInfos)
 {
     aiMatrix4x4 aiLocalTransform = node->mTransformation;
     glm::mat4 localTransform = glm::mat4(1.0f);

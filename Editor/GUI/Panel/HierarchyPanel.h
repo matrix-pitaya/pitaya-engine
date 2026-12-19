@@ -9,6 +9,7 @@
 #include<Game/Component/MeshRenderer.h>
 #include<Asset/Common/Mesh.h>
 
+#include<eastl/string_view.h>
 #include<functional>
 
 namespace Pitaya::Editor
@@ -18,7 +19,7 @@ namespace Pitaya::Editor
         friend class Pitaya::Editor::GUI;
 
     private:
-        explicit HierarchyPanel(std::string_view name = "Hierarchy")
+        explicit HierarchyPanel(eastl::string_view name = "Hierarchy")
             : Panel(name) { }
         ~HierarchyPanel() override = default;
 
