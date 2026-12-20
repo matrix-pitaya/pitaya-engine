@@ -650,7 +650,6 @@ void Pitaya::Engine::Engine::BeginFrame()
     this->modules.InputMonitor->PrepareNewFrame(Pitaya::Core::PassKey<Pitaya::Engine::Engine>());
     this->modules.Window->PollEvents(Pitaya::Core::PassKey<Pitaya::Engine::Engine>());
     this->modules.InputMonitor->UpdateSnapshots(Pitaya::Core::PassKey<Pitaya::Engine::Engine>());
-    this->modules.TaskScheduler->TuneThreadPool(Pitaya::Core::PassKey<Pitaya::Engine::Engine>());
 
     // handle gameplay request
     const auto request = INVOKE_TAKEGAMEPLAYREQUEST_HOOK;
@@ -872,6 +871,7 @@ void Pitaya::Engine::Engine::EndFrame()
             Pitaya::Runtime::VirtualMachine::Callback::EndFrame);
 
     this->modules.GameWorld.EndFrame();
+    this->modules.TaskScheduler->TuneThreadPool(Pitaya::Core::PassKey<Pitaya::Engine::Engine>());
 }
 void Pitaya::Engine::Engine::FrameSync()
 {

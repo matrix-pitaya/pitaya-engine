@@ -10,6 +10,7 @@
 #include<eastl/string.h>
 #include<eastl/string_view.h>
 #include<atomic>
+#include<chrono>
 #include<functional>
 #include<queue>
 #include<utility>
@@ -96,6 +97,9 @@ namespace Pitaya::Task
 		bool Initialize();
 		void Release();
 
+	private:
+		bool AddJobThread();
+
 	public:
 		void TuneThreadPool(Pitaya::Core::PassKey<Pitaya::Engine::Engine>);
 
@@ -103,11 +107,16 @@ namespace Pitaya::Task
 		inline void PostJob(std::function<void()> func, eastl::string_view name = "Unknown", bool trace = true)
 		{
 			if (trace)
-				Pitaya::Log::Info("{} Job is Posted!", name);
+				Pitaya::Log::Info("Posting job {}", name);
 
 			{
 				std::lock_guard<std::mutex> lock(mutex);
+				// Running jobs may still enqueue dependencies while the pool drains.
+				if (!isRunning.load(std::memory_order_acquire) && busyThreads == 0 && jobs.empty())
+					return;
+
 				jobs.emplace(std::move(func), name, trace);
+				retireRequested = false;
 			}
 			cond.notify_one();
 		}
@@ -119,25 +128,52 @@ namespace Pitaya::Task
 		}
 		inline void JobThread()
 		{
+			std::unique_lock lock(mutex);
 			while (true)
 			{
-				Job job;
+				cond.wait(lock, [this] { return !jobs.empty() || retireRequested || !isRunning.load(std::memory_order_acquire); });
+				if (jobs.empty())
 				{
-					std::unique_lock<std::mutex> lock(mutex);
-					cond.wait(lock, [this] { return !jobs.empty() || !isRunning.load(std::memory_order_acquire); });
-					if (!isRunning.load(std::memory_order_acquire) && jobs.empty()) { break; }
-					job = std::move(jobs.front());
-					jobs.pop();
+					if (retireRequested)
+					{
+						retireRequested = false;
+						retiredThread = Pitaya::Core::Thread::GetCurrentThreadId();
+					}
+					return;
 				}
-				job();
+
+				// Run the job and destroy its captures outside the queue lock.
+				{
+					Job job = std::move(jobs.front());
+					jobs.pop();
+					++busyThreads;
+					lock.unlock();
+					job();
+				}
+				lock.lock();
+				--busyThreads;
 			}
 		}
+
+	private:
+		inline static constexpr size_t MinThreadCount = 2;
+		inline static constexpr size_t GrowThreshold = 2;
+		inline static constexpr size_t ShrinkThreshold = 10;
+		inline static constexpr std::chrono::seconds TuneInterval{ 1 };
 
 	private:
 		mutable std::mutex mutex;
 		std::condition_variable cond;
 		std::atomic<bool> isRunning = false;
 		std::queue<Job> jobs;
-		eastl::vector<Pitaya::Core::Thread::Identifier> jobThreads;
+		eastl::vector<Pitaya::Core::Thread::Identifier> jobThreads; // Only the main thread changes the pool size and the tuning schedule.
+		std::chrono::steady_clock::time_point nextTuneTime = {};
+		size_t maxThreadCount = MinThreadCount;
+		size_t busyThreads = 0;
+		size_t threadSerial = 0;
+		size_t busyChecks = 0;
+		size_t idleChecks = 0;
+		bool retireRequested = false;
+		Pitaya::Core::Thread::Identifier retiredThread = Pitaya::Core::Thread::Identifier::Invalid;
 	};
 }
