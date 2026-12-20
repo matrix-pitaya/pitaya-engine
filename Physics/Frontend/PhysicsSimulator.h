@@ -547,10 +547,10 @@ namespace Pitaya::Physics
             }
             condition.notify_all();
 
-			// unregister the physics thread from the thread tracker, which will wait for it to finish
+			// Join the physics thread before clearing its buffers.
             if (physicsThread != Pitaya::Core::Thread::Identifier::Invalid)
             {
-                Pitaya::Thread::UnregisterThread(physicsThread);
+                Pitaya::Thread::JoinThread(physicsThread);
                 physicsThread = Pitaya::Core::Thread::Identifier::Invalid;
             }
 

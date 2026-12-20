@@ -51,8 +51,8 @@ namespace Pitaya::Task
 	private:
 		struct Job
 		{
-			explicit Job(std::function<void()> func, eastl::string_view name)
-				:func(std::move(func)), name(name.empty() ? "" : name.data(), name.size()) {}
+			explicit Job(std::function<void()> func, eastl::string_view name, bool trace)
+				:func(std::move(func)), name(name.empty() ? "" : name.data(), name.size()), trace(trace) {}
 			Job() = default;
 			Job(const Job&) = delete;
 			Job& operator=(const Job&) = delete;
@@ -66,14 +66,20 @@ namespace Pitaya::Task
 					return;
 				}
 
-				Pitaya::Log::Info("{} Job Star!", name);
+				if (trace)
+					Pitaya::Log::Info("{} Job Start!", name);
+
+				// invoke task func
 				func();
-				Pitaya::Log::Info("{} Job Over!", name);
+
+				if (trace)
+					Pitaya::Log::Info("{} Job Over!", name);
 			}
 
 		private:
 			std::function<void()> func;
 			eastl::string name;
+			bool trace = false;
 		};
 
 	private:
@@ -94,12 +100,14 @@ namespace Pitaya::Task
 		void TuneThreadPool(Pitaya::Core::PassKey<Pitaya::Engine::Engine>);
 
 	public:
-		inline void PostJob(std::function<void()> func, eastl::string_view name = "Unknown")
+		inline void PostJob(std::function<void()> func, eastl::string_view name = "Unknown", bool trace = true)
 		{
-			Pitaya::Log::Info("{} Job is Posted!", name);
+			if (trace)
+				Pitaya::Log::Info("{} Job is Posted!", name);
+
 			{
 				std::lock_guard<std::mutex> lock(mutex);
-				jobs.emplace(std::move(func), name);
+				jobs.emplace(std::move(func), name, trace);
 			}
 			cond.notify_one();
 		}

@@ -63,6 +63,12 @@
     <ClInclude Include="GUI\Panel\ProjectPanel.h">
       <Filter>头文件</Filter>
     </ClInclude>
+    <ClInclude Include="Script\ScriptCompiler.h">
+      <Filter>头文件</Filter>
+    </ClInclude>
+    <ClInclude Include="Script\ScriptRegistry.h">
+      <Filter>头文件</Filter>
+    </ClInclude>
     <ClInclude Include="GUI\IconFontCppHeaders\IconsFontAwesome6.h">
       <Filter>头文件</Filter>
     </ClInclude>
@@ -149,6 +155,21 @@
     <ClCompile Include="GUI\Panel\InspectorPanel.cpp">
       <Filter>源文件</Filter>
     </ClCompile>
+    <ClCompile Include="GUI\Panel\PreferencesPanel.cpp">
+      <Filter>源文件</Filter>
+    </ClCompile>
+    <ClCompile Include="GUI\Panel\ProjectPanel.cpp">
+      <Filter>源文件</Filter>
+    </ClCompile>
+    <ClCompile Include="Script\ScriptCompiler.cpp">
+      <Filter>源文件</Filter>
+    </ClCompile>
+    <ClCompile Include="Script\ScriptProject.cpp">
+      <Filter>源文件</Filter>
+    </ClCompile>
+    <ClCompile Include="Script\ScriptRegistry.cpp">
+      <Filter>源文件</Filter>
+    </ClCompile>
     <ClCompile Include="GUI\Panel\HierarchyPanel.cpp">
       <Filter>源文件</Filter>
     </ClCompile>
@@ -161,5 +182,13 @@
     <ClCompile Include="GUI\FileDialog\Tinyfiledialogs\tinyfiledialogs.c">
       <Filter>源文件</Filter>
     </ClCompile>
+  </ItemGroup>
+  <ItemGroup>
+    <None Include="Script\ScriptTool.cs">
+      <Filter>源文件</Filter>
+    </None>
+    <None Include="Script\ScriptTool.exe.config">
+      <Filter>资源文件</Filter>
+    </None>
   </ItemGroup>
 </Project>

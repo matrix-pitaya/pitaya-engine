@@ -3,10 +3,12 @@
 #include<Editor/GUI/Panel/Panel.h>
 #include<Editor/GUI/IconFontCppHeaders/IconsFontAwesome6.h>
 #include<Core/Utils/File.h>
+#include<Runtime/Component/Script.h>
 
 #include<eastl/string_view.h>
 #include<eastl/vector.h>
 #include<algorithm>
+#include<array>
 #include<filesystem>
 #include<string>
 #include<unordered_map>
@@ -62,27 +64,29 @@ namespace Pitaya::Editor
                 return;
             }
 
-            // 视口宽度检测
-            float panelWidth = ImGui::GetContentRegionAvail().x;
-            float switchThreshold = 350.0f; // 宽度阈值
+            const bool treeMode = ImGui::GetContentRegionAvail().x < 350.0f;
+            ImGui::BeginChild(treeMode ? "FolderTreeMode" : "GridContentMode");
+            if (ImGui::IsWindowHovered() && ImGui::IsMouseClicked(ImGuiMouseButton_Right))
+                selectedPath = currentDirectory;
 
-            if (panelWidth < switchThreshold)
+            if (treeMode)
             {
-                // 窄模式 只显示树状列表
-                ImGui::BeginChild("FolderTreeMode", ImVec2(0, 0), false);
                 DrawDirectoryTree(baseDirectory);
-                ImGui::EndChild();
             }
             else
             {
-                // 宽模式 只显示大图标网格
-                ImGui::BeginChild("GridContentMode", ImVec2(0, 0), false);
                 DrawDirectoryContents();
-                ImGui::EndChild();
             }
+
+            revealScript = false;
+            DrawScriptMenu();
+            ImGui::EndChild();
         }
 
     private:
+        void DrawScriptMenu();
+        const char* CreateScript();
+
         void DrawDirectoryTree(const std::filesystem::path& currentParent)
         {
             const auto& nodes = GetCachedDirectoryNodes(currentParent);
@@ -93,6 +97,12 @@ namespace Pitaya::Editor
                     ImGuiTreeNodeFlags flags = ImGuiTreeNodeFlags_OpenOnArrow | ImGuiTreeNodeFlags_SpanAvailWidth;
                     if (selectedPath == node.path) { flags |= ImGuiTreeNodeFlags_Selected; }
                     if (node.isEmptyDir) { flags |= ImGuiTreeNodeFlags_Leaf; }
+                    if (revealScript)
+                    {
+                        const auto relative = selectedPath.lexically_relative(node.path);
+                        if (!relative.empty() && *relative.begin() != "..")
+                            ImGui::SetNextItemOpen(true);
+                    }
 
                     ImGuiID nodeID = ImGui::GetID(node.pathText.c_str());
                     bool isNodeOpen = ImGui::GetStateStorage()->GetInt(nodeID, 0) != 0;
@@ -102,14 +112,14 @@ namespace Pitaya::Editor
                     bool opened = ImGui::TreeNodeEx(node.pathText.c_str(), flags, "%s", icon);
                     ImGui::PopStyleColor();
 
-                    ImGui::SameLine();
-                    ImGui::Text("%s", node.name.c_str());
-
-                    if (ImGui::IsItemClicked())
+                    if (ImGui::IsItemClicked() || ImGui::IsItemClicked(ImGuiMouseButton_Right))
                     {
                         currentDirectory = node.path;
                         selectedPath = node.path;
                     }
+
+                    ImGui::SameLine();
+                    ImGui::TextUnformatted(node.name.c_str());
 
                     if (opened)
                     {
@@ -126,13 +136,13 @@ namespace Pitaya::Editor
                     ImGui::TreeNodeEx(node.pathText.c_str(), flags, "%s", ICON_FA_FILE);
                     ImGui::PopStyleColor();
 
-                    ImGui::SameLine();
-                    ImGui::Text("%s", node.name.c_str());
-
-                    if (ImGui::IsItemClicked())
-                    {
+                    if (ImGui::IsItemClicked() || ImGui::IsItemClicked(ImGuiMouseButton_Right))
                         selectedPath = node.path;
-                    }
+
+                    ImGui::SameLine();
+                    ImGui::TextUnformatted(node.name.c_str());
+                    if (revealScript && selectedPath == node.path)
+                        ImGui::SetScrollHereY();
                 }
             }
         }
@@ -150,7 +160,7 @@ namespace Pitaya::Editor
 
             ImGui::SameLine();
 
-            std::filesystem::path relativePath = std::filesystem::relative(currentDirectory, baseDirectory);
+            const auto relativePath = currentDirectory.lexically_relative(baseDirectory);
             const std::string pathText = (relativePath == ".") ? "Workspace" : relativePath.string();
             ImGui::Text("Path: %s", pathText.c_str());
 
@@ -170,6 +180,7 @@ namespace Pitaya::Editor
                 {
                     ImGui::TableNextColumn();
                     ImGui::PushID(node.pathText.c_str());
+                    ImGui::BeginGroup();
 
                     ImVec4 iconColor = node.isDirectory ? ImVec4(0.9f, 0.7f, 0.3f, 1.0f) : ImVec4(0.7f, 0.7f, 0.7f, 1.0f);
 
@@ -206,6 +217,11 @@ namespace Pitaya::Editor
                     }
 
                     ImGui::PopTextWrapPos();
+                    ImGui::EndGroup();
+                    if (revealScript && selectedPath == node.path)
+                        ImGui::SetScrollHereY();
+                    if (ImGui::IsItemClicked(ImGuiMouseButton_Right))
+                        selectedPath = node.path;
                     ImGui::PopID();
                 }
                 ImGui::EndTable();
@@ -302,5 +318,9 @@ namespace Pitaya::Editor
         std::filesystem::path selectedPath;         // 当前树状图或被选中的确切目标 (文件或文件夹) 
 
         std::unordered_map<std::filesystem::path, DirectoryCache> directoryCache; // 高速缓存池
+        std::filesystem::path scriptDirectory;
+        std::array<char, Pitaya::Runtime::Script::MAX_STR_SIZE> scriptName = {};
+        const char* scriptError = nullptr;
+        bool revealScript = false;
     };
 }

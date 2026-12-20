@@ -31,7 +31,8 @@ void Pitaya::Task::TaskScheduler::Release()
 		isRunning.store(false, std::memory_order_release);
 	}
 	cond.notify_all();
-	for (auto threadId : jobThreads) { Pitaya::Thread::UnregisterThread(threadId); }
+	for (auto threadId : jobThreads)
+		Pitaya::Thread::JoinThread(threadId);
 	jobThreads.clear();
 }
 void Pitaya::Task::TaskScheduler::TuneThreadPool(Pitaya::Core::PassKey<Pitaya::Engine::Engine>)

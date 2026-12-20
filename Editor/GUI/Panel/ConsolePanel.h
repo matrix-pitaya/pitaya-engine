@@ -1,7 +1,6 @@
 #pragma once
 
 #include<Core/Color/Color.h>
-#include<Core/Thread/Thread.h>
 #include<Core/Container/ThreadSafe/ThreadSafeQueue.h>
 #include<Core/Utils/Time.h>
 #include<Core/Utils/String.h>
@@ -46,9 +45,7 @@ namespace Pitaya::Editor
         {
             ConsoleMessage msg;
             if (!message.empty()) { msg.message = message; }
-            Pitaya::Core::CopyStringToBuffer(
-                Pitaya::Thread::GetThreadName(Pitaya::Core::Thread::GetCurrentThreadId()),
-                msg.thread.data(), msg.thread.size());
+            Pitaya::Core::CopyStringToBuffer(Pitaya::Thread::GetCurrentThreadName(), msg.thread.data(), msg.thread.size());
             Pitaya::Core::Date(msg.time.data(), msg.time.size());
             switch (level)
             {

@@ -14,8 +14,10 @@
 #include<Runtime/Component/Light.h>
 
 #include<entt/entt.hpp>
+#include<eastl/vector.h>
 #include<glm.hpp>
 #include<array>
+#include<cstdio>
 #include<utility>
 #include<cmath>
 #include<limits>
@@ -741,22 +743,90 @@ namespace
                     rigidBody->SetRestitution(restitution);
             });
     }
+    inline const char* GetScriptLabel(const eastl::vector<Pitaya::Editor::ScriptRegistry::ScriptInfo>& scripts, size_t index)
+    {
+        const auto& script = scripts[index];
+        // The registry groups equal short names together.
+        if ((index > 0 && scripts[index - 1].Name == script.Name) ||
+            (index + 1 < scripts.size() && scripts[index + 1].Name == script.Name))
+            return script.FullName.c_str();
+
+        return script.Name.c_str();
+    }
+    inline void DrawAddScriptItems(entt::entity entity, const char* search)
+    {
+        if (auto* scene = Pitaya::Runtime::GetActiveScene())
+        {
+            const auto& scripts = Pitaya::Editor::Editor::Instance().GetScriptRegistry().GetScripts();
+            const bool showAll = search[0] == '\0' || ImStricmp(search, "Script") == 0;
+            if (scripts.empty() && showAll)
+            {
+                ImGui::SeparatorText("Scripts");
+                ImGui::TextDisabled("No compiled scripts found");
+                return;
+            }
+
+            auto& ecs = scene->GetECS();
+            const bool hasScript = ecs.HasComponent<Pitaya::Runtime::Script>(entity);
+            bool showHeader = true;
+            for (size_t i = 0; i < scripts.size(); ++i)
+            {
+                const auto& script = scripts[i];
+                if (!showAll && !ImStristr(script.FullName.c_str(), nullptr, search, nullptr))
+                    continue;
+
+                if (showHeader)
+                {
+                    ImGui::SeparatorText("Scripts");
+                    if (hasScript) { ImGui::TextDisabled("Change the type in the Script component."); }
+                    showHeader = false;
+                }
+
+                char label[Pitaya::Runtime::Script::MAX_STR_SIZE + 16] = {};
+                std::snprintf(label, sizeof(label), ICON_FA_FILE_CODE "  %s", GetScriptLabel(scripts, i));
+                ImGui::BeginDisabled(hasScript);
+                if (ImGui::Selectable(label))
+                {
+                    Pitaya::Runtime::Script binding;
+                    if (binding.SetScriptTypeName(script.FullName))
+                        ecs.AddComponent<Pitaya::Runtime::Script>(entity, binding);
+                    ImGui::CloseCurrentPopup();
+                }
+                ImGui::SetItemTooltip("%s", script.FullName.c_str());
+                ImGui::EndDisabled();
+            }
+        }
+    }
     inline void DrawScriptUI(entt::entity e)
     {
         DrawComponentUI<Pitaya::Runtime::Script>(e, ICON_FA_FILE_CODE " Script",
             [](Pitaya::Runtime::GameScene*, Pitaya::Runtime::Script* script)
             {
-                char classNameBuffer[Pitaya::Runtime::Script::MAX_STR_SIZE] = {};
-                Pitaya::Core::CopyStringToCharArray(script->GetScriptTypeName(), classNameBuffer);
+                const auto& scripts = Pitaya::Editor::Editor::Instance().GetScriptRegistry().GetScripts();
+                const auto typeName = script->GetScriptTypeName();
+                size_t selected = 0;
+                while (selected < scripts.size() && scripts[selected].FullName != typeName)
+                    ++selected;
 
-                ImGui::PushID(script);
+                const char* preview = selected < scripts.size() ? GetScriptLabel(scripts, selected) : "Select a script";
                 ImGui::AlignTextToFramePadding();
                 ImGui::TextUnformatted("Type");
                 ImGui::SameLine();
                 ImGui::SetNextItemWidth(-1.0f);
-                if (ImGui::InputTextWithHint("##Type", "Namespace.ClassName", classNameBuffer, sizeof(classNameBuffer)))
-                    script->SetScriptTypeName(classNameBuffer);
-                ImGui::PopID();
+                if (ImGui::BeginCombo("##Type", preview))
+                {
+                    if (scripts.empty()) { ImGui::TextDisabled("No compiled scripts found"); }
+                    for (size_t i = 0; i < scripts.size(); ++i)
+                    {
+                        if (ImGui::Selectable(GetScriptLabel(scripts, i), i == selected) && script->SetScriptTypeName(scripts[i].FullName))
+                            selected = i;
+                        ImGui::SetItemTooltip("%s", scripts[i].FullName.c_str());
+                        if (i == selected) { ImGui::SetItemDefaultFocus(); }
+                    }
+                    ImGui::EndCombo();
+                }
+                if (selected == scripts.size() && !typeName.empty())
+                    ImGui::TextWrapped("Missing script: %s", typeName.data());
             });
     }
     inline constexpr const auto ComponentItems = std::to_array<ComponentItem>({
@@ -765,8 +835,7 @@ namespace
         MakeComponentItem<Pitaya::Runtime::MeshRenderer>(ICON_FA_CUBES, "Mesh Renderer", &DrawMeshRendererUI),
         MakeComponentItem<Pitaya::Runtime::MaterialOverride>(ICON_FA_PAINT_ROLLER, "Material Override", &DrawMaterialOverrideUI),
         MakeComponentItem<Pitaya::Runtime::BoxCollider>(ICON_FA_BOX, "Box Collider", &DrawBoxColliderUI),
-        MakeComponentItem<Pitaya::Runtime::RigidBody>(ICON_FA_WEIGHT_HANGING, "Rigidbody", &DrawRigidbodyUI),
-        MakeComponentItem<Pitaya::Runtime::Script>(ICON_FA_FILE_CODE, "Script", &DrawScriptUI)
+        MakeComponentItem<Pitaya::Runtime::RigidBody>(ICON_FA_WEIGHT_HANGING, "Rigidbody", &DrawRigidbodyUI)
     });
 }
 
@@ -787,6 +856,7 @@ void Pitaya::Editor::InspectorPanel::DrawEntity()
     DrawTransformUI(entity);
     for (const auto& item : ComponentItems)
         item.DrawFunc(entity);
+    DrawScriptUI(entity);
 
     ImGui::Spacing();
     ImGui::Separator();
@@ -805,26 +875,21 @@ void Pitaya::Editor::InspectorPanel::DrawEntity()
     if (ImGui::BeginPopup("AddComponentPopup", ImGuiWindowFlags_NoTitleBar | ImGuiWindowFlags_NoResize |
         ImGuiWindowFlags_NoMove | ImGuiWindowFlags_AlwaysAutoResize))
     {
-        const constexpr uint32_t MAX_SEARCH_SIZE = 256;
-
-        static char InputBuffer[MAX_SEARCH_SIZE] = {};
+        static char InputBuffer[256] = {};
+        if (ImGui::IsWindowAppearing())
+        {
+            InputBuffer[0] = '\0';
+            ImGui::SetKeyboardFocusHere();
+        }
         ImGui::PushItemWidth(-1);
         ImGui::InputTextWithHint("##Search", ICON_FA_MAGNIFYING_GLASS " Search...", InputBuffer, sizeof(InputBuffer));
         ImGui::PopItemWidth();
         ImGui::Spacing();
 
-        char inputLower[MAX_SEARCH_SIZE] = {};
-        Pitaya::Core::CopyStringToCharArray(InputBuffer, inputLower);
-        Pitaya::Core::ToLower(inputLower);
-
-        ImGui::BeginChild("ComponentList", ImVec2(0, 150), true);
+        ImGui::BeginChild("ComponentList", ImVec2(0, ImGui::GetTextLineHeightWithSpacing() * 10.0f), true);
         for (const auto& item : ComponentItems)
         {
-            char nameLower[MAX_SEARCH_SIZE] = {};
-            Pitaya::Core::CopyStringToCharArray(item.Name, nameLower);
-            Pitaya::Core::ToLower(nameLower);
-
-            if (inputLower[0] == '\0' || std::strstr(nameLower, inputLower) != nullptr)
+            if (InputBuffer[0] == '\0' || ImStristr(item.Name, nullptr, InputBuffer, nullptr))
             {
                 bool hasComp = item.HasFunc(entity);
                 if (hasComp) { ImGui::BeginDisabled(); }
@@ -833,12 +898,13 @@ void Pitaya::Editor::InspectorPanel::DrawEntity()
                 if (ImGui::Selectable(labelBuf))
                 {
                     item.AddFunc(entity);
-                    InputBuffer[0] = '\0';
                     ImGui::CloseCurrentPopup();
                 }
                 if (hasComp) { ImGui::EndDisabled(); }
             }
         }
+
+        DrawAddScriptItems(entity, InputBuffer);
         ImGui::EndChild();
         ImGui::EndPopup();
     }

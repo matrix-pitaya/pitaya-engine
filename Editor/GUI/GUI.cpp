@@ -201,6 +201,7 @@ void Pitaya::Editor::GUI::SetStyle()
 	io.ConfigFlags |= ImGuiConfigFlags_NavEnableKeyboard;
 	io.ConfigFlags |= ImGuiConfigFlags_DockingEnable;
 	// io.ConfigFlags |= ImGuiConfigFlags_ViewportsEnable;	//TODO 涉及到同步点 暂时不做拖拽出窗口
+	panels.preferencesPanel.RegisterSettings();
 	auto fontRC = Pitaya::Core::LoadBuiltInRC(IDR_FONT_SEGOEUI_TTF);
 	ImFontConfig fontConfig;
 	fontConfig.FontDataOwnedByAtlas = false;
@@ -516,8 +517,10 @@ void Pitaya::Editor::GUI::DrawToolbar()
 
 	const bool gameplayActive = stateMachine.IsGameplayActive();
 	const bool isPaused = stateMachine.IsPaused();
+	const bool compiling = !gameplayActive && Pitaya::Editor::Editor::Instance().GetScriptCompiler().IsRefreshing();
 
 	//Play / Stop 按钮
+	ImGui::BeginDisabled(compiling);
 	ImGui::PushStyleColor(ImGuiCol_Button, gameplayActive ? toolActiveBg : bgNormal);
 	ImGui::PushStyleColor(ImGuiCol_ButtonHovered, gameplayActive ? toolHoverBg : bgHover);
 	ImGui::PushStyleColor(ImGuiCol_ButtonActive, gameplayActive ? toolActiveBg : bgActiveClick);
@@ -528,6 +531,9 @@ void Pitaya::Editor::GUI::DrawToolbar()
 	}
 	if (ImGui::IsItemHovered()) { ImGui::SetTooltip(gameplayActive ? "Stop" : "Play"); }
 	ImGui::PopStyleColor(3);
+	ImGui::EndDisabled();
+	if (compiling && ImGui::IsItemHovered(ImGuiHoveredFlags_AllowWhenDisabled))
+		ImGui::SetTooltip("Refreshing scripts...");
 	ImGui::SameLine();
 
 	//禁用态逻辑 (未播放时不可暂停和单步)
@@ -559,6 +565,11 @@ void Pitaya::Editor::GUI::DrawToolbar()
 	if (!gameplayActive) { ImGui::EndDisabled(); }
 
 	ImGui::PopStyleVar(); //弹出中部的间距
+	if (compiling && windowWidth > 540.0f)
+	{
+		ImGui::SameLine(0.0f, 10.0f);
+		ImGui::TextDisabled("Refreshing scripts...");
+	}
 
 	//右侧区域
 	float rightBtnWidth = 66.0f;

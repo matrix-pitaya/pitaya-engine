@@ -193,6 +193,8 @@
     <ClInclude Include="GUI\Panel\InspectorPanel.h" />
     <ClInclude Include="GUI\Panel\Panel.h" />
     <ClInclude Include="GUI\Panel\ProjectPanel.h" />
+    <ClInclude Include="Script\ScriptCompiler.h" />
+    <ClInclude Include="Script\ScriptRegistry.h" />
     <ClInclude Include="GUI\Panel\SceneViewportPanel.h" />
     <ClInclude Include="GUI\Panel\UtilsPanel.h" />
     <ClInclude Include="GUI\Panel\ViewportPanel.h" />
@@ -217,13 +219,49 @@
     <ClCompile Include="GUI\GUI.cpp" />
     <ClCompile Include="GUI\Panel\HierarchyPanel.cpp" />
     <ClCompile Include="GUI\Panel\InspectorPanel.cpp" />
+    <ClCompile Include="GUI\Panel\PreferencesPanel.cpp" />
+    <ClCompile Include="GUI\Panel\ProjectPanel.cpp" />
+    <ClCompile Include="Script\ScriptCompiler.cpp" />
+    <ClCompile Include="Script\ScriptProject.cpp" />
+    <ClCompile Include="Script\ScriptRegistry.cpp" />
     <ClCompile Include="GUI\Panel\ProfilerPanel.cpp" />
     <ClCompile Include="GUI\Panel\SceneViewportPanel.cpp" />
     <ClCompile Include="GUI\Panel\UtilsPanel.cpp" />
     <ClCompile Include="Profiler\Profiler.cpp" />
     <ClCompile Include="StateMachine\StateMachine.cpp" />
   </ItemGroup>
+  <ItemGroup>
+    <None Include="Script\ScriptTool.cs" />
+    <None Include="Script\ScriptTool.exe.config" />
+  </ItemGroup>
   <Import Project="$(VCTargetsPath)\Microsoft.Cpp.targets" />
+  <Target Name="SeedDefaultScriptSamples" AfterTargets="Build"
+          Condition="'$(Platform)' == 'x64' And '$(Configuration)' == 'Release' And !Exists('$(OutDir)workspace\.pitaya-script-samples')">
+    <PropertyGroup>
+      <SampleFolder>$(OutDir)workspace\Asset\Script\</SampleFolder>
+    </PropertyGroup>
+    <ItemGroup>
+      <ScriptSample Include="$(ProjectDir)..\Samples\Scripts\*.cs" />
+    </ItemGroup>
+    <MakeDir Directories="$(SampleFolder)" />
+    <Copy SourceFiles="%(ScriptSample.FullPath)" DestinationFolder="$(SampleFolder)"
+          Condition="!Exists('$(SampleFolder)%(ScriptSample.Filename)%(ScriptSample.Extension)')" />
+    <Touch Files="$(OutDir)workspace\.pitaya-script-samples" AlwaysCreate="true" />
+  </Target>
+  <Target Name="BuildScriptTool" AfterTargets="Build" Condition="'$(Platform)' == 'x64' And Exists('$(OutDir)mono\bin\mono.exe')"
+          Inputs="Script\ScriptTool.cs;$(MSBuildProjectFullPath)" Outputs="$(OutDir)Pitaya.ScriptTool.exe">
+    <PropertyGroup>
+      <MonoFramework>$(OutDir)mono\lib\mono\4.5</MonoFramework>
+    </PropertyGroup>
+    <ItemGroup>
+      <ScriptToolReference Include="$(MonoFramework)\System.Core.dll;$(MonoFramework)\Facades\netstandard.dll;$(MonoFramework)\Microsoft.CodeAnalysis.dll;$(MonoFramework)\Microsoft.CodeAnalysis.CSharp.dll;$(MonoFramework)\System.Collections.Immutable.dll" />
+      <ScriptToolReference Include="$(OutDir)mono\lib\mono\gac\Mono.Cecil\0.11.*\Mono.Cecil.dll" />
+    </ItemGroup>
+    <Exec Command="&quot;$(OutDir)mono\bin\mono.exe&quot; &quot;$(MonoFramework)\csc.exe&quot; /nologo /noconfig /target:exe /optimize+ @(ScriptToolReference->'&quot;/r:%(FullPath)&quot;', ' ') &quot;/out:$(OutDir)Pitaya.ScriptTool.exe&quot; &quot;$(ProjectDir)Script\ScriptTool.cs&quot;" />
+  </Target>
+  <Target Name="StageScriptToolConfig" AfterTargets="BuildScriptTool" Condition="'$(Platform)' == 'x64' And Exists('$(OutDir)mono\bin\mono.exe')">
+    <Copy SourceFiles="Script\ScriptTool.exe.config" DestinationFiles="$(OutDir)Pitaya.ScriptTool.exe.config" SkipUnchangedFiles="true" />
+  </Target>
   <ImportGroup Label="ExtensionTargets">
   </ImportGroup>
 </Project>

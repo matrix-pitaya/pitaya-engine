@@ -14,6 +14,7 @@ namespace Pitaya::Editor
         enum class SettingsTab : uint32_t
         {
             General,
+            Scripting,
             ExternalTools,
             Theme,
             Physics
@@ -55,6 +56,7 @@ namespace Pitaya::Editor
                 ImGui::TableSetColumnIndex(0);
                 ImGui::BeginChild("LeftChild", ImVec2(0, 0), false, 0); // 在单元格内部使用 Child 填满高度 左侧菜单项多的时候可以独立滚动
                 if (ImGui::Selectable("General", selectedTab == SettingsTab::General)) { selectedTab = SettingsTab::General; }
+                if (ImGui::Selectable("Scripting", selectedTab == SettingsTab::Scripting)) { selectedTab = SettingsTab::Scripting; }
                 if (ImGui::Selectable("External Tools", selectedTab == SettingsTab::ExternalTools)) { selectedTab = SettingsTab::ExternalTools; }
                 if (ImGui::Selectable("Theme & Colors", selectedTab == SettingsTab::Theme)) { selectedTab = SettingsTab::Theme; }
                 if (ImGui::Selectable("Physics", selectedTab == SettingsTab::Physics)) { selectedTab = SettingsTab::Physics; }
@@ -69,6 +71,10 @@ namespace Pitaya::Editor
                 {
                     case SettingsTab::General:
                         DrawGeneralSettingsTab();
+                        break;
+
+                    case SettingsTab::Scripting:
+                        DrawScriptingSettingsTab();
                         break;
 
                     case SettingsTab::ExternalTools:
@@ -98,6 +104,8 @@ namespace Pitaya::Editor
         }
 
     private:
+        void RegisterSettings();
+        void DrawScriptingSettingsTab();
         inline void DrawGeneralSettingsTab()
         {
             ImGui::TextUnformatted("General Settings");
@@ -117,18 +125,7 @@ namespace Pitaya::Editor
                 m_AutoSaveInterval = 5;
             }
         }
-        inline void DrawExternalToolsSettingsTab()
-        {
-            ImGui::TextUnformatted("External Tools");
-            ImGui::Separator();
-            ImGui::Spacing();
-
-            const char* editors[] = { "Visual Studio", "Visual Studio Code", "Rider" };
-            ImGui::Combo("Script Editor", &m_ExternalScriptEditor, editors, IM_ARRAYSIZE(editors));
-
-            ImGui::Spacing();
-            ImGui::Button("Regenerate project files");
-        }
+        void DrawExternalToolsSettingsTab();
         inline void DrawThemeSettingsTab()
         {
             ImGui::TextUnformatted("Editor Theme");

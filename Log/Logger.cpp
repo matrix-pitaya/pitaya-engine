@@ -2,11 +2,11 @@
 #include<Thread/Common/FuncTable.h>
 #include<Hook/def.h>
 #include<Core/Utils/String.h>
-#include<Core/Utils/EASTL-STD-Transformer.h>
 #include<Core/Utils/Time.h>
 #include<Core/Utils/File.h>
 
 #include<cstring>
+#include<string_view>
 
 bool Pitaya::Log::Logger::Initialize()
 {
@@ -28,7 +28,7 @@ void Pitaya::Log::Logger::Release()
 		isRunning.store(false, std::memory_order_release);
 	}
 	cond.notify_one();
-	Pitaya::Thread::UnregisterThread(logThread);
+	Pitaya::Thread::JoinThread(logThread);
 	Flush();
 	ofs.close();
 }
@@ -60,14 +60,15 @@ void Pitaya::Log::Logger::Write(Pitaya::Log::LogLevel level, eastl::string_view 
 	if (message.empty()) { return; }
 
 	const time_t currentTime = std::time(nullptr);
-	const uint32_t messagelength = static_cast<uint32_t>(message.size());
-	const Pitaya::Core::Thread::Identifier currentThreadId = Pitaya::Core::Thread::GetCurrentThreadId();
+	const auto threadName = Pitaya::Thread::GetCurrentThreadName();
+	const uint32_t nameLength = static_cast<uint32_t>(threadName.size());
+	const uint32_t messageLength = static_cast<uint32_t>(message.size());
 
 	{
 		std::lock_guard<std::mutex> lock(mutex);
 
-		const size_t neededBytes = sizeof(time_t) + sizeof(Pitaya::Core::Thread::Identifier) +
-			sizeof(Pitaya::Log::LogLevel) + sizeof(uint32_t) + messagelength;
+		const size_t neededBytes = sizeof(currentTime) + sizeof(level) + sizeof(nameLength) +
+			sizeof(messageLength) + nameLength + messageLength;
 
 		const size_t currentSize = front.size();
 		front.resize(currentSize + neededBytes);
@@ -79,11 +80,13 @@ void Pitaya::Log::Logger::Write(Pitaya::Log::LogLevel level, eastl::string_view 
 				writePtr += size;
 			};
 
-		writeInfo(&currentTime, sizeof(time_t));
-		writeInfo(&currentThreadId, sizeof(Pitaya::Core::Thread::Identifier));
-		writeInfo(&level, sizeof(Pitaya::Log::LogLevel));
-		writeInfo(&messagelength, sizeof(uint32_t));
-		writeInfo(message.data(), messagelength);
+		// A thread can exit before the log thread consumes its messages.
+		writeInfo(&currentTime, sizeof(currentTime));
+		writeInfo(&level, sizeof(level));
+		writeInfo(&nameLength, sizeof(nameLength));
+		writeInfo(&messageLength, sizeof(messageLength));
+		writeInfo(threadName.data(), nameLength);
+		writeInfo(message.data(), messageLength);
 
 		if (++frontMessageCount >= WakeupLogCountThreshold)
 		{
@@ -103,26 +106,26 @@ void Pitaya::Log::Logger::ParseBuffer(const eastl::vector<std::byte>& buffer)
 		std::memcpy(&logTime, buffer.data() + offset, sizeof(time_t));
 		offset += sizeof(time_t);
 
-		Pitaya::Core::Thread::Identifier threadId;
-		std::memcpy(&threadId, buffer.data() + offset, sizeof(Pitaya::Core::Thread::Identifier));
-		offset += sizeof(Pitaya::Core::Thread::Identifier);
-
 		Pitaya::Log::LogLevel level;
 		std::memcpy(&level, buffer.data() + offset, sizeof(Pitaya::Log::LogLevel));
 		offset += sizeof(Pitaya::Log::LogLevel);
 
-		uint32_t msgLen;
-		std::memcpy(&msgLen, buffer.data() + offset, sizeof(uint32_t));
-		offset += sizeof(uint32_t);
+		uint32_t nameLength;
+		std::memcpy(&nameLength, buffer.data() + offset, sizeof(nameLength));
+		offset += sizeof(nameLength);
 
-		eastl::string_view msgText(reinterpret_cast<const char*>(buffer.data() + offset), msgLen);
-		offset += msgLen;
+		uint32_t messageLength;
+		std::memcpy(&messageLength, buffer.data() + offset, sizeof(messageLength));
+		offset += sizeof(messageLength);
+
+		const std::string_view threadName(reinterpret_cast<const char*>(buffer.data() + offset), nameLength);
+		offset += nameLength;
+		const std::string_view message(reinterpret_cast<const char*>(buffer.data() + offset), messageLength);
+		offset += messageLength;
 
 		char date[32] = {};
 		Pitaya::Core::Date(date, logTime);
-		ofs << "[" << date << "][" << ToString<std::string_view>(level) << "][" <<
-			Pitaya::Core::EASTL2STD<std::string_view>(Pitaya::Thread::GetThreadName(threadId)) << "]" <<
-			Pitaya::Core::EASTL2STD<std::string_view>(msgText) << "\n";
+		ofs << "[" << date << "][" << ToString<std::string_view>(level) << "][" << threadName << "]" << message << "\n";
 	}
 }
 void Pitaya::Log::Logger::Flush()

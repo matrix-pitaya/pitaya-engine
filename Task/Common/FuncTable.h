@@ -34,20 +34,20 @@ namespace Pitaya::Engine
 		}
 
 	public:
-		void InvokeOnPostJob(std::function<void()> func, eastl::string_view name) noexcept
+		void InvokeOnPostJob(std::function<void()> func, eastl::string_view name, bool trace = true) noexcept
 		{
-			OnPostJob(std::move(func), name);
+			OnPostJob(std::move(func), name, trace);
 		}
 
 	private:
-		void (ENGINE_CALL *OnPostJob)(std::function<void()>, eastl::string_view) noexcept = nullptr;
+		void (ENGINE_CALL *OnPostJob)(std::function<void()>, eastl::string_view, bool) noexcept = nullptr;
 	};
 }
 
 namespace Pitaya::Task
 {
-	inline void PostJob(std::function<void()> func, eastl::string_view name)
+	inline void PostJob(std::function<void()> func, eastl::string_view name, bool trace = true)
 	{
-		Pitaya::Engine::Context::Instance().GetFuncTable<Pitaya::Task::TaskScheduler>().InvokeOnPostJob(std::move(func), name);
+		Pitaya::Engine::Context::Instance().GetFuncTable<Pitaya::Task::TaskScheduler>().InvokeOnPostJob(std::move(func), name, trace);
 	}
 }

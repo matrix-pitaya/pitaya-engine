@@ -89,13 +89,21 @@ Pitaya 采用严格的分层架构，确保核心逻辑与底层实现解耦：
     thirdparty/GLFW/dll      中的  glfw3.dll 
     ```
 
-### C# 脚本示例
+### 创建和挂载 C# 脚本
 
-1. 在解决方案中生成 `GameLogic`。它和 `Engine` 都依赖 `ScriptCore`，生成的 `Pitaya.ScriptCore.dll` 与 `Pitaya.exe` 同目录，供所有工作区共用。示例脚本 `GameLogic.dll` 默认输出到 `exe/x64/Release/workspace/lib/`。使用其他工作区时，可通过 MSBuild 的 `PitayaWorkspace` 属性指定工作区根目录，或只将 `GameLogic.dll` 复制到该工作区的 `lib/` 下。
-2. 创建两个初始位置不同的 Cube，先不添加动态刚体。在 Inspector 中分别添加 `Script` 组件，Type 填写 `Pitaya.Logic.PlayerController`。
-3. 点击 Play。两个 Cube 会沿 X 轴正方向移动。暂停后移动停止，恢复后继续。修改 C# 代码时，先 Stop，再生成 `GameLogic` 并重新 Play。当前 Stop 会卸载脚本，场景保留运行结束时的位置。
+1. 放好完整的 Mono 目录后，用 `Release | x64` 生成 `Pitaya.sln`。引擎解决方案中唯一的 C# 项目是 `ScriptCore`，生成的 `Pitaya.ScriptCore.dll` 与编辑器工具 `Pitaya.ScriptTool.exe` 都放在 `Pitaya.exe` 旁。Windows 编辑器通过 Mono 启动脚本工具，使用 Roslyn、.NET Framework 4.7.2 参考程序集和 Mono.Cecil 0.11。
+2. 在 Project 面板空白处右键选择 **Create → C# Script**，输入类名，例如 `Spin`。默认生成 `Asset/Script/Spin.cs`，也可以右键选择该目录下的子文件夹。模板类继承 `Pitaya.Behaviour`。
+3. 在 **Preferences → Scripting** 中设置 **Auto Refresh & Compile Scripts**。默认开启，选项随工作区保存在 `imgui.ini`。关闭后可在该页或 Project 右键菜单选择 **Compile Scripts**。播放和暂停期间不会重新编译，Stop 后才会处理变更。编译失败时请查看 Console，编辑器会保留上次成功的程序集和脚本列表。
+4. 选中实体，打开 **Inspector → Add Component**，输入类名或完整类型名并选择脚本。列表显示继承 `Pitaya.Behaviour`、有无参构造函数的非抽象、非泛型顶层类。同名类会显示命名空间。每个实体可挂一个脚本，可用 **Script → Type** 下拉框更换。
+5. 要测试移动效果，给两个初始位置不同、没有动态刚体的 Cube 分别添加 `PlayerController`。点击 Play 后两个 Cube 会沿 X 轴正方向移动。暂停后移动停止，恢复后继续。Stop 会卸载脚本，场景保留运行结束时的位置。
 
-[PlayerController.cs](GameLogic/PlayerController.cs) 继承 `Pitaya.Behaviour`。从 `Awake` 开始，脚本可在引擎主线程读取 `entity.name`，通过 `transform.localPosition` 读写所属实体的局部坐标。实体销毁或切换场景后，旧引用的 `entity.isValid` 会返回 `false`。
+### 在 Visual Studio 中编辑工作区脚本
+
+首次打开工作区时，Editor 会在根目录补齐 `GameLogic.sln` 和 `GameLogic.csproj`。用 Visual Studio 打开这个 `GameLogic.sln` 即可获得 C# 补全和类型检查。工作区项目直接引用引擎目录的 `Pitaya.ScriptCore.dll`。移动引擎或工作区后，可在 **Preferences → External Tools → Regenerate project files** 更新引用。此操作不编译脚本，也不改写自建工程。
+
+Visual Studio 和 Editor 都只编译 `Asset/Script/**/*.cs`，输出到工作区的 `lib/GameLogic.dll`。生成引擎时不会构建工作区脚本。默认工作区为 `exe/x64/Release/workspace`。首次生成 Release 版编辑器时，构建脚本会将 [示例脚本](Samples/Scripts) 复制到该工作区，跳过已有同名文件。后续构建不会恢复你删除的示例。请单独备份或版本管理自己的工作区，仓库默认忽略 `exe/`。
+
+[PlayerController.cs](Samples/Scripts/PlayerController.cs) 继承 `Pitaya.Behaviour`。从 `Awake` 开始，脚本可在引擎主线程读取 `entity.name`，通过 `transform.localPosition` 读写所属实体的局部坐标。实体销毁或切换场景后，旧引用的 `entity.isValid` 会返回 `false`。
 
 脚本 API 默认不保证线程安全。由 C# 调用方确保在主线程回调里访问 `Entity`、`Transform` 和 `Time.delta`。需要后台计算时，先在主线程复制数值，再将计算结果安全地传回主线程，在 `Update` 中确认实体仍有效后写回。引擎保留场景和实体有效性检查，不检查调用线程。
 
@@ -112,7 +120,7 @@ Pitaya/
 ├── Core/            			# 核心层
 ├── Runtime/         			# 游戏世界、场景、组件、虚拟机前端和 Mono 后端
 ├── ScriptCore/      			# C# 引擎 API
-├── GameLogic/       			# C# 示例游戏脚本
+├── Samples/Scripts/ 			# 默认工作区的 C# 示例源码
 ├── exe/             			# 可执行程序输出目录
 ├── intermediate/    			# 中间产物，如编译文件、临时文件等
 ├── library/         			# 项目库文件

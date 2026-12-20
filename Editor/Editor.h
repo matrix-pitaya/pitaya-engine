@@ -5,6 +5,8 @@
 #include<Editor/Camera/Camera.h>
 #include<Editor/GUI/GUI.h>
 #include<Editor/Profiler/Profiler.h>
+#include<Editor/Script/ScriptCompiler.h>
+#include<Editor/Script/ScriptRegistry.h>
 #include<Editor/StateMachine/StateMachine.h>
 #include<Event/Common/Event.h>
 #include<Log/Common/LogLevel.h>
@@ -15,33 +17,6 @@ namespace Pitaya::Editor
 	class Editor : public Pitaya::Core::Singleton<Editor>
 	{
 		friend class Pitaya::Core::Singleton<Editor>;
-	private:
-		struct HookFunc
-		{
-			static void PreBeginFrame();
-			static void PreFixedUpdate();
-			static void PreUpdate();
-			static void PreLateUpdate();
-			static void PreEndFrame();
-			static void PostRendererIntialize(void*);
-			static void PostRendererRelease();
-			static void PostRenderContextInitialized(Pitaya::Core::SlotMap<Pitaya::Graphic::FrameBuffer>::Handle);
-			static void PreRenderContextReleased();
-			static void PostRendererSwapBuffer();
-			static void PreRendererEndRenderFrame();
-			static void PostRendererBeginRenderFrame();
-			static bool ShouldWakeupRenderThread();
-			static bool ShouldSubmitSceneCameraPass();
-			static void PreRenderPipelineExecute(Pitaya::Core::PassKey<Pitaya::Engine::Engine>, Pitaya::Render::RenderPipeline*);
-			static void PostRendererParseCommand();
-			static void PostChronometerTick();
-			static void PostLog(Pitaya::Log::LogLevel, eastl::string_view);
-			static Pitaya::Engine::GameplayRequest TakeGameplayRequest() noexcept;
-			static void CompleteGameplayRequest(Pitaya::Engine::GameplayRequest request, bool success) noexcept;
-			static bool ShouldRunGameplay() noexcept;
-			static bool TerminateRenderPipelineSubmitFinalBlit();
-		};
-
 	private:
 		Editor() = default;
 		~Editor() = default;
@@ -82,6 +57,14 @@ namespace Pitaya::Editor
 		{
 			return stateMachine;
 		}
+		inline ScriptCompiler& GetScriptCompiler() noexcept
+		{
+			return scriptCompiler;
+		}
+		inline const ScriptRegistry& GetScriptRegistry() const noexcept
+		{
+			return scriptRegistry;
+		}
 
 	private:
 		void OnMouseScroll(Pitaya::Event::Event);
@@ -105,7 +88,8 @@ namespace Pitaya::Editor
 		Pitaya::Editor::Camera camera;
 		Pitaya::Editor::Profiler profiler;
 		Pitaya::Editor::StateMachine stateMachine;
-
+		Pitaya::Editor::ScriptCompiler scriptCompiler;
+		Pitaya::Editor::ScriptRegistry scriptRegistry;
 		Pitaya::Event::EventToken mouseScrollToken;
 		Pitaya::Event::EventToken mouseCurrsorMoveToken;
 	};

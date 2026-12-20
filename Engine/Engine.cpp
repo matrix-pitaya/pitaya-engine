@@ -81,6 +81,10 @@ namespace
     {
         return Pitaya::Engine::Context::Instance().GetModule<Pitaya::Thread::ThreadTracker>()->RegisterThread(type, name, Thread, bootstraper, args);
     }
+    bool ENGINE_CALL OnJoinThread(Pitaya::Core::Thread::Identifier id) noexcept
+    {
+        return Pitaya::Engine::Context::Instance().GetModule<Pitaya::Thread::ThreadTracker>()->JoinThread(id);
+    }
     bool ENGINE_CALL OnUnregisterThread(Pitaya::Core::Thread::Identifier id) noexcept
     {
         return Pitaya::Engine::Context::Instance().GetModule<Pitaya::Thread::ThreadTracker>()->UnregisterThread(id);
@@ -88,6 +92,10 @@ namespace
     eastl::string_view ENGINE_CALL OnGetThreadName(Pitaya::Core::Thread::Identifier id) noexcept
     {
         return Pitaya::Engine::Context::Instance().GetModule<Pitaya::Thread::ThreadTracker>()->GetThreadName(id);
+    }
+    eastl::string_view ENGINE_CALL OnGetCurrentThreadName() noexcept
+    {
+        return Pitaya::Engine::Context::Instance().GetModule<Pitaya::Thread::ThreadTracker>()->GetCurrentThreadName();
     }
     bool ENGINE_CALL OnGetThreadIsRunning(Pitaya::Core::Thread::Identifier id) noexcept
     {
@@ -133,9 +141,9 @@ namespace
 
 
 #pragma region Task
-    void ENGINE_CALL OnPostJob(std::function<void()> func, eastl::string_view name) noexcept
+    void ENGINE_CALL OnPostJob(std::function<void()> func, eastl::string_view name, bool trace) noexcept
     {
-        Pitaya::Engine::Context::Instance().GetModule<Pitaya::Task::TaskScheduler>()->PostJob(std::move(func), name);
+        Pitaya::Engine::Context::Instance().GetModule<Pitaya::Task::TaskScheduler>()->PostJob(std::move(func), name, trace);
     }
 #pragma endregion
 
@@ -467,8 +475,10 @@ bool Pitaya::Engine::Engine::Initialize()
 #pragma region Thread
 		// inject thread functables
         this->funcTables.ThreadTracker.OnRegisterThread = OnRegisterThread;
+        this->funcTables.ThreadTracker.OnJoinThread = OnJoinThread;
         this->funcTables.ThreadTracker.OnUnregisterThread = OnUnregisterThread;
         this->funcTables.ThreadTracker.OnGetThreadName = OnGetThreadName;
+        this->funcTables.ThreadTracker.OnGetCurrentThreadName = OnGetCurrentThreadName;
         this->funcTables.ThreadTracker.OnGetThreadIsRunning = OnGetThreadIsRunning;
         this->funcTables.ThreadTracker.OnGetIsInThread = OnGetIsInThread;
 #pragma endregion
@@ -878,8 +888,8 @@ void Pitaya::Engine::Engine::Release()
         this->modules.Chronometer.Release();
         this->modules.InputMonitor.Release();
         this->modules.GameWorld.Release();
-        this->modules.PhysicsSimulator.Release();
         this->modules.TaskScheduler.Release();
+        this->modules.PhysicsSimulator.Release();
         this->modules.RHIDevice.Release();
         this->modules.RenderPipeline.Release();
         this->modules.Renderer.Release();

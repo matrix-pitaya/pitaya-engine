@@ -25,8 +25,10 @@ namespace Pitaya::Engine
 		inline bool Verify() const
 		{
 			if (!OnRegisterThread) { throw std::runtime_error("FuncTable miss [Thread::RegisterThread] Function!"); }
+			if (!OnJoinThread) { throw std::runtime_error("FuncTable miss [Thread::JoinThread] Function!"); }
 			if (!OnUnregisterThread) { throw std::runtime_error("FuncTable miss [Thread::UnregisterThread] Function!"); }
 			if (!OnGetThreadName) { throw std::runtime_error("FuncTable miss [Thread::GetThreadName] Function!"); }
+			if (!OnGetCurrentThreadName) { throw std::runtime_error("FuncTable miss [Thread::GetCurrentThreadName] Function!"); }
 			if (!OnGetThreadIsRunning) { throw std::runtime_error("FuncTable miss [Thread::GetThreadIsRunning] Function!"); }
 			if (!OnGetIsInThread) { throw std::runtime_error("FuncTable miss [Thread::GetIsInThread] Function!"); }
 			return true;
@@ -34,8 +36,10 @@ namespace Pitaya::Engine
 		inline void Nullify() noexcept
 		{
 			OnRegisterThread = nullptr;
+			OnJoinThread = nullptr;
 			OnUnregisterThread = nullptr;
 			OnGetThreadName = nullptr;
+			OnGetCurrentThreadName = nullptr;
 			OnGetThreadIsRunning = nullptr;
 			OnGetIsInThread = nullptr;
 		}
@@ -45,6 +49,10 @@ namespace Pitaya::Engine
 		{
 			return OnRegisterThread(type, name, Thread, bootstraper, args);
 		}
+		inline bool InvokeOnJoinThread(Pitaya::Core::Thread::Identifier id) noexcept
+		{
+			return OnJoinThread(id);
+		}
 		inline bool InvokeOnUnregisterThread(Pitaya::Core::Thread::Identifier id) noexcept
 		{
 			return OnUnregisterThread(id);
@@ -52,6 +60,10 @@ namespace Pitaya::Engine
 		inline eastl::string_view InvokeOnGetThreadName(Pitaya::Core::Thread::Identifier id) noexcept
 		{
 			return OnGetThreadName(id);
+		}
+		inline eastl::string_view InvokeOnGetCurrentThreadName() noexcept
+		{
+			return OnGetCurrentThreadName();
 		}
 		inline bool InvokeOnGetThreadIsRunning(Pitaya::Core::Thread::Identifier id) noexcept
 		{
@@ -68,15 +80,24 @@ namespace Pitaya::Engine
 		eastl::string_view(ENGINE_CALL *OnGetThreadName)(Pitaya::Core::Thread::Identifier) noexcept = nullptr;
 		bool (ENGINE_CALL *OnGetThreadIsRunning)(Pitaya::Core::Thread::Identifier) noexcept = nullptr;
 		bool (ENGINE_CALL *OnGetIsInThread)(Pitaya::Thread::ThreadType) noexcept = nullptr;
+		eastl::string_view (ENGINE_CALL *OnGetCurrentThreadName)() noexcept = nullptr;
+		bool (ENGINE_CALL *OnJoinThread)(Pitaya::Core::Thread::Identifier) noexcept = nullptr;
 	};
 }
 
 namespace Pitaya::Thread
 {
+	// The main thread manages the registry. Other threads can query only themselves.
 	inline Pitaya::Core::Thread::Identifier RegisterThread(Pitaya::Thread::ThreadType type, eastl::string_view name, void(*Thread)(void*, void*), void* bootstraper, void* args)
 	{
 		return Pitaya::Engine::Context::Instance().GetFuncTable<Pitaya::Thread::ThreadTracker>().InvokeOnRegisterThread(type, name, Thread, bootstraper, args);
 	}
+	// Join during shutdown and retain the thread information until the tracker is destroyed.
+	inline bool JoinThread(Pitaya::Core::Thread::Identifier id) noexcept
+	{
+		return Pitaya::Engine::Context::Instance().GetFuncTable<Pitaya::Thread::ThreadTracker>().InvokeOnJoinThread(id);
+	}
+	// Join and erase a thread that is leaving the pool at runtime.
 	inline bool UnregisterThread(Pitaya::Core::Thread::Identifier id) noexcept
 	{
 		return Pitaya::Engine::Context::Instance().GetFuncTable<Pitaya::Thread::ThreadTracker>().InvokeOnUnregisterThread(id);
@@ -84,6 +105,10 @@ namespace Pitaya::Thread
 	inline eastl::string_view GetThreadName(Pitaya::Core::Thread::Identifier id) noexcept
 	{
 		return Pitaya::Engine::Context::Instance().GetFuncTable<Pitaya::Thread::ThreadTracker>().InvokeOnGetThreadName(id);
+	}
+	inline eastl::string_view GetCurrentThreadName() noexcept
+	{
+		return Pitaya::Engine::Context::Instance().GetFuncTable<Pitaya::Thread::ThreadTracker>().InvokeOnGetCurrentThreadName();
 	}
 	inline bool GetThreadIsRunning(Pitaya::Core::Thread::Identifier id) noexcept
 	{

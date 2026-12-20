@@ -734,7 +734,7 @@ namespace Pitaya::Render
                 isRunning.store(false, std::memory_order_release);
             }
             cond.notify_one();
-            Pitaya::Thread::UnregisterThread(renderThread);
+            Pitaya::Thread::JoinThread(renderThread);
 
             // clear render packet
             renderPacket.Clear();
