@@ -1,6 +1,6 @@
 namespace Pitaya.Logic
 {
-    public sealed class Counter
+    public sealed class Counter : Behaviour
     {
         private int updates;
 

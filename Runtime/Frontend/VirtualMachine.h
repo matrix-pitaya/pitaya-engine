@@ -6,15 +6,17 @@
 #include<Core/Utils/File.h>
 #include<Context/Common/Module.h>
 #include<Engine/Common/GameplayRequest.h>
-#include<Game/Common/FuncTable.h>
-#include<Game/Component/Script.h>
-#include<Game/Scene/Scene.h>
+#include<Runtime/Common/FuncTable.h>
+#include<Runtime/Component/Metadata.h>
+#include<Runtime/Component/Script.h>
+#include<Runtime/Component/Transform.h>
+#include<Runtime/GameScene.h>
 #include<Hook/def.h>
 #include<Log/Common/FuncTable.h>
 
-#include<eastl/set.h>
 #include<eastl/string.h>
 #include<eastl/string_view.h>
+#include<eastl/unordered_map.h>
 #include<entt/container/dense_map.hpp>
 #include<cstdint>
 #include<filesystem>
@@ -65,6 +67,32 @@ namespace Pitaya::Runtime
 			EndFrame,
 			OnDisable,
 			OnDestroy,
+			Invalid,
+		};
+
+	private:
+		struct EntityHandle
+		{
+			uint32_t SceneVersion = 0;
+			entt::entity Entity = entt::null;
+		};
+		struct ScriptType
+		{
+			static_assert(static_cast<uint32_t>(Callback::Invalid) <= 32);
+
+			eastl::string_view Name;
+			uint32_t BackendIndex = UINT32_MAX;
+			uint32_t CallbackMask = 0;
+
+			inline bool IsValid() const noexcept
+			{
+				return BackendIndex != UINT32_MAX;
+			}
+			inline bool HasCallback(Callback callback) const noexcept
+			{
+				const auto index = static_cast<uint32_t>(callback);
+				return index < static_cast<uint32_t>(Callback::Invalid) && (CallbackMask & (1u << index)) != 0;
+			}
 		};
 
 	private:
@@ -73,10 +101,18 @@ namespace Pitaya::Runtime
 		private:
 			struct Instance
 			{
-				eastl::string_view TypeName;
+				const ScriptType* Type = nullptr;
 				uint32_t Handle = 0;
 				bool Enabled = false;
 				bool Started = false;
+
+				inline bool InvokeLifecycle(VirtualMachine* virtualMachine, Callback callback) const
+				{
+					if (!Type->HasCallback(callback))
+						return true;
+
+					return virtualMachine->InvokeScriptInstanceInContext(Type, Handle, callback);
+				}
 			};
 
 		public:
@@ -88,30 +124,34 @@ namespace Pitaya::Runtime
 			{
 				active = false;
 				ClearInstances(virtualMachine);
-				scene = nullptr;
+				sceneVersion = 0;
 			}
 			inline void Invoke(VirtualMachine* virtualMachine, Callback callback)
 			{
 				if (!active)
 					return;
 
-				auto* activeScene = Pitaya::Game::GetActiveScene();
-				if (activeScene != scene)
+				const auto [scene, version] = Pitaya::Runtime::GetActiveSceneAndVersion();
+				if (version != sceneVersion)
 				{
 					ClearInstances(virtualMachine);
-					scene = activeScene;
+					sceneVersion = version;
 				}
 
 				if (!scene)
 					return;
 
 				if (callback == Callback::BeginFrame)
-					Synchronize(virtualMachine);
+					Synchronize(virtualMachine, scene);
 
+				auto& ecs = scene->GetECS();
 				for (const auto& [entity, instance] : instances)
 				{
-					if (instance.Enabled && scene->ECS.HasComponent<Pitaya::Game::Script>(entity) && !scene->ECS.HasComponent<Pitaya::Game::Disabled>(entity))
-						virtualMachine->InvokeScriptInstanceInContext(instance.Handle, callback);
+					if (!instance.Enabled || !instance.Type->HasCallback(callback))
+						continue;
+
+					if (ecs.HasComponent<Pitaya::Runtime::Script>(entity) && !ecs.HasComponent<Pitaya::Runtime::Disabled>(entity))
+						virtualMachine->InvokeScriptInstanceInContext(instance.Type, instance.Handle, callback);
 				}
 			}
 
@@ -122,7 +162,7 @@ namespace Pitaya::Runtime
 					return;
 
 				instance.Enabled = false;
-				virtualMachine->InvokeScriptInstanceInContext(instance.Handle, Callback::OnDisable);
+				instance.InvokeLifecycle(virtualMachine, Callback::OnDisable);
 			}
 			inline void DestroyInstance(VirtualMachine* virtualMachine, Instance& instance) noexcept
 			{
@@ -130,7 +170,7 @@ namespace Pitaya::Runtime
 					return;
 
 				DisableInstance(virtualMachine, instance);
-				virtualMachine->InvokeScriptInstanceInContext(instance.Handle, Callback::OnDestroy);
+				instance.InvokeLifecycle(virtualMachine, Callback::OnDestroy);
 				virtualMachine->DestroyScriptInstanceInContext(instance.Handle);
 				instance.Handle = 0;
 				instance.Started = false;
@@ -141,17 +181,16 @@ namespace Pitaya::Runtime
 					DestroyInstance(virtualMachine, instance);
 
 				instances.clear();
-				typeNames.clear();
 			}
-			inline void Synchronize(VirtualMachine* virtualMachine)
+			inline void Synchronize(VirtualMachine* virtualMachine, Pitaya::Runtime::GameScene* scene)
 			{
-				auto& ecs = scene->ECS;
+				auto& ecs = scene->GetECS();
 				for (auto it = instances.begin(); it != instances.end();)
 				{
-					const auto* binding = ecs.GetComponent<Pitaya::Game::Script>(it->first);
-					if (binding && binding->GetScriptTypeName() == it->second.TypeName)
+					const auto* binding = ecs.GetComponent<Pitaya::Runtime::Script>(it->first);
+					if (binding && binding->GetScriptTypeName() == it->second.Type->Name)
 					{
-						if (it->second.Enabled && ecs.HasComponent<Pitaya::Game::Disabled>(it->first))
+						if (it->second.Enabled && ecs.HasComponent<Pitaya::Runtime::Disabled>(it->first))
 							DisableInstance(virtualMachine, it->second);
 
 						++it;
@@ -162,7 +201,7 @@ namespace Pitaya::Runtime
 					it = instances.erase(it);
 				}
 
-				for (const auto [entity, binding] : ecs.GetView<Pitaya::Game::Script>(entt::exclude<Pitaya::Game::Disabled>).each())
+				for (const auto [entity, binding] : ecs.GetView<Pitaya::Runtime::Script>(entt::exclude<Pitaya::Runtime::Disabled>).each())
 				{
 					const auto className = binding.GetScriptTypeName();
 					if (className.empty())
@@ -172,10 +211,12 @@ namespace Pitaya::Runtime
 					auto& instance = it->second;
 					if (inserted)
 					{
-						const auto typeName = typeNames.insert(className).first;
-						instance.TypeName = *typeName;
-						instance.Handle = virtualMachine->CreateScriptInstanceInContext(className);
-						if (instance.Handle && !virtualMachine->InvokeScriptInstanceInContext(instance.Handle, Callback::Awake))
+						instance.Type = virtualMachine->GetScriptType(className);
+						if (!instance.Type->IsValid())
+							continue;
+
+						instance.Handle = virtualMachine->CreateScriptInstanceInContext(instance.Type, EntityHandle{ sceneVersion, entity });
+						if (instance.Handle && !instance.InvokeLifecycle(virtualMachine, Callback::Awake))
 							DestroyInstance(virtualMachine, instance);
 					}
 
@@ -183,7 +224,7 @@ namespace Pitaya::Runtime
 						continue;
 
 					instance.Enabled = true;
-					if (!virtualMachine->InvokeScriptInstanceInContext(instance.Handle, Callback::OnEnable))
+					if (!instance.InvokeLifecycle(virtualMachine, Callback::OnEnable))
 						DestroyInstance(virtualMachine, instance);
 				}
 
@@ -194,16 +235,70 @@ namespace Pitaya::Runtime
 						continue;
 
 					instance.Started = true;
-					if (!virtualMachine->InvokeScriptInstanceInContext(instance.Handle, Callback::Start))
+					if (!instance.InvokeLifecycle(virtualMachine, Callback::Start))
 						DestroyInstance(virtualMachine, instance);
 				}
 			}
 
 		private:
-			eastl::set<eastl::string, std::less<>> typeNames;
 			entt::dense_map<entt::entity, Instance> instances;
-			Pitaya::Game::Scene* scene = nullptr;
+			uint32_t sceneVersion = 0;
 			bool active = false;
+		};
+		class ScriptBindings
+		{
+		public:
+			enum class Result : int32_t
+			{
+				Success,
+				Unavailable,
+			};
+
+		private:
+			template<typename T>
+			static inline Result GetComponent(EntityHandle handle, T*& component) noexcept
+			{
+				const auto [scene, version] = Pitaya::Runtime::GetActiveSceneAndVersion();
+				if (!scene || version != handle.SceneVersion)
+					return Result::Unavailable;
+
+				component = scene->GetECS().GetComponent<T>(handle.Entity);
+				return component ? Result::Success : Result::Unavailable;
+			}
+
+		public:
+			static inline Result CheckEntity(EntityHandle handle) noexcept
+			{
+				Pitaya::Runtime::Metadata* metadata = nullptr;
+				return GetComponent(handle, metadata);
+			}
+			static inline Result GetEntityName(EntityHandle handle, const char*& name) noexcept
+			{
+				Pitaya::Runtime::Metadata* metadata = nullptr;
+				const auto result = GetComponent(handle, metadata);
+				if (result == Result::Success)
+					name = metadata->GetName().data();
+
+				return result;
+			}
+			static inline Result GetLocalPosition(EntityHandle handle, glm::vec3& position) noexcept
+			{
+				Pitaya::Runtime::Transform* transform = nullptr;
+				const auto result = GetComponent(handle, transform);
+				if (result == Result::Success)
+					position = transform->GetLocalPosition();
+
+				return result;
+			}
+			static inline Result SetLocalPosition(EntityHandle handle, glm::vec3 position) noexcept
+			{
+				Pitaya::Runtime::Transform* transform = nullptr;
+				const auto result = GetComponent(handle, transform);
+				if (result == Result::Success)
+					transform->SetLocalPosition(position);
+
+				return result;
+			}
 		};
 
 	private:
@@ -251,7 +346,20 @@ namespace Pitaya::Runtime
 				return;
 
 			scriptSession.End(this);
+			scriptTypes.clear();
 			UnloadProgramInContext();
+		}
+		inline const ScriptType* GetScriptType(eastl::string_view name)
+		{
+			auto [it, inserted] = scriptTypes.try_emplace(name);
+			auto& type = it->second;
+			if (inserted)
+			{
+				// The key owns the name until program unload, including failed lookups.
+				type.Name = it->first;
+				ResolveScriptTypeInContext(&type);
+			}
+			return &type;
 		}
 
 	public:
@@ -275,7 +383,23 @@ namespace Pitaya::Runtime
 				return false;
 			}
 
-			return !exists || LoadProgram(path);
+			if (exists)
+				return LoadProgram(path);
+
+			// Workspaces without scripts can run without a game assembly.
+			if (auto* scene = Pitaya::Runtime::GetActiveScene())
+			{
+				for (const auto [entity, script] : scene->GetECS().GetView<Pitaya::Runtime::Script>().each())
+				{
+					if (script.GetScriptTypeName().empty())
+						continue;
+
+					Pitaya::Log::Error("Cannot load script {}. Missing assembly {}", script.GetScriptTypeName(), path.string());
+					return false;
+				}
+			}
+
+			return true;
 		}
 		inline void InvokeFrameCallback(Pitaya::Core::PassKey<Pitaya::Engine::Engine>, Callback callback)
 		{
@@ -287,13 +411,15 @@ namespace Pitaya::Runtime
 		void ReleaseVirtualMachineContext() noexcept;
 		bool LoadProgramInContext(const std::filesystem::path& path);
 		void UnloadProgramInContext() noexcept;
-		uint32_t CreateScriptInstanceInContext(eastl::string_view className);
+		void ResolveScriptTypeInContext(ScriptType* type);
+		uint32_t CreateScriptInstanceInContext(const ScriptType* type, EntityHandle owner);
 		void DestroyScriptInstanceInContext(uint32_t handle) noexcept;
-		bool InvokeScriptInstanceInContext(uint32_t handle, Callback callback);
+		bool InvokeScriptInstanceInContext(const ScriptType* type, uint32_t handle, Callback callback);
 
 	private:
-		Pitaya::Core::Storage<sizeof(void*)> backendStorage;
-		ScriptSession scriptSession;
 		bool isInitialized = false;
+		Pitaya::Core::Storage<sizeof(void*)> backendStorage;
+		Pitaya::Runtime::VirtualMachine::ScriptSession scriptSession;
+		eastl::unordered_map<eastl::string, ScriptType, eastl::transparent_string_hash, std::equal_to<>> scriptTypes;
 	};
 }

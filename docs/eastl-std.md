@@ -9,7 +9,7 @@
 | 场景 | 默认选择 | 项目示例或例外 |
 | --- | --- | --- |
 | 动态数组、连续缓冲区 | `eastl::vector<T>` | [SlotMap](../Core/Container/SlotMap.h) 的稠密存储、渲染命令和物理快照 |
-| 哈希表、集合 | `eastl::unordered_map`、`eastl::unordered_set`、`eastl::set` | [物理刚体注册表](../Physics/Frontend/PhysicsSimulator.h)、[脚本类型名集合](../Runtime/Frontend/VirtualMachine.h) |
+| 哈希表、集合 | `eastl::unordered_map`、`eastl::unordered_set`、`eastl::set` | [物理刚体注册表](../Physics/Frontend/PhysicsSimulator.h)、[脚本类型缓存](../Runtime/Frontend/VirtualMachine.h) |
 | 固定长度的数组成员 | `std::array<T, N>` | [输入状态](../Input/InputMonitor.h) 可以直接按帧赋值。函数内的局部数组保留原有写法 |
 | 非持有的连续数据 | `std::span<const T>` | 物理模块通过 `span` 暴露快照，调用方无需复制整个容器 |
 | 队列、双端队列 | `std::queue`、`std::deque` | [任务队列](../Task/TaskScheduler.h)、[控制台历史记录](../Editor/GUI/Panel/ConsolePanel.h) |
@@ -28,13 +28,13 @@
 
 [EASTL-STD-Transformer.h](../Core/Utils/EASTL-STD-Transformer.h) 只负责两套库之间的字符串和字符串视图转换，模板参数表示目标类型。返回视图时不复制字符，返回持有型字符串时会复制内容。
 
-例如从配置读取脚本类型名时，[Script](../Game/Component/Script.h) 会把名称写入自己的固定缓冲区。传入视图即可，省去中间的 `eastl::string`。
+例如从配置读取脚本类型名时，[Script](../Runtime/Component/Script.h) 会把名称写入自己的固定缓冲区。传入视图即可，省去中间的 `eastl::string`。
 
 ```cpp
 #include<Core/Utils/EASTL-STD-Transformer.h>
-#include<Game/Component/Script.h>
+#include<Runtime/Component/Script.h>
 
-bool SetScriptName(Pitaya::Game::Script& script, const std::string& name)
+bool SetScriptName(Pitaya::Runtime::Script& script, const std::string& name)
 {
     const auto view = Pitaya::Core::STD2EASTL<eastl::string_view>(name);
     return script.SetScriptTypeName(view);

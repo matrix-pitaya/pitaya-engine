@@ -5,4 +5,7 @@
     <OutputPath>$(PitayaWorkspace)\lib\</OutputPath>
     <AppendTargetFrameworkToOutputPath>false</AppendTargetFrameworkToOutputPath>
   </PropertyGroup>
+  <ItemGroup>
+    <ProjectReference Include="..\ScriptCore\ScriptCore.csproj" Private="false" />
+  </ItemGroup>
 </Project>

@@ -5,12 +5,6 @@
 
 #include<eastl/string_view.h>
 
-namespace Pitaya::Game
-{
-    class Metadata;
-    class Transform;
-}
-
 namespace Pitaya::Editor
 {
     class InspectorPanel final : public Panel

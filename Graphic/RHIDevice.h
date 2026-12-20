@@ -141,30 +141,30 @@ namespace Pitaya::Graphic
         template<GraphicResource T, typename... Args>
         inline auto Create(Args&&... args)
         {
-            PITAYA_CHECK(Pitaya::Thread::GetIsInThread(Pitaya::Thread::ThreadType::Render));
+            PITAYA_CHECK(Pitaya::Thread::IsRenderThread());
             return registry.Create<T>(std::forward<Args>(args)...);
         }
         template<GraphicResource T>
         inline bool Destroy(typename Pitaya::Core::SlotMap<T>::Handle handle)
         {
-            PITAYA_CHECK(Pitaya::Thread::GetIsInThread(Pitaya::Thread::ThreadType::Render));
+            PITAYA_CHECK(Pitaya::Thread::IsRenderThread());
             return registry.Destroy<T>(handle);
         }
         template<GraphicResource T>
         inline bool Get(typename Pitaya::Core::SlotMap<T>::Handle handle, T& out) const
         {
-            PITAYA_CHECK(Pitaya::Thread::GetIsInThread(Pitaya::Thread::ThreadType::Render));
+            PITAYA_CHECK(Pitaya::Thread::IsRenderThread());
             return registry.Get<T>(handle, out);
         }
         inline void DestroyAllGPUResource()
         {
-            PITAYA_CHECK(Pitaya::Thread::GetIsInThread(Pitaya::Thread::ThreadType::Render));
+            PITAYA_CHECK(Pitaya::Thread::IsRenderThread());
             registry.DestroyAll();
         }
         inline bool LinkVertexArray(Pitaya::Core::SlotMap<VertexArray>::Handle vaoHandle,
             Pitaya::Core::SlotMap<VertexBuffer>::Handle vboHandle, Pitaya::Core::SlotMap<IndexBuffer>::Handle eboHandle)
         {
-            PITAYA_CHECK(Pitaya::Thread::GetIsInThread(Pitaya::Thread::ThreadType::Render));
+            PITAYA_CHECK(Pitaya::Thread::IsRenderThread());
             Pitaya::Graphic::VertexArray vao;
             Pitaya::Graphic::VertexBuffer vbo;
             Pitaya::Graphic::IndexBuffer ebo;

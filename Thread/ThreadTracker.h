@@ -154,6 +154,11 @@ namespace Pitaya::Thread
 				{
 					return map.contains(id);
 				}
+				inline bool CanUnregister(Pitaya::Core::Thread::Identifier id) const
+				{
+					const auto it = map.find(id);
+					return it != map.end() && it->second.type != ThreadType::Main;
+				}
 				inline bool Join(Pitaya::Core::Thread::Identifier id)
 				{
 					return map.find(id)->second.thread.Join();
@@ -196,6 +201,10 @@ namespace Pitaya::Thread
 			inline bool Contains(Pitaya::Core::Thread::Identifier id) const
 			{
 				return threadInfoStore.Contains(id);
+			}
+			inline bool CanUnregister(Pitaya::Core::Thread::Identifier id) const
+			{
+				return threadInfoStore.CanUnregister(id);
 			}
 			inline auto Each() noexcept
 			{
@@ -245,6 +254,10 @@ namespace Pitaya::Thread
 		template<class Func, class... Args>
 		inline Pitaya::Core::Thread::Identifier RegisterThread(ThreadType type, eastl::string_view name, Func&& func, Args&&... args)
 		{
+			// Only Initialize registers the engine's main thread.
+			if (type == ThreadType::Main)
+				return Pitaya::Core::Thread::Identifier::Invalid;
+
 			Pitaya::Thread::ThreadTracker::ThreadInfo threadInfo { type, name, std::forward<Func>(func), std::forward<Args>(args)... };
 			Pitaya::Core::Thread::Identifier id = threadInfo.thread.GetThreadId();
 			registry.Emplace(id, type, std::move(threadInfo));
@@ -253,9 +266,9 @@ namespace Pitaya::Thread
 		}
 		inline bool UnregisterThread(Pitaya::Core::Thread::Identifier id)
 		{
-			if (!registry.Contains(id))
+			if (!registry.CanUnregister(id))
 			{
-				Pitaya::Log::Error("unregistered thread id: {}", static_cast<uint64_t>(id));
+				Pitaya::Log::Error("Cannot unregister thread {}", static_cast<uint64_t>(id));
 				return false;
 			}
 
@@ -271,9 +284,9 @@ namespace Pitaya::Thread
 		}
 		inline bool UnregisterThread(Pitaya::Core::Thread::Identifier id, std::chrono::milliseconds timeout)
 		{
-			if (!registry.Contains(id))
+			if (!registry.CanUnregister(id))
 			{
-				Pitaya::Log::Error("unregistered thread id: {}", static_cast<uint64_t>(id));
+				Pitaya::Log::Error("Cannot unregister thread {}", static_cast<uint64_t>(id));
 				return false;
 			}
 

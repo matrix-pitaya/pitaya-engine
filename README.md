@@ -53,7 +53,7 @@ Pitaya 采用严格的分层架构，确保核心逻辑与底层实现解耦：
 | **Math**          | [GLM](https://github.com/g-truc/glm)                         | 针对 OpenGL 设计的数学库                            |
 | **ECS**           | [EnTT](https://github.com/skypjack/entt)                     | 高性能 ECS 框架支持                                 |
 | **Serialization** | [YAML-cpp](https://github.com/jbeder/yaml-cpp)               | 配置文件与场景序列化                                |
-| **Scripting**     | [Mono](https://www.mono-project.com/)                        | 嵌入式 C# 脚本运行时，实现游戏逻辑热更新与 API 绑定 |
+| **Scripting**     | [Mono](https://www.mono-project.com/)                        | 加载 C# 程序集、调度脚本生命周期、绑定实体与组件 |
 
 ---
 
@@ -63,6 +63,7 @@ Pitaya 采用严格的分层架构，确保核心逻辑与底层实现解耦：
 *   **操作系统:** Windows 10/11
 *   **IDE:** Visual Studio 2022 (至少支持 MSVC v143)
 *   **SDK:** Windows 10 SDK (10.0.xxxxx.x)
+*   **C# 脚本:** .NET SDK 和 .NET Framework 4.7.2 目标包
 
 ### 编译运行
 1.  **克隆仓库:**
@@ -88,6 +89,16 @@ Pitaya 采用严格的分层架构，确保核心逻辑与底层实现解耦：
     thirdparty/GLFW/dll      中的  glfw3.dll 
     ```
 
+### C# 脚本示例
+
+1. 在解决方案中生成 `GameLogic`。它和 `Engine` 都依赖 `ScriptCore`，生成的 `Pitaya.ScriptCore.dll` 与 `Pitaya.exe` 同目录，供所有工作区共用。示例脚本 `GameLogic.dll` 默认输出到 `exe/x64/Release/workspace/lib/`。使用其他工作区时，可通过 MSBuild 的 `PitayaWorkspace` 属性指定工作区根目录，或只将 `GameLogic.dll` 复制到该工作区的 `lib/` 下。
+2. 创建两个初始位置不同的 Cube，先不添加动态刚体。在 Inspector 中分别添加 `Script` 组件，Type 填写 `Pitaya.Logic.PlayerController`。
+3. 点击 Play。两个 Cube 会沿 X 轴正方向移动。暂停后移动停止，恢复后继续。修改 C# 代码时，先 Stop，再生成 `GameLogic` 并重新 Play。当前 Stop 会卸载脚本，场景保留运行结束时的位置。
+
+[PlayerController.cs](GameLogic/PlayerController.cs) 继承 `Pitaya.Behaviour`。从 `Awake` 开始，脚本可在引擎主线程读取 `entity.name`，通过 `transform.localPosition` 读写所属实体的局部坐标。实体销毁或切换场景后，旧引用的 `entity.isValid` 会返回 `false`。
+
+脚本 API 默认不保证线程安全。由 C# 调用方确保在主线程回调里访问 `Entity`、`Transform` 和 `Time.delta`。需要后台计算时，先在主线程复制数值，再将计算结果安全地传回主线程，在 `Update` 中确认实体仍有效后写回。引擎保留场景和实体有效性检查，不检查调用线程。
+
 ---
 
 ## 📂 目录导航 (Project Map)
@@ -99,7 +110,9 @@ Pitaya/
 ├── Modules/					# 引擎子模块层
 ├── Tools/						# 工具层
 ├── Core/            			# 核心层
-├── GameLogic/       			# C# 游戏脚本工程
+├── Runtime/         			# 游戏世界、场景、组件、虚拟机前端和 Mono 后端
+├── ScriptCore/      			# C# 引擎 API
+├── GameLogic/       			# C# 示例游戏脚本
 ├── exe/             			# 可执行程序输出目录
 ├── intermediate/    			# 中间产物，如编译文件、临时文件等
 ├── library/         			# 项目库文件

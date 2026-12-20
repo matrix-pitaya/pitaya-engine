@@ -13,7 +13,7 @@
 #include<Log/Common/FuncTable.h>
 #include<Time/Common/FuncTable.h>
 #include<Window/Common/FuncTable.h>
-#include<Game/Common/FuncTable.h>
+#include<Runtime/Common/FuncTable.h>
 #include<Render/Common/FuncTable.h>
 
 namespace Pitaya::Engine

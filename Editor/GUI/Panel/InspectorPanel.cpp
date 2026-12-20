@@ -1,15 +1,17 @@
 #include<Editor/GUI/Panel/InspectorPanel.h>
 #include<Editor/Editor.h>
 #include<Core/Utils/String.h>
-#include<Game/Component/Metadata.h>
-#include<Game/Component/Transform.h>
-#include<Game/Component/MeshRenderer.h>
-#include<Game/Component/MaterialOverride.h>
-#include<Game/Component/Camera.h>
-#include<Game/Component/BoxCollider.h>
-#include<Game/Component/RigidBody.h>
-#include<Game/Component/Script.h>
-#include<Game/Component/Light.h>
+#include<Runtime/Common/FuncTable.h>
+#include<Runtime/GameScene.h>
+#include<Runtime/Component/Metadata.h>
+#include<Runtime/Component/Transform.h>
+#include<Runtime/Component/MeshRenderer.h>
+#include<Runtime/Component/MaterialOverride.h>
+#include<Runtime/Component/Camera.h>
+#include<Runtime/Component/BoxCollider.h>
+#include<Runtime/Component/RigidBody.h>
+#include<Runtime/Component/Script.h>
+#include<Runtime/Component/Light.h>
 
 #include<entt/entt.hpp>
 #include<glm.hpp>
@@ -33,16 +35,16 @@ namespace
     template<typename T>
     void AddComponentAction(entt::entity e)
     {
-        if (auto* scene = Pitaya::Game::GetActiveScene())
+        if (auto* scene = Pitaya::Runtime::GetActiveScene())
         {
-            if (!scene->ECS.HasComponent<T>(e)) { scene->ECS.AddComponent<T>(e); }
+            if (!scene->GetECS().HasComponent<T>(e)) { scene->GetECS().AddComponent<T>(e); }
         }
     }
     template<typename T>
     bool HasComponentAction(entt::entity e)
     {
-        auto* scene = Pitaya::Game::GetActiveScene();
-        return scene && scene->ECS.HasComponent<T>(e);
+        auto* scene = Pitaya::Runtime::GetActiveScene();
+        return scene && scene->GetECS().HasComponent<T>(e);
     }
     template<typename Component>
     constexpr ComponentItem MakeComponentItem(const char* icon, const char* name, void(*drawFunc)(entt::entity)) noexcept
@@ -53,12 +55,12 @@ namespace
     template<typename Component, typename DrawFunc>
     inline void DrawComponentUI(entt::entity e, const char* name, DrawFunc drawfunc)
     {
-        if (auto* scene = Pitaya::Game::GetActiveScene())
+        if (auto* scene = Pitaya::Runtime::GetActiveScene())
         {
-            if (auto* component = scene->ECS.GetComponent<Component>(e))
+            if (auto* component = scene->GetECS().GetComponent<Component>(e))
             {
-                constexpr const bool isRemovable = !std::is_same_v<Component, Pitaya::Game::Metadata> &&
-                    !std::is_same_v<Component, Pitaya::Game::Transform>;
+                constexpr const bool isRemovable = !std::is_same_v<Component, Pitaya::Runtime::Metadata> &&
+                    !std::is_same_v<Component, Pitaya::Runtime::Transform>;
 
                 ImGui::PushID(name);
                 ImGui::SetNextItemAllowOverlap();
@@ -103,7 +105,7 @@ namespace
 
                 if constexpr (isRemovable)
                 {
-                    if (removeComponent) { scene->ECS.RemoveComponent<Component>(e); }
+                    if (removeComponent) { scene->GetECS().RemoveComponent<Component>(e); }
                 }
 
                 ImGui::PopID();
@@ -112,8 +114,8 @@ namespace
     }
     inline void DrawMetadataUI(entt::entity e)
     {
-        DrawComponentUI<Pitaya::Game::Metadata>(e, ICON_FA_TAG " Metadata",
-            [](Pitaya::Game::Scene*, Pitaya::Game::Metadata* metadata)
+        DrawComponentUI<Pitaya::Runtime::Metadata>(e, ICON_FA_TAG " Metadata",
+            [](Pitaya::Runtime::GameScene*, Pitaya::Runtime::Metadata* metadata)
             {
                 ImGui::PushStyleVar(ImGuiStyleVar_FramePadding, ImVec2(2.0f, 1.0f));
                 ImGui::PushStyleVar(ImGuiStyleVar_ItemSpacing, ImVec2(4.0f, 4.0f));
@@ -126,11 +128,11 @@ namespace
                 ImGui::PopStyleColor(); 
                 ImGui::SameLine(0, 8.0f); 
 
-                char nameBuffer[Pitaya::Game::Metadata::MAX_STR_SIZE] = {};
+                char nameBuffer[Pitaya::Runtime::Metadata::MAX_STR_SIZE] = {};
                 Pitaya::Core::CopyStringToCharArray(metadata->GetName(), nameBuffer);
 
                 ImGui::PushItemWidth(-1.0f);
-                if (ImGui::InputText("##Name", nameBuffer, Pitaya::Game::Metadata::MAX_STR_SIZE)) { metadata->SetName(nameBuffer); }
+                if (ImGui::InputText("##Name", nameBuffer, Pitaya::Runtime::Metadata::MAX_STR_SIZE)) { metadata->SetName(nameBuffer); }
                 ImGui::PopItemWidth();
 
                 ImGui::PopStyleVar(2);
@@ -138,8 +140,8 @@ namespace
     }
     inline void DrawTransformUI(entt::entity e)
     {
-        DrawComponentUI<Pitaya::Game::Transform>(e, ICON_FA_ARROWS_UP_DOWN_LEFT_RIGHT " Transform",
-            [](Pitaya::Game::Scene*, Pitaya::Game::Transform* transform)
+        DrawComponentUI<Pitaya::Runtime::Transform>(e, ICON_FA_ARROWS_UP_DOWN_LEFT_RIGHT " Transform",
+            [](Pitaya::Runtime::GameScene*, Pitaya::Runtime::Transform* transform)
             {
                 constexpr const float LABEL_WIDTH = 70.0f;
                 float availWidth = ImGui::GetContentRegionAvail().x;
@@ -200,8 +202,8 @@ namespace
     }
     inline void DrawCameraUI(entt::entity e)
     {
-        DrawComponentUI<Pitaya::Game::Camera>(e, ICON_FA_CAMERA " Camera",
-            [](Pitaya::Game::Scene* scene, Pitaya::Game::Camera* camera)
+        DrawComponentUI<Pitaya::Runtime::Camera>(e, ICON_FA_CAMERA " Camera",
+            [](Pitaya::Runtime::GameScene* scene, Pitaya::Runtime::Camera* camera)
             {
                 constexpr float LABEL_WIDTH = 90.0f;
                 constexpr float RIGHT_PADDING = 8.0f;
@@ -375,8 +377,8 @@ namespace
     }
     inline void DrawLightUI(entt::entity e)
     {
-        DrawComponentUI<Pitaya::Game::Light>(e, ICON_FA_LIGHTBULB " Light",
-            [](Pitaya::Game::Scene*, Pitaya::Game::Light* light)
+        DrawComponentUI<Pitaya::Runtime::Light>(e, ICON_FA_LIGHTBULB " Light",
+            [](Pitaya::Runtime::GameScene*, Pitaya::Runtime::Light* light)
             {
                 constexpr float LABEL_WIDTH = 90.0f;
                 constexpr float RIGHT_PADDING = 8.0f;
@@ -393,7 +395,7 @@ namespace
                     int currentType = static_cast<int>(light->GetType());
                     const char* typeNames[] = { "Directional", "Point", "Spot" };
                     ImGui::SetNextItemWidth(ImGui::GetContentRegionAvail().x - RIGHT_PADDING);
-                    if (ImGui::Combo("##LightType", &currentType, typeNames, 3)) { light->SetType(static_cast<decltype(light->GetType())>(currentType)); }
+                    if (ImGui::Combo("##LightType", &currentType, typeNames, 3)) { light->SetType(static_cast<Pitaya::Runtime::Light::Type>(currentType)); }
                 }
                 
                 {   // Color
@@ -425,7 +427,7 @@ namespace
                 auto typeCheck = light->GetType();
 
                 {   // Radius
-                    if (typeCheck == Pitaya::Game::LightType::Point || typeCheck == Pitaya::Game::LightType::Spot)
+                    if (typeCheck == Pitaya::Runtime::Light::Type::Point || typeCheck == Pitaya::Runtime::Light::Type::Spot)
                     {
                         DrawLabel("Radius");
                         float radius = light->GetRadius();
@@ -435,7 +437,7 @@ namespace
                 }
                 
                 {   // Angles
-                    if (typeCheck == Pitaya::Game::LightType::Spot)
+                    if (typeCheck == Pitaya::Runtime::Light::Type::Spot)
                     {
                         DrawLabel("Inner Angle");
                         float inner = light->GetInnerAngle();
@@ -454,8 +456,8 @@ namespace
     }
     inline void DrawMeshRendererUI(entt::entity e)
     {
-        DrawComponentUI<Pitaya::Game::MeshRenderer>(e, ICON_FA_CUBES " Mesh Renderer",
-            [](Pitaya::Game::Scene*, Pitaya::Game::MeshRenderer* meshRenderer)
+        DrawComponentUI<Pitaya::Runtime::MeshRenderer>(e, ICON_FA_CUBES " Mesh Renderer",
+            [](Pitaya::Runtime::GameScene*, Pitaya::Runtime::MeshRenderer* meshRenderer)
             {
                 constexpr const float LABEL_WIDTH = 90.0f;
                 constexpr const float RIGHT_PADDING = 8.0f;
@@ -551,8 +553,8 @@ namespace
     }
     inline void DrawMaterialOverrideUI(entt::entity e)
     {
-        DrawComponentUI<Pitaya::Game::MaterialOverride>(e, ICON_FA_PAINT_ROLLER " Material Override",
-            [](Pitaya::Game::Scene*, Pitaya::Game::MaterialOverride* materialOverride)
+        DrawComponentUI<Pitaya::Runtime::MaterialOverride>(e, ICON_FA_PAINT_ROLLER " Material Override",
+            [](Pitaya::Runtime::GameScene*, Pitaya::Runtime::MaterialOverride* materialOverride)
             {
                 constexpr float LABEL_WIDTH = 90.0f;
                 auto& materials = materialOverride->GetOverrideMaterials();
@@ -653,8 +655,8 @@ namespace
     }
     inline void DrawBoxColliderUI(entt::entity e)
     {
-        DrawComponentUI<Pitaya::Game::BoxCollider>(e, ICON_FA_BOX " Box Collider",
-            [](Pitaya::Game::Scene*, Pitaya::Game::BoxCollider* collider)
+        DrawComponentUI<Pitaya::Runtime::BoxCollider>(e, ICON_FA_BOX " Box Collider",
+            [](Pitaya::Runtime::GameScene*, Pitaya::Runtime::BoxCollider* collider)
             {
                 glm::vec3 center = collider->GetCenter();
                 if (DrawPhysicsVector("Center", center, 0.1f)) { collider->SetCenter(center); }
@@ -670,8 +672,8 @@ namespace
     }
     inline void DrawRigidbodyUI(entt::entity e)
     {
-        DrawComponentUI<Pitaya::Game::RigidBody>(e, ICON_FA_WEIGHT_HANGING " RigidBody",
-            [](Pitaya::Game::Scene*, Pitaya::Game::RigidBody* rigidBody)
+        DrawComponentUI<Pitaya::Runtime::RigidBody>(e, ICON_FA_WEIGHT_HANGING " RigidBody",
+            [](Pitaya::Runtime::GameScene*, Pitaya::Runtime::RigidBody* rigidBody)
             {
                 constexpr std::array bodyTypes{
                     Pitaya::Physics::RigidBodyType::Static,
@@ -741,10 +743,10 @@ namespace
     }
     inline void DrawScriptUI(entt::entity e)
     {
-        DrawComponentUI<Pitaya::Game::Script>(e, ICON_FA_FILE_CODE " Script",
-            [](Pitaya::Game::Scene*, Pitaya::Game::Script* script)
+        DrawComponentUI<Pitaya::Runtime::Script>(e, ICON_FA_FILE_CODE " Script",
+            [](Pitaya::Runtime::GameScene*, Pitaya::Runtime::Script* script)
             {
-                char classNameBuffer[Pitaya::Game::Script::MAX_STR_SIZE] = {};
+                char classNameBuffer[Pitaya::Runtime::Script::MAX_STR_SIZE] = {};
                 Pitaya::Core::CopyStringToCharArray(script->GetScriptTypeName(), classNameBuffer);
 
                 ImGui::PushID(script);
@@ -758,13 +760,13 @@ namespace
             });
     }
     inline constexpr const auto ComponentItems = std::to_array<ComponentItem>({
-        MakeComponentItem<Pitaya::Game::Light>(ICON_FA_LIGHTBULB, "Light", &DrawLightUI),
-        MakeComponentItem<Pitaya::Game::Camera>(ICON_FA_CAMERA, "Camera", &DrawCameraUI),
-        MakeComponentItem<Pitaya::Game::MeshRenderer>(ICON_FA_CUBES, "Mesh Renderer", &DrawMeshRendererUI),
-        MakeComponentItem<Pitaya::Game::MaterialOverride>(ICON_FA_PAINT_ROLLER, "Material Override", &DrawMaterialOverrideUI),
-        MakeComponentItem<Pitaya::Game::BoxCollider>(ICON_FA_BOX, "Box Collider", &DrawBoxColliderUI),
-        MakeComponentItem<Pitaya::Game::RigidBody>(ICON_FA_WEIGHT_HANGING, "Rigidbody", &DrawRigidbodyUI),
-        MakeComponentItem<Pitaya::Game::Script>(ICON_FA_FILE_CODE, "Script", &DrawScriptUI)
+        MakeComponentItem<Pitaya::Runtime::Light>(ICON_FA_LIGHTBULB, "Light", &DrawLightUI),
+        MakeComponentItem<Pitaya::Runtime::Camera>(ICON_FA_CAMERA, "Camera", &DrawCameraUI),
+        MakeComponentItem<Pitaya::Runtime::MeshRenderer>(ICON_FA_CUBES, "Mesh Renderer", &DrawMeshRendererUI),
+        MakeComponentItem<Pitaya::Runtime::MaterialOverride>(ICON_FA_PAINT_ROLLER, "Material Override", &DrawMaterialOverrideUI),
+        MakeComponentItem<Pitaya::Runtime::BoxCollider>(ICON_FA_BOX, "Box Collider", &DrawBoxColliderUI),
+        MakeComponentItem<Pitaya::Runtime::RigidBody>(ICON_FA_WEIGHT_HANGING, "Rigidbody", &DrawRigidbodyUI),
+        MakeComponentItem<Pitaya::Runtime::Script>(ICON_FA_FILE_CODE, "Script", &DrawScriptUI)
     });
 }
 

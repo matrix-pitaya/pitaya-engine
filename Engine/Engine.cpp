@@ -14,17 +14,17 @@
 #include<Render/RenderPipeline.h>
 #include<Asset/AssetHub.h>
 #include<Runtime/Frontend/VirtualMachine.h>
-#include<Game/GameWorld.h>
-#include<Game/Scene/Scene.h>
-#include<Game/Component/Transform.h>
-#include<Game/Component/MeshRenderer.h>
-#include<Game/Component/Camera.h>
-#include<Game/Component/MaterialOverride.h>
-#include<Game/Component/Disabled.h>
-#include<Game/Component/Light.h>
-#include<Game/Component/BoxCollider.h>
-#include<Game/Component/Parent.h>
-#include<Game/Component/RigidBody.h>
+#include<Runtime/GameWorld.h>
+#include<Runtime/GameScene.h>
+#include<Runtime/Component/Transform.h>
+#include<Runtime/Component/MeshRenderer.h>
+#include<Runtime/Component/Camera.h>
+#include<Runtime/Component/MaterialOverride.h>
+#include<Runtime/Component/Disabled.h>
+#include<Runtime/Component/Light.h>
+#include<Runtime/Component/BoxCollider.h>
+#include<Runtime/Component/Parent.h>
+#include<Runtime/Component/RigidBody.h>
 #include<Hook/def.h>
 
 #include<eastl/string_view.h>
@@ -377,10 +377,14 @@ namespace
 #pragma endregion
 
 
-#pragma region Game
-    Pitaya::Game::Scene* ENGINE_CALL OnGetActiveScene() noexcept
+#pragma region GameWorld
+    Pitaya::Runtime::GameScene* ENGINE_CALL OnGetActiveScene() noexcept
     {
-        return Pitaya::Engine::Context::Instance().GetModule<Pitaya::Game::GameWorld>()->GetActiveScene();
+        return Pitaya::Engine::Context::Instance().GetModule<Pitaya::Runtime::GameWorld>()->GetActiveScene();
+    }
+    std::pair<Pitaya::Runtime::GameScene*, uint32_t> ENGINE_CALL OnGetActiveSceneAndVersion() noexcept
+    {
+        return Pitaya::Engine::Context::Instance().GetModule<Pitaya::Runtime::GameWorld>()->GetActiveSceneAndVersion();
     }
 #pragma endregion
 
@@ -553,9 +557,10 @@ bool Pitaya::Engine::Engine::Initialize()
 #pragma endregion
 
 
-#pragma region Game
-		// inject game functables
+#pragma region GameWorld
+		// inject game world functable
         this->funcTables.GameWorld.OnGetActiveScene = OnGetActiveScene;
+        this->funcTables.GameWorld.OnGetActiveSceneAndVersion = OnGetActiveSceneAndVersion;
 #pragma endregion
 
 #pragma region Render
@@ -657,10 +662,10 @@ void Pitaya::Engine::Engine::FixedUpdate()
 
     if (auto* scene = this->modules.GameWorld->GetActiveScene())
     {
-        auto& ecs = scene->ECS;
+        auto& ecs = scene->GetECS();
         // root transforms are already in physics world space.
-        const auto submitBody = [this, shouldRunGameplay](entt::entity entity, const Pitaya::Game::Transform& transform,
-            const Pitaya::Game::RigidBody* rigidBody, const Pitaya::Game::BoxCollider* collider)
+        const auto submitBody = [this, shouldRunGameplay](entt::entity entity, const Pitaya::Runtime::Transform& transform,
+            const Pitaya::Runtime::RigidBody* rigidBody, const Pitaya::Runtime::BoxCollider* collider)
         {
             Pitaya::Physics::BodyDescription description;
             description.Position = transform.GetLocalPosition();
@@ -692,13 +697,13 @@ void Pitaya::Engine::Engine::FixedUpdate()
             this->modules.PhysicsSimulator->SubmitBody(Pitaya::Core::PassKey<Pitaya::Engine::Engine>(), entt::to_integral(entity), description, shouldRunGameplay);
         };
 
-        for (auto [entity, transform, rigidBody] : ecs.GetView<Pitaya::Game::Transform, Pitaya::Game::RigidBody>(
-            entt::exclude<Pitaya::Game::Disabled, Pitaya::Game::Parent>).each())
+        for (auto [entity, transform, rigidBody] : ecs.GetView<Pitaya::Runtime::Transform, Pitaya::Runtime::RigidBody>(
+            entt::exclude<Pitaya::Runtime::Disabled, Pitaya::Runtime::Parent>).each())
         {
-            submitBody(entity, transform, &rigidBody, ecs.GetComponent<Pitaya::Game::BoxCollider>(entity));
+            submitBody(entity, transform, &rigidBody, ecs.GetComponent<Pitaya::Runtime::BoxCollider>(entity));
         }
-        for (auto [entity, transform, collider] : ecs.GetView<Pitaya::Game::Transform, Pitaya::Game::BoxCollider>(
-            entt::exclude<Pitaya::Game::Disabled, Pitaya::Game::Parent, Pitaya::Game::RigidBody>).each())
+        for (auto [entity, transform, collider] : ecs.GetView<Pitaya::Runtime::Transform, Pitaya::Runtime::BoxCollider>(
+            entt::exclude<Pitaya::Runtime::Disabled, Pitaya::Runtime::Parent, Pitaya::Runtime::RigidBody>).each())
         {
             if (!collider.GetIsTrigger())
                 submitBody(entity, transform, nullptr, &collider);
@@ -732,10 +737,10 @@ void Pitaya::Engine::Engine::LateUpdate()
 	// apply physics poses before GameWorld rebuilds hierarchy transforms.
     if (auto* scene = this->modules.GameWorld->GetActiveScene())
     {
-        auto& ecs = scene->ECS;
+        auto& ecs = scene->GetECS();
         const auto poses = this->modules.PhysicsSimulator->ReadBodyTransforms(Pitaya::Core::PassKey<Pitaya::Engine::Engine>());
-        auto view = ecs.GetView<Pitaya::Game::Transform>(entt::exclude<Pitaya::Game::Disabled, Pitaya::Game::Parent>);
-        for (auto [entity, rigidBody] : ecs.GetView<Pitaya::Game::RigidBody>().each())
+        auto view = ecs.GetView<Pitaya::Runtime::Transform>(entt::exclude<Pitaya::Runtime::Disabled, Pitaya::Runtime::Parent>);
+        for (auto [entity, rigidBody] : ecs.GetView<Pitaya::Runtime::RigidBody>().each())
         {
             rigidBody.SetNativeBodyHandle(view.contains(entity)
                 ? this->modules.PhysicsSimulator->GetBodyHandle(Pitaya::Core::PassKey<Pitaya::Engine::Engine>(), entt::to_integral(entity))
@@ -747,11 +752,11 @@ void Pitaya::Engine::Engine::LateUpdate()
             if (!view.contains(entity))
                 continue;
 
-            auto* rigidBody = ecs.GetComponent<Pitaya::Game::RigidBody>(entity);
+            auto* rigidBody = ecs.GetComponent<Pitaya::Runtime::RigidBody>(entity);
             if (!rigidBody || rigidBody->GetType() != Pitaya::Physics::RigidBodyType::Dynamic)
                 continue;
 
-            auto& transform = view.get<Pitaya::Game::Transform>(entity);
+            auto& transform = view.get<Pitaya::Runtime::Transform>(entity);
             transform.SetLocalPosition(pose.Position);
             transform.SetLocalRotation(pose.Rotation);
         }
@@ -773,12 +778,15 @@ void Pitaya::Engine::Engine::Render()
 	// get active scene and submit scene data to render pipeline
     if (auto* scene = this->modules.GameWorld->GetActiveScene())
     {
+        auto& ecs = scene->GetECS();
+        const auto& info = scene->GetInfo();
+
         // submit sceneEnv
         this->modules.RenderPipeline->OverrideSceneEnv(Pitaya::Core::PassKey<Pitaya::Engine::Engine>(),
-            scene->Setting.SkyBox.IsReady() ? scene->Setting.SkyBox.GetNativeAssetData() : nullptr, scene->Setting.AmbientColor);
+            info.SkyBox.IsReady() ? info.SkyBox.GetNativeAssetData() : nullptr, info.AmbientColor);
 
         // submit light
-        for (auto [entity, light, transform] : scene->ECS.GetView<Pitaya::Game::Light, Pitaya::Game::Transform>(entt::exclude<Pitaya::Game::Disabled>).each())
+        for (auto [entity, light, transform] : ecs.GetView<Pitaya::Runtime::Light, Pitaya::Runtime::Transform>(entt::exclude<Pitaya::Runtime::Disabled>).each())
         {
             this->modules.RenderPipeline->AddSceneLight(Pitaya::Core::PassKey<Pitaya::Engine::Engine>(),
                 { glm::vec4(transform.GetWorldPosition(), static_cast<float>(light.GetType())) ,
@@ -788,12 +796,12 @@ void Pitaya::Engine::Engine::Render()
         }
         
         // submit meshrenderer
-        for (auto [entity, meshrenderer, transform] : scene->ECS.GetGroup<Pitaya::Game::MeshRenderer>(entt::get<Pitaya::Game::Transform>, entt::exclude<Pitaya::Game::Disabled>).each())
+        for (auto [entity, meshrenderer, transform] : ecs.GetGroup<Pitaya::Runtime::MeshRenderer>(entt::get<Pitaya::Runtime::Transform>, entt::exclude<Pitaya::Runtime::Disabled>).each())
         {
             const auto& mesh = meshrenderer.GetMesh(); auto* nativeMesh = mesh.GetNativeAssetData();
             if (mesh.IsReady() && nativeMesh && !nativeMesh->SubMeshs.empty())
             {
-                auto* materialOverride = scene->ECS.GetComponent<Pitaya::Game::MaterialOverride>(entity);   // try to get material override component
+                auto* materialOverride = ecs.GetComponent<Pitaya::Runtime::MaterialOverride>(entity);   // try to get material override component
                 const auto& materials = materialOverride ? materialOverride->GetOverrideMaterials() : meshrenderer.GetMaterials();	// if there is a material override component, use the override materials list first, otherwise use the MeshRenderer's own materials list
                 for (uint32_t i = 0; i < nativeMesh->SubMeshs.size(); ++i)
                 {
@@ -820,7 +828,7 @@ void Pitaya::Engine::Engine::Render()
         if (INVOKE_SHOULDSUBMITSCENECAMERAPASS_HOOK)
         {
             // submit pass
-            for (auto [entity, camera, transform] : scene->ECS.GetView<Pitaya::Game::Camera, Pitaya::Game::Transform>(entt::exclude<Pitaya::Game::Disabled>).each())
+            for (auto [entity, camera, transform] : ecs.GetView<Pitaya::Runtime::Camera, Pitaya::Runtime::Transform>(entt::exclude<Pitaya::Runtime::Disabled>).each())
             {
                 if (camera.GetIsRenderToMainDisplayRT())
                 {

@@ -1,12 +1,12 @@
 #pragma once
 
 #include<Editor/GUI/Panel/Panel.h>
-#include<Game/Common/FuncTable.h>
-#include<Game/Scene/Scene.h>
-#include<Game/Component/Camera.h>
-#include<Game/Component/Metadata.h>
-#include<Game/Component/Parent.h>
-#include<Game/Component/MeshRenderer.h>
+#include<Runtime/Common/FuncTable.h>
+#include<Runtime/GameScene.h>
+#include<Runtime/Component/Camera.h>
+#include<Runtime/Component/Metadata.h>
+#include<Runtime/Component/Parent.h>
+#include<Runtime/Component/MeshRenderer.h>
 #include<Asset/Common/Mesh.h>
 
 #include<eastl/string_view.h>
@@ -32,7 +32,7 @@ namespace Pitaya::Editor
 
     private:
         void DrawSceneTree();
-        void DrawEntityNode(Pitaya::Game::Scene*, entt::entity);
+        void DrawEntityNode(Pitaya::Runtime::GameScene*, entt::entity);
         void DrawEmptyPopup();
     };
 }

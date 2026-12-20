@@ -93,4 +93,20 @@ namespace Pitaya::Thread
 	{
 		return Pitaya::Engine::Context::Instance().GetFuncTable<Pitaya::Thread::ThreadTracker>().InvokeOnGetIsInThread(type);
 	}
+	inline bool IsMainThread() noexcept
+	{
+		return GetIsInThread(ThreadType::Main);
+	}
+	inline bool IsRenderThread() noexcept
+	{
+		return GetIsInThread(ThreadType::Render);
+	}
+	inline bool IsPhysicsThread() noexcept
+	{
+		return GetIsInThread(ThreadType::Physics);
+	}
+	inline bool IsLogThread() noexcept
+	{
+		return GetIsInThread(ThreadType::Log);
+	}
 }

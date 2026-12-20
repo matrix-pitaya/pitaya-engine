@@ -5,8 +5,9 @@
 
 #include<eastl/string.h>
 #include<eastl/string_view.h>
-#include<eastl/unordered_map.h>
+#include<eastl/vector.h>
 
+#include<array>
 #include<memory>
 
 #if defined(PITAYA_RUNTIME_MONO)
@@ -25,43 +26,31 @@ namespace
 {
 	struct MonoScriptType
 	{
+		MonoClass* Class = nullptr;
 		MonoMethod* Constructor = nullptr;
-		MonoMethod* Awake = nullptr;
-		MonoMethod* OnEnable = nullptr;
-		MonoMethod* Start = nullptr;
-		MonoMethod* BeginFrame = nullptr;
-		MonoMethod* FixedUpdate = nullptr;
-		MonoMethod* Update = nullptr;
-		MonoMethod* LateUpdate = nullptr;
-		MonoMethod* EndFrame = nullptr;
-		MonoMethod* OnDisable = nullptr;
-		MonoMethod* OnDestroy = nullptr;
+		MonoMethod* Bind = nullptr;
+		std::array<MonoMethod*, static_cast<uint32_t>(Pitaya::Runtime::VirtualMachine::Callback::Invalid)> Callbacks = {};
 	};
 	struct MonoVirtualMachine
 	{
 		MonoDomain* RootDomain = nullptr;
 		MonoDomain* ProgramDomain = nullptr;
 		MonoImage* ProgramImage = nullptr;
-		eastl::unordered_map<MonoClass*, MonoScriptType> ScriptTypes;
-		eastl::unordered_map<uint32_t, const MonoScriptType*> ScriptInstances;
+		MonoMethod* BindBehaviour = nullptr;
+		eastl::vector<MonoScriptType> ScriptTypes;
 	};
 	struct MonoVirtualMachineContext
 	{
 		MonoVirtualMachine* VirtualMachine = nullptr;
 	};
-
-	void LogInfo(MonoString* message) noexcept
+	struct MonoVector3
 	{
-		if (!message)
-			return;
+		float X, Y, Z;
+	};
 
-		auto* text = mono_string_to_utf8(message);
-		if (!text)
-			return;
+	// C# stores the scene version and the complete EnTT identifier in one ulong.
+	static_assert(sizeof(entt::entity) == sizeof(uint32_t));
 
-		Pitaya::Log::Info(text);
-		mono_free(text);
-	}
 	bool HasGenericParameters(MonoImage* image, uint32_t token)
 	{
 		const auto* parameters = mono_image_get_table_info(image, MONO_TABLE_GENERICPARAM);
@@ -104,26 +93,36 @@ namespace
 		}
 		return nullptr;
 	}
-	bool InvokeManagedMethod(MonoMethod* method, MonoObject* object)
+	bool InvokeManagedMethod(MonoMethod* method, MonoObject* object, void** arguments = nullptr)
 	{
 		MonoObject* exception = nullptr;
-		mono_runtime_invoke(method, object, nullptr, &exception);
+		mono_runtime_invoke(method, object, arguments, &exception);
 		if (!exception) { return true; }
 
+		MonoObject* formatException = nullptr;
+		auto* description = mono_object_to_string(exception, &formatException);
+		auto* message = description && !formatException ? mono_string_to_utf8(description) : nullptr;
 		Pitaya::Log::Error("Managed exception in {}.{}: {}", mono_class_get_name(mono_method_get_class(method)),
-			mono_method_get_name(method), mono_class_get_name(mono_object_get_class(exception)));
+			mono_method_get_name(method), message ? message : mono_class_get_name(mono_object_get_class(exception)));
+		if (message) { mono_free(message); }
 		return false;
 	}
 }
 
 bool Pitaya::Runtime::VirtualMachine::InitializeVirtualMachineContext()
 {
-	const auto monoDirectory = Pitaya::Core::GetExecutableDirectory() / "mono";
+	const auto executableDirectory = Pitaya::Core::GetExecutableDirectory();
+	const auto monoDirectory = executableDirectory / "mono";
 	const auto libraryDirectory = (monoDirectory / "lib").string();
 	const auto configDirectory = (monoDirectory / "etc").string();
-	const auto assemblyDirectory = (Pitaya::Core::GetWorkspace() / "lib").string();
+#if defined(PITAYA_PLATFORM_WINDOWS)
+	constexpr char pathSeparator = ';';
+#else
+	constexpr char pathSeparator = ':';
+#endif
+	const auto assemblyPaths = executableDirectory.string() + pathSeparator + (Pitaya::Core::GetWorkspace() / "lib").string();
 	mono_set_dirs(libraryDirectory.c_str(), configDirectory.c_str());
-	mono_set_assemblies_path(assemblyDirectory.c_str());
+	mono_set_assemblies_path(assemblyPaths.c_str());
 
 	auto* virtualMachine = Pitaya::Core::New<MonoVirtualMachine>();
 	virtualMachine->RootDomain = mono_jit_init("PitayaScriptJIT");
@@ -134,9 +133,83 @@ bool Pitaya::Runtime::VirtualMachine::InitializeVirtualMachineContext()
 		return false;
 	}
 
-	mono_add_internal_call("Pitaya.Core.Log::Info(string)", reinterpret_cast<const void*>(&LogInfo));
-	mono_add_internal_call("Pitaya.Time::GetDelta()", reinterpret_cast<const void*>(&Pitaya::Time::delta));
-	mono_add_internal_call("Pitaya.Time::GetFixedDelta()", reinterpret_cast<const void*>(&Pitaya::Time::fixedDelta));
+	struct InternalCalls
+	{
+		static void WriteLog(Pitaya::Log::LogLevel level, MonoString* message) noexcept
+		{
+			if (!message)
+				return;
+
+			auto* text = mono_string_to_utf8(message);
+			if (!text)
+				return;
+
+			Pitaya::Log::Write(level, text);
+			mono_free(text);
+		}
+		static void LogInfo(MonoString* message) noexcept
+		{
+			WriteLog(Pitaya::Log::LogLevel::Info, message);
+		}
+		static void LogWarning(MonoString* message) noexcept
+		{
+			WriteLog(Pitaya::Log::LogLevel::Warning, message);
+		}
+		static void LogDebug(MonoString* message) noexcept
+		{
+			WriteLog(Pitaya::Log::LogLevel::Debug, message);
+		}
+		static void LogError(MonoString* message) noexcept
+		{
+			WriteLog(Pitaya::Log::LogLevel::Error, message);
+		}
+		static float GetDelta() noexcept
+		{
+			return Pitaya::Time::delta();
+		}
+		static float GetFixedDelta() noexcept
+		{
+			return Pitaya::Time::fixedDelta();
+		}
+		static constexpr EntityHandle UnpackEntityHandle(uint64_t id) noexcept
+		{
+			return { static_cast<uint32_t>(id >> 32), static_cast<entt::entity>(id) };
+		}
+		static ScriptBindings::Result CheckEntity(uint64_t id) noexcept
+		{
+			return ScriptBindings::CheckEntity(UnpackEntityHandle(id));
+		}
+		static MonoString* ReadName(uint64_t id, ScriptBindings::Result* result) noexcept
+		{
+			const char* name = nullptr;
+			*result = ScriptBindings::GetEntityName(UnpackEntityHandle(id), name);
+			return name ? mono_string_new(mono_domain_get(), name) : nullptr;
+		}
+		static ScriptBindings::Result ReadLocalPosition(uint64_t id, MonoVector3* value) noexcept
+		{
+			glm::vec3 position;
+			const auto result = ScriptBindings::GetLocalPosition(UnpackEntityHandle(id), position);
+			if (result == ScriptBindings::Result::Success)
+				*value = { position.x, position.y, position.z };
+
+			return result;
+		}
+		static ScriptBindings::Result WriteLocalPosition(uint64_t id, const MonoVector3* value) noexcept
+		{
+			return ScriptBindings::SetLocalPosition(UnpackEntityHandle(id), { value->X, value->Y, value->Z });
+		}
+	};
+
+	mono_add_internal_call("Pitaya.Core.Log::Info(string)", reinterpret_cast<const void*>(&InternalCalls::LogInfo));
+	mono_add_internal_call("Pitaya.Core.Log::Warning(string)", reinterpret_cast<const void*>(&InternalCalls::LogWarning));
+	mono_add_internal_call("Pitaya.Core.Log::Debug(string)", reinterpret_cast<const void*>(&InternalCalls::LogDebug));
+	mono_add_internal_call("Pitaya.Core.Log::Error(string)", reinterpret_cast<const void*>(&InternalCalls::LogError));
+	mono_add_internal_call("Pitaya.Time::GetDelta()", reinterpret_cast<const void*>(&InternalCalls::GetDelta));
+	mono_add_internal_call("Pitaya.Time::GetFixedDelta()", reinterpret_cast<const void*>(&InternalCalls::GetFixedDelta));
+	mono_add_internal_call("Pitaya.Entity::CheckEntity", reinterpret_cast<const void*>(&InternalCalls::CheckEntity));
+	mono_add_internal_call("Pitaya.Entity::ReadName", reinterpret_cast<const void*>(&InternalCalls::ReadName));
+	mono_add_internal_call("Pitaya.Transform::ReadLocalPosition", reinterpret_cast<const void*>(&InternalCalls::ReadLocalPosition));
+	mono_add_internal_call("Pitaya.Transform::WriteLocalPosition", reinterpret_cast<const void*>(&InternalCalls::WriteLocalPosition));
 	std::construct_at(&backendStorage.Cast<MonoVirtualMachineContext>(), MonoVirtualMachineContext{ virtualMachine });
 	return true;
 }
@@ -173,6 +246,28 @@ bool Pitaya::Runtime::VirtualMachine::LoadProgramInContext(const std::filesystem
 		return false;
 	}
 
+	const auto corePath = (Pitaya::Core::GetExecutableDirectory() / "Pitaya.ScriptCore.dll").string();
+	auto* core = mono_domain_assembly_open(virtualMachine->ProgramDomain, corePath.c_str());
+	if (!core)
+	{
+		UnloadProgramInContext();
+		Pitaya::Log::Error("Failed to load script core: {}", corePath);
+		return false;
+	}
+
+	auto* behaviour = mono_class_from_name(mono_assembly_get_image(core), "Pitaya", "Behaviour");
+	virtualMachine->BindBehaviour = behaviour ? mono_class_get_method_from_name(behaviour, "Bind", 1) : nullptr;
+	auto* signature = virtualMachine->BindBehaviour ? mono_method_signature(virtualMachine->BindBehaviour) : nullptr;
+	void* iterator = nullptr;
+	auto* parameter = signature ? mono_signature_get_params(signature, &iterator) : nullptr;
+	if (!parameter || !mono_signature_is_instance(signature) || mono_type_is_byref(parameter) ||
+		mono_type_get_type(parameter) != MONO_TYPE_U8 || mono_type_get_type(mono_signature_get_return_type(signature)) != MONO_TYPE_VOID)
+	{
+		UnloadProgramInContext();
+		Pitaya::Log::Error("Failed to load Pitaya.Behaviour.Bind(ulong) from {}", corePath);
+		return false;
+	}
+
 	auto* assembly = mono_domain_assembly_open(virtualMachine->ProgramDomain, programPath.c_str());
 	virtualMachine->ProgramImage = assembly ? mono_assembly_get_image(assembly) : nullptr;
 	if (!virtualMachine->ProgramImage)
@@ -190,145 +285,98 @@ void Pitaya::Runtime::VirtualMachine::UnloadProgramInContext() noexcept
 	if (!virtualMachine->ProgramDomain)
 		return;
 
-	for (const auto& instance : virtualMachine->ScriptInstances)
-		mono_gchandle_free(instance.first);
-
-	virtualMachine->ScriptInstances.clear();
 	virtualMachine->ScriptTypes.clear();
+	virtualMachine->BindBehaviour = nullptr;
 	virtualMachine->ProgramImage = nullptr;
 	mono_domain_set(virtualMachine->RootDomain, true);
 	mono_domain_unload(virtualMachine->ProgramDomain);
 	virtualMachine->ProgramDomain = nullptr;
 }
-uint32_t Pitaya::Runtime::VirtualMachine::CreateScriptInstanceInContext(eastl::string_view className)
+void Pitaya::Runtime::VirtualMachine::ResolveScriptTypeInContext(ScriptType* type)
+{
+	eastl::string typeName(type->Name);
+	auto* virtualMachine = backendStorage.Cast<MonoVirtualMachineContext>().VirtualMachine;
+	auto* reflectedType = mono_reflection_type_from_name(typeName.data(), virtualMachine->ProgramImage);
+	auto* scriptClass = reflectedType ? mono_class_from_mono_type(reflectedType) : nullptr;
+	if (!scriptClass || mono_class_get_image(scriptClass) != virtualMachine->ProgramImage ||
+		(mono_class_get_flags(scriptClass) & (MONO_TYPE_ATTR_ABSTRACT | MONO_TYPE_ATTR_INTERFACE)) ||
+		mono_class_is_valuetype(scriptClass) || mono_class_is_delegate(scriptClass) || mono_class_get_rank(scriptClass) ||
+		HasGenericParameters(virtualMachine->ProgramImage, mono_class_get_type_token(scriptClass)))
+	{
+		Pitaya::Log::Error("Script type {} must be a concrete class in the project assembly.", type->Name);
+		return;
+	}
+
+	auto* constructor = FindInstanceMethod(scriptClass, ".ctor");
+	if (!constructor)
+	{
+		Pitaya::Log::Error("Script type {} requires a parameterless constructor.", type->Name);
+		return;
+	}
+
+	auto& monoType = virtualMachine->ScriptTypes.emplace_back();
+	monoType.Class = scriptClass;
+	monoType.Constructor = constructor;
+	if (mono_class_is_subclass_of(scriptClass, mono_method_get_class(virtualMachine->BindBehaviour), false))
+		monoType.Bind = virtualMachine->BindBehaviour;
+
+	const auto cacheCallback = [&](Callback callback, eastl::string_view name)
+	{
+		if (auto* method = FindCallback(scriptClass, name))
+		{
+			const auto index = static_cast<uint8_t>(callback);
+			monoType.Callbacks[index] = method;
+			type->CallbackMask |= 1u << index;
+		}
+	};
+	cacheCallback(Callback::Awake, "Awake");
+	cacheCallback(Callback::OnEnable, "OnEnable");
+	cacheCallback(Callback::Start, "Start");
+	cacheCallback(Callback::BeginFrame, "BeginFrame");
+	cacheCallback(Callback::FixedUpdate, "FixedUpdate");
+	cacheCallback(Callback::Update, "Update");
+	cacheCallback(Callback::LateUpdate, "LateUpdate");
+	cacheCallback(Callback::EndFrame, "EndFrame");
+	cacheCallback(Callback::OnDisable, "OnDisable");
+	cacheCallback(Callback::OnDestroy, "OnDestroy");
+	type->BackendIndex = static_cast<uint32_t>(virtualMachine->ScriptTypes.size() - 1);
+}
+uint32_t Pitaya::Runtime::VirtualMachine::CreateScriptInstanceInContext(const ScriptType* type, EntityHandle owner)
 {
 	auto* virtualMachine = backendStorage.Cast<MonoVirtualMachineContext>().VirtualMachine;
-	if (!virtualMachine->ProgramImage || className.empty())
-		return 0;
-
-	eastl::string typeName(className);
-	auto* reflectedType = mono_reflection_type_from_name(typeName.data(), virtualMachine->ProgramImage);
-	auto* type = reflectedType ? mono_class_from_mono_type(reflectedType) : nullptr;
-	if (!type || mono_class_get_image(type) != virtualMachine->ProgramImage ||
-		(mono_class_get_flags(type) & (MONO_TYPE_ATTR_ABSTRACT | MONO_TYPE_ATTR_INTERFACE)) ||
-		mono_class_is_valuetype(type) || mono_class_is_delegate(type) || mono_class_get_rank(type) ||
-		HasGenericParameters(virtualMachine->ProgramImage, mono_class_get_type_token(type)))
-	{
-		Pitaya::Log::Error("Script type {} must be a concrete class in the project assembly.", className);
-		return 0;
-	}
-
-	auto [entry, inserted] = virtualMachine->ScriptTypes.try_emplace(type);
-	auto* scriptType = &entry->second;
-	if (inserted)
-	{
-		scriptType->Constructor = FindInstanceMethod(type, ".ctor");
-		scriptType->Awake = FindCallback(type, "Awake");
-		scriptType->OnEnable = FindCallback(type, "OnEnable");
-		scriptType->Start = FindCallback(type, "Start");
-		scriptType->BeginFrame = FindCallback(type, "BeginFrame");
-		scriptType->FixedUpdate = FindCallback(type, "FixedUpdate");
-		scriptType->Update = FindCallback(type, "Update");
-		scriptType->LateUpdate = FindCallback(type, "LateUpdate");
-		scriptType->EndFrame = FindCallback(type, "EndFrame");
-		scriptType->OnDisable = FindCallback(type, "OnDisable");
-		scriptType->OnDestroy = FindCallback(type, "OnDestroy");
-	}
-	if (!scriptType->Constructor)
-	{
-		Pitaya::Log::Error("Script type {} requires a parameterless constructor.", className);
-		return 0;
-	}
-
-	auto* object = mono_object_new(virtualMachine->ProgramDomain, type);
+	const auto& monoType = virtualMachine->ScriptTypes[type->BackendIndex];
+	auto* object = mono_object_new(virtualMachine->ProgramDomain, monoType.Class);
 	if (!object)
 	{
-		Pitaya::Log::Error("Failed to allocate an instance of script type {}.", className);
+		Pitaya::Log::Error("Failed to allocate an instance of script type {}.", type->Name);
 		return 0;
 	}
 	const uint32_t handle = mono_gchandle_new(object, false);
 	if (!handle)
 	{
-		Pitaya::Log::Error("Failed to retain an instance of script type {}.", className);
+		Pitaya::Log::Error("Failed to retain an instance of script type {}.", type->Name);
 		return 0;
 	}
 
-	if (!InvokeManagedMethod(scriptType->Constructor, mono_gchandle_get_target(handle)))
+	uint64_t entityId = (static_cast<uint64_t>(owner.SceneVersion) << 32) | entt::to_integral(owner.Entity);
+	void* arguments[] = { &entityId };
+	if (!InvokeManagedMethod(monoType.Constructor, mono_gchandle_get_target(handle)) ||
+		(monoType.Bind && !InvokeManagedMethod(monoType.Bind, mono_gchandle_get_target(handle), arguments)))
 	{
 		mono_gchandle_free(handle);
 		return 0;
-	}
-	try
-	{
-		virtualMachine->ScriptInstances.emplace(handle, scriptType);
-	}
-	catch (...)
-	{
-		mono_gchandle_free(handle);
-		throw;
 	}
 	return handle;
 }
 void Pitaya::Runtime::VirtualMachine::DestroyScriptInstanceInContext(uint32_t handle) noexcept
 {
-	auto* virtualMachine = backendStorage.Cast<MonoVirtualMachineContext>().VirtualMachine;
-	if (virtualMachine->ScriptInstances.erase(handle))
-		mono_gchandle_free(handle);
+	mono_gchandle_free(handle);
 }
-bool Pitaya::Runtime::VirtualMachine::InvokeScriptInstanceInContext(uint32_t handle, Callback callback)
+bool Pitaya::Runtime::VirtualMachine::InvokeScriptInstanceInContext(const ScriptType* type, uint32_t handle, Callback callback)
 {
 	auto* virtualMachine = backendStorage.Cast<MonoVirtualMachineContext>().VirtualMachine;
-	const auto instance = virtualMachine->ScriptInstances.find(handle);
-	if (instance == virtualMachine->ScriptInstances.end())
-		return false;
-
-	const auto* scriptType = instance->second;
-	MonoMethod* method = nullptr;
-	switch (callback)
-	{
-		case Callback::Awake:
-			method = scriptType->Awake;
-			break;
-
-		case Callback::OnEnable:
-			method = scriptType->OnEnable;
-			break;
-
-		case Callback::Start:
-			method = scriptType->Start;
-			break;
-
-		case Callback::BeginFrame:
-			method = scriptType->BeginFrame;
-			break;
-
-		case Callback::FixedUpdate:
-			method = scriptType->FixedUpdate;
-			break;
-
-		case Callback::Update:
-			method = scriptType->Update;
-			break;
-
-		case Callback::LateUpdate:
-			method = scriptType->LateUpdate;
-			break;
-
-		case Callback::EndFrame:
-			method = scriptType->EndFrame;
-			break;
-
-		case Callback::OnDisable:
-			method = scriptType->OnDisable;
-			break;
-
-		case Callback::OnDestroy:
-			method = scriptType->OnDestroy;
-			break;
-	}
-	if (!method)
-		return true;
-
+	const auto& monoType = virtualMachine->ScriptTypes[type->BackendIndex];
+	auto* method = monoType.Callbacks[static_cast<uint8_t>(callback)];
 	auto* object = mono_gchandle_get_target(handle);
 	if (!object)
 		return false;
