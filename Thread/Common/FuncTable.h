@@ -57,14 +57,6 @@ namespace Pitaya::Engine
 		{
 			return OnUnregisterThread(id);
 		}
-		inline eastl::string_view InvokeOnGetThreadName(Pitaya::Core::Thread::Identifier id) noexcept
-		{
-			return OnGetThreadName(id);
-		}
-		inline eastl::string_view InvokeOnGetCurrentThreadName() noexcept
-		{
-			return OnGetCurrentThreadName();
-		}
 		inline bool InvokeOnGetThreadIsRunning(Pitaya::Core::Thread::Identifier id) noexcept
 		{
 			return OnGetThreadIsRunning(id);
@@ -73,15 +65,23 @@ namespace Pitaya::Engine
 		{
 			return OnGetIsInThread(type);
 		}
+		inline eastl::string_view InvokeOnGetThreadName(Pitaya::Core::Thread::Identifier id) noexcept
+		{
+			return OnGetThreadName(id);
+		}
+		inline eastl::string_view InvokeOnGetCurrentThreadName() noexcept
+		{
+			return OnGetCurrentThreadName();
+		}
 
 	private:
 		Pitaya::Core::Thread::Identifier (ENGINE_CALL *OnRegisterThread)(Pitaya::Thread::ThreadType, eastl::string_view, void(*)(void*, void*), void*, void*) = nullptr;
 		bool (ENGINE_CALL *OnUnregisterThread)(Pitaya::Core::Thread::Identifier) noexcept = nullptr;
-		eastl::string_view(ENGINE_CALL *OnGetThreadName)(Pitaya::Core::Thread::Identifier) noexcept = nullptr;
 		bool (ENGINE_CALL *OnGetThreadIsRunning)(Pitaya::Core::Thread::Identifier) noexcept = nullptr;
 		bool (ENGINE_CALL *OnGetIsInThread)(Pitaya::Thread::ThreadType) noexcept = nullptr;
-		eastl::string_view (ENGINE_CALL *OnGetCurrentThreadName)() noexcept = nullptr;
 		bool (ENGINE_CALL *OnJoinThread)(Pitaya::Core::Thread::Identifier) noexcept = nullptr;
+		eastl::string_view(ENGINE_CALL* OnGetThreadName)(Pitaya::Core::Thread::Identifier) noexcept = nullptr;
+		eastl::string_view(ENGINE_CALL* OnGetCurrentThreadName)() noexcept = nullptr;
 	};
 }
 
@@ -101,14 +101,6 @@ namespace Pitaya::Thread
 	inline bool UnregisterThread(Pitaya::Core::Thread::Identifier id) noexcept
 	{
 		return Pitaya::Engine::Context::Instance().GetFuncTable<Pitaya::Thread::ThreadTracker>().InvokeOnUnregisterThread(id);
-	}
-	inline eastl::string_view GetThreadName(Pitaya::Core::Thread::Identifier id) noexcept
-	{
-		return Pitaya::Engine::Context::Instance().GetFuncTable<Pitaya::Thread::ThreadTracker>().InvokeOnGetThreadName(id);
-	}
-	inline eastl::string_view GetCurrentThreadName() noexcept
-	{
-		return Pitaya::Engine::Context::Instance().GetFuncTable<Pitaya::Thread::ThreadTracker>().InvokeOnGetCurrentThreadName();
 	}
 	inline bool GetThreadIsRunning(Pitaya::Core::Thread::Identifier id) noexcept
 	{
@@ -133,5 +125,13 @@ namespace Pitaya::Thread
 	inline bool IsLogThread() noexcept
 	{
 		return GetIsInThread(ThreadType::Log);
+	}
+	inline eastl::string_view GetThreadName(Pitaya::Core::Thread::Identifier id) noexcept
+	{
+		return Pitaya::Engine::Context::Instance().GetFuncTable<Pitaya::Thread::ThreadTracker>().InvokeOnGetThreadName(id);
+	}
+	inline eastl::string_view GetCurrentThreadName() noexcept
+	{
+		return Pitaya::Engine::Context::Instance().GetFuncTable<Pitaya::Thread::ThreadTracker>().InvokeOnGetCurrentThreadName();
 	}
 }
