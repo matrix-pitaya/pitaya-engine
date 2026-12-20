@@ -113,21 +113,21 @@ Visual Studio 和 Editor 都只编译 `Asset/Script/**/*.cs`，输出到工作�
 
 ```text
 Pitaya/
-├── Application/     			# 程序入口
-├── Engine/          			# 引擎层
+├── Application/				# 程序入口
+├── Engine/						# 引擎层
 ├── Modules/					# 引擎子模块层
 ├── Tools/						# 工具层
-├── Core/            			# 核心层
-├── Runtime/         			# 游戏世界、场景、组件、虚拟机前端和 Mono 后端
-├── ScriptCore/      			# C# 引擎 API
-├── Samples/Scripts/ 			# 默认工作区的 C# 示例源码
-├── exe/             			# 可执行程序输出目录
-├── intermediate/    			# 中间产物，如编译文件、临时文件等
-├── library/         			# 项目库文件
-├── built-in/        			# 内置资源文件
-├── thirdparty/      			# 第三方依赖与库文件
-├── README.md        			# 项目说明文档
-└── pitaya.sln   	 			# VS Solution 解决方案文件
+├── Core/						# 核心层
+├── ScriptCore/					# C# 引擎 API
+├── Samples/Scripts/			# 默认工作区的 C# 示例源码
+├── exe/						# 可执行程序输出目录
+├── intermediate/				# 中间产物，如编译文件、临时文件等
+├── library/					# 项目库文件
+├── built-in/					# 内置资源文件
+├── thirdparty/					# 第三方依赖与库文件
+├── docs/						# 项目文档
+├── README.md					# 项目说明文档
+└── pitaya.sln					# VS Solution 解决方案文件
 ```
 
 ---
