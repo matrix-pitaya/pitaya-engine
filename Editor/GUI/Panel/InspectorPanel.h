@@ -3,6 +3,7 @@
 #include<Editor/GUI/Panel/Panel.h>
 #include<Editor/GUI/IconFontCppHeaders/IconsFontAwesome6.h>
 
+#include<eastl/string.h>
 #include<eastl/string_view.h>
 
 namespace Pitaya::Editor
@@ -27,5 +28,9 @@ namespace Pitaya::Editor
     private:
         void DrawEntity();
         void DrawFile();
+
+    private:
+        eastl::string entityName;
+        ImGuiTextBuffer scriptLabel;
     };
 }

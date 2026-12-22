@@ -1,13 +1,34 @@
 #include<Editor/GUI/Panel/ProjectPanel.h>
 #include<Editor/Editor.h>
+#include<Editor/GUI/Utils/InputText.h>
+#include<Editor/GUI/Utils/ScriptDragDrop.h>
+#include<Core/Utils/File.h>
 #include<Core/Utils/String.h>
 
+#include<algorithm>
 #include<cerrno>
 #include<cstdio>
 #include<string_view>
 
 namespace
 {
+    std::string GetPathLabel(const std::filesystem::path& path)
+    {
+        const auto text = path.generic_u8string();
+        return { reinterpret_cast<const char*>(text.data()), text.size() };
+    }
+    const char* GetIcon(bool directory, bool script, bool opened)
+    {
+        if (directory)
+            return opened ? ICON_FA_FOLDER_OPEN : ICON_FA_FOLDER;
+        return script ? ICON_FA_FILE_CODE : ICON_FA_FILE;
+    }
+    ImU32 GetIconColor(bool directory, bool script)
+    {
+        if (directory)
+            return IM_COL32(232, 180, 79, 255);
+        return script ? IM_COL32(124, 202, 162, 255) : IM_COL32(177, 177, 177, 255);
+    }
     bool IsScriptDirectory(const std::filesystem::path& directory, const std::filesystem::path& workspace)
     {
         const auto relative = directory.lexically_relative(workspace / "Asset" / "Script");
@@ -25,8 +46,7 @@ namespace
             "throw", "true", "try", "typeof", "uint", "ulong", "unchecked", "unsafe", "ushort", "using", "virtual",
             "void", "volatile", "while", "__arglist", "__makeref", "__reftype", "__refvalue", "Start", "Update"
         };
-        if (type.empty() || type.size() + sizeof("Game.") > Pitaya::Runtime::Script::MAX_STR_SIZE ||
-            (type.front() >= '0' && type.front() <= '9') ||
+        if (type.empty() || (type.front() >= '0' && type.front() <= '9') ||
             type.find_first_not_of("_abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789") != std::string_view::npos ||
             std::ranges::find(reserved, type) != std::end(reserved))
             return false;
@@ -41,31 +61,233 @@ namespace
     }
 }
 
+void Pitaya::Editor::ProjectPanel::OnImGuiRender()
+{
+    // The workspace is fixed by the launch arguments.
+    if (workspace.empty())
+    {
+        workspace = Pitaya::Core::GetWorkspace();
+        if (workspace.empty())
+        {
+            ImGui::TextDisabled("No workspace loaded.");
+            return;
+        }
+
+        assetRoot.path = workspace / "Asset";
+        assetRoot.name = "Asset";
+        assetRoot.isDirectory = true;
+        SetDirectory(assetRoot.path);
+    }
+
+    const bool treeMode = ImGui::GetContentRegionAvail().x < 350.0f;
+    if (ImGui::BeginChild(treeMode ? "FolderTreeMode" : "GridContentMode"))
+    {
+        if (ImGui::IsWindowHovered() && ImGui::IsMouseClicked(ImGuiMouseButton_Right))
+            selectedPath = currentDirectory;
+
+        if (treeMode)
+        {
+            DrawDirectoryTree(assetRoot);
+        }
+        else
+        {
+            DrawDirectoryContents();
+        }
+
+        revealScript = false;
+        DrawScriptMenu();
+    }
+    ImGui::EndChild();
+}
+
+void Pitaya::Editor::ProjectPanel::SetDirectory(const std::filesystem::path& directory)
+{
+    currentDirectory = directory;
+    selectedPath = directory;
+    directoryLabel = GetPathLabel(directory.lexically_relative(workspace));
+}
+
+void Pitaya::Editor::ProjectPanel::DrawDirectoryTree(const FileNode& node)
+{
+    ImGuiTreeNodeFlags flags = ImGuiTreeNodeFlags_OpenOnArrow | ImGuiTreeNodeFlags_SpanAvailWidth;
+    if (selectedPath == node.path)
+        flags |= ImGuiTreeNodeFlags_Selected;
+    if (!node.isDirectory)
+        flags |= ImGuiTreeNodeFlags_Leaf | ImGuiTreeNodeFlags_NoTreePushOnOpen;
+    if (&node == &assetRoot)
+        flags |= ImGuiTreeNodeFlags_DefaultOpen;
+
+    if (revealScript && node.isDirectory)
+    {
+        const auto relative = selectedPath.lexically_relative(node.path);
+        if (!relative.empty() && *relative.begin() != "..")
+            ImGui::SetNextItemOpen(true);
+    }
+
+    // Draw the icon separately so the whole row remains one selectable drag source.
+    const auto start = ImGui::GetCursorScreenPos();
+    const bool opened = ImGui::TreeNodeEx(node.name.c_str(), flags, " ");
+    if (ImGui::IsItemVisible())
+    {
+        const float iconX = start.x + ImGui::GetTreeNodeToLabelSpacing();
+        auto* drawList = ImGui::GetWindowDrawList();
+        drawList->AddText(ImVec2(iconX, start.y), GetIconColor(node.isDirectory, node.isScript), GetIcon(node.isDirectory, node.isScript, opened));
+        drawList->AddText(ImVec2(iconX + ImGui::GetFontSize() + 4.0f, start.y), ImGui::GetColorU32(ImGuiCol_Text), node.name.c_str());
+    }
+
+    if (ImGui::IsItemClicked() || ImGui::IsItemClicked(ImGuiMouseButton_Right))
+    {
+        if (node.isDirectory)
+        {
+            SetDirectory(node.path);
+        }
+        else
+        {
+            selectedPath = node.path;
+        }
+    }
+    if (node.isScript)
+        ScriptDragDrop::Source(Editor::Instance().GetScriptRegistry(), node.path);
+    if (revealScript && selectedPath == node.path)
+        ImGui::SetScrollHereY();
+
+    if (node.isDirectory && opened)
+    {
+        for (const auto& child : GetCachedDirectoryNodes(node.path))
+            DrawDirectoryTree(child);
+        ImGui::TreePop();
+    }
+}
+
+void Pitaya::Editor::ProjectPanel::DrawDirectoryContents()
+{
+    ImGui::BeginDisabled(currentDirectory == assetRoot.path);
+    if (ImGui::Button(ICON_FA_ARROW_LEFT "  Back"))
+        SetDirectory(currentDirectory.parent_path());
+    ImGui::EndDisabled();
+    ImGui::SameLine();
+    ImGui::TextUnformatted(directoryLabel.c_str());
+    ImGui::Separator();
+
+    const float iconSize = ImGui::GetFontSize() * 2.5f;
+    const int columns = std::max(1, static_cast<int>(ImGui::GetContentRegionAvail().x / (iconSize * 2.2f)));
+    if (!ImGui::BeginTable("ContentGrid", columns))
+        return;
+
+    ImGui::PushID(directoryLabel.c_str());
+    for (const auto& node : GetCachedDirectoryNodes(currentDirectory))
+    {
+        ImGui::TableNextColumn();
+        ImGui::PushID(node.name.c_str());
+        const float width = ImGui::GetContentRegionAvail().x;
+        const auto start = ImGui::GetCursorScreenPos();
+        const auto label = ImGui::CalcTextSize(node.name.c_str(), nullptr, false, width);
+        const ImVec2 size(width, iconSize + 12.0f + label.y);
+        const bool clicked = ImGui::Selectable("##Asset", selectedPath == node.path, ImGuiSelectableFlags_None, size);
+        if (clicked && node.isDirectory)
+        {
+            SetDirectory(node.path);
+        }
+        else if (clicked || ImGui::IsItemClicked(ImGuiMouseButton_Right))
+        {
+            selectedPath = node.path;
+        }
+
+        if (node.isScript)
+            ScriptDragDrop::Source(Editor::Instance().GetScriptRegistry(), node.path);
+
+        if (revealScript && selectedPath == node.path)
+            ImGui::SetScrollHereY();
+
+        if (!ImGui::IsItemVisible())
+        {
+            ImGui::PopID();
+            continue;
+        }
+
+        auto* drawList = ImGui::GetWindowDrawList();
+        const char* icon = GetIcon(node.isDirectory, node.isScript, false);
+        ImGui::PushFont(nullptr, ImGui::GetStyle().FontSizeBase * 2.5f);
+        const float iconX = start.x + (width - ImGui::CalcTextSize(icon).x) * 0.5f;
+        drawList->AddText(ImVec2(iconX, start.y + 5.0f), GetIconColor(node.isDirectory, node.isScript), icon);
+        ImGui::PopFont();
+        const ImVec2 textPos(start.x + (width - label.x) * 0.5f, start.y + iconSize + 9.0f);
+        drawList->AddText(ImGui::GetFont(), ImGui::GetFontSize(), textPos, ImGui::GetColorU32(ImGuiCol_Text),
+            node.name.c_str(), nullptr, width);
+        ImGui::PopID();
+    }
+    ImGui::PopID();
+    ImGui::EndTable();
+}
+
+const eastl::vector<Pitaya::Editor::ProjectPanel::FileNode>& Pitaya::Editor::ProjectPanel::GetCachedDirectoryNodes(const std::filesystem::path& directory)
+{
+    auto& cache = directoryCache[directory];
+    const double now = ImGui::GetTime();
+    if (now < cache.nextCheckTime)
+        return cache.nodes;
+
+    cache.nextCheckTime = now + 0.5;
+    std::error_code error;
+    const auto modified = std::filesystem::last_write_time(directory, error);
+    if (error)
+    {
+        cache.nodes.clear();
+        cache.lastWriteTime = {};
+        return cache.nodes;
+    }
+    if (modified == cache.lastWriteTime)
+        return cache.nodes;
+
+    cache.nodes.clear();
+    std::filesystem::directory_iterator it(directory, error);
+    for (; !error && it != std::filesystem::directory_iterator(); it.increment(error))
+    {
+        const bool isDirectory = it->is_directory(error);
+        if (error)
+            break;
+
+        auto& node = cache.nodes.emplace_back();
+        node.path = it->path();
+        node.name = GetPathLabel(node.path.filename());
+        node.isDirectory = isDirectory;
+        node.isScript = !isDirectory && node.name.size() > 3 && ImStricmp(node.name.c_str() + node.name.size() - 3, ".cs") == 0;
+    }
+
+    std::sort(cache.nodes.begin(), cache.nodes.end(), [](const FileNode& a, const FileNode& b)
+        {
+            return a.isDirectory != b.isDirectory ? a.isDirectory : a.name < b.name;
+        });
+    if (!error)
+        cache.lastWriteTime = modified;
+    return cache.nodes;
+}
+
 void Pitaya::Editor::ProjectPanel::DrawScriptMenu()
 {
     auto& editor = Pitaya::Editor::Editor::Instance();
     auto& compiler = editor.GetScriptCompiler();
     bool create = false;
-    if (ImGui::BeginPopupContextWindow("ProjectMenu"))
     {
-        if (ImGui::BeginMenu("Create"))
+        ContextMenuStyle style;
+        if (ImGui::BeginPopupContextWindow("ProjectMenu"))
         {
-            create = ImGui::MenuItem(ICON_FA_FILE_CODE " C# Script");
-            ImGui::EndMenu();
+            create = ImGui::MenuItemEx("Create C# Script", ICON_FA_FILE_CODE);
+            if (ImGui::MenuItemEx("Compile Scripts", ICON_FA_GEARS, nullptr, false,
+                !compiler.IsRefreshing() && !editor.GetStateMachine().IsGameplayActive()))
+                compiler.RequestCompile();
+            ImGui::EndPopup();
         }
-        ImGui::Separator();
-        if (ImGui::MenuItem("Compile Scripts", nullptr, false, !compiler.IsRefreshing() && !editor.GetStateMachine().IsGameplayActive()))
-            compiler.RequestCompile();
-        ImGui::EndPopup();
     }
     if (create)
     {
         std::error_code error;
         scriptDirectory = std::filesystem::is_directory(selectedPath, error) ? selectedPath : selectedPath.parent_path();
-        if (!IsScriptDirectory(scriptDirectory, baseDirectory))
-            scriptDirectory = baseDirectory / "Asset" / "Script";
+        if (!IsScriptDirectory(scriptDirectory, workspace))
+            scriptDirectory = workspace / "Asset" / "Script";
 
-        scriptName[0] = '\0';
+        scriptDirectoryLabel = GetPathLabel(scriptDirectory.lexically_relative(workspace));
+        scriptName.clear();
         scriptError = nullptr;
         ImGui::OpenPopup("Create C# Script");
     }
@@ -73,12 +295,12 @@ void Pitaya::Editor::ProjectPanel::DrawScriptMenu()
     ImGui::PushStyleVar(ImGuiStyleVar_WindowPadding, ImVec2(12.0f, 12.0f));
     if (ImGui::BeginPopupModal("Create C# Script", nullptr, ImGuiWindowFlags_AlwaysAutoResize))
     {
-        ImGui::TextDisabled("%s", scriptDirectory.lexically_relative(baseDirectory).generic_string().c_str());
+        ImGui::TextDisabled("%s", scriptDirectoryLabel.c_str());
         ImGui::Spacing();
         if (ImGui::IsWindowAppearing())
             ImGui::SetKeyboardFocusHere();
         ImGui::SetNextItemWidth(320.0f);
-        const bool enter = ImGui::InputTextWithHint("##ScriptName", "Class name", scriptName.data(), scriptName.size(), ImGuiInputTextFlags_EnterReturnsTrue);
+        const bool enter = InputText("##ScriptName", scriptName, "Class name", ImGuiInputTextFlags_EnterReturnsTrue);
         if (ImGui::IsItemEdited())
             scriptError = nullptr;
 
@@ -107,16 +329,16 @@ void Pitaya::Editor::ProjectPanel::DrawScriptMenu()
 
 const char* Pitaya::Editor::ProjectPanel::CreateScript()
 {
-    if (!IsValidScriptName(scriptName.data()))
+    if (!IsValidScriptName(scriptName.c_str()))
         return "Use a valid, non-reserved class name (A-Z, a-z, 0-9, _).";
 
     std::error_code error;
-    auto directory = std::filesystem::canonical(baseDirectory, error);
-    if (error || !IsScriptDirectory(scriptDirectory, baseDirectory))
+    auto directory = std::filesystem::canonical(workspace, error);
+    if (error || !IsScriptDirectory(scriptDirectory, workspace))
         return "Choose a folder inside Asset/Script.";
 
     // Check each folder before descending so a junction cannot redirect script creation.
-    for (const auto& folder : scriptDirectory.lexically_relative(baseDirectory))
+    for (const auto& folder : scriptDirectory.lexically_relative(workspace))
     {
         if (folder == "..")
             return "Choose a folder inside Asset/Script.";
@@ -126,7 +348,7 @@ const char* Pitaya::Editor::ProjectPanel::CreateScript()
             return "Cannot create scripts in this folder.";
     }
 
-    const auto path = scriptDirectory / (std::string(scriptName.data()) + ".cs");
+    const auto path = scriptDirectory / (std::string(scriptName.c_str()) + ".cs");
     // Exclusive creation keeps existing scripts intact even if another editor saves first.
 #if defined(PITAYA_PLATFORM_WINDOWS)
     std::FILE* file = nullptr;
@@ -153,14 +375,14 @@ const char* Pitaya::Editor::ProjectPanel::CreateScript()
         "        {\n"
         "        }\n"
         "    }\n"
-        "}\n", scriptName.data());
+        "}\n", scriptName.c_str());
     if (std::fclose(file) != 0 || written < 0)
     {
         std::filesystem::remove(path, error);
         return "Failed to write the script file.";
     }
 
-    currentDirectory = scriptDirectory;
+    SetDirectory(scriptDirectory);
     selectedPath = path;
     revealScript = true;
     directoryCache.clear();

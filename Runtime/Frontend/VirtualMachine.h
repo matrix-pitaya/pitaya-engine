@@ -14,10 +14,12 @@
 #include<Hook/def.h>
 #include<Log/Common/FuncTable.h>
 
+#include<eastl/fixed_vector.h>
 #include<eastl/string.h>
 #include<eastl/string_view.h>
 #include<eastl/unordered_map.h>
 #include<entt/container/dense_map.hpp>
+#include<algorithm>
 #include<cstdint>
 #include<filesystem>
 #include<functional>
@@ -101,6 +103,7 @@ namespace Pitaya::Runtime
 		private:
 			struct Instance
 			{
+				Pitaya::Core::GUID BindingId;
 				const ScriptType* Type = nullptr;
 				uint32_t Handle = 0;
 				bool Enabled = false;
@@ -145,13 +148,16 @@ namespace Pitaya::Runtime
 					Synchronize(virtualMachine, scene);
 
 				auto& ecs = scene->GetECS();
-				for (const auto& [entity, instance] : instances)
+				for (const auto& [entity, group] : instances)
 				{
-					if (!instance.Enabled || !instance.Type->HasCallback(callback))
+					if (!ecs.HasComponent<Pitaya::Runtime::Script>(entity) || ecs.HasComponent<Pitaya::Runtime::Disabled>(entity))
 						continue;
 
-					if (ecs.HasComponent<Pitaya::Runtime::Script>(entity) && !ecs.HasComponent<Pitaya::Runtime::Disabled>(entity))
-						virtualMachine->InvokeScriptInstanceInContext(instance.Type, instance.Handle, callback);
+					for (const auto& instance : group)
+					{
+						if (instance.Enabled && instance.Type->HasCallback(callback))
+							virtualMachine->InvokeScriptInstanceInContext(instance.Type, instance.Handle, callback);
+					}
 				}
 			}
 
@@ -177,8 +183,13 @@ namespace Pitaya::Runtime
 			}
 			inline void ClearInstances(VirtualMachine* virtualMachine) noexcept
 			{
-				for (auto [entity, instance] : instances)
-					DestroyInstance(virtualMachine, instance);
+				for (auto [entity, group] : instances)
+				{
+					for (auto& instance : group)
+					{
+						DestroyInstance(virtualMachine, instance);
+					}
+				}
 
 				instances.clear();
 			}
@@ -188,60 +199,91 @@ namespace Pitaya::Runtime
 				for (auto it = instances.begin(); it != instances.end();)
 				{
 					const auto* binding = ecs.GetComponent<Pitaya::Runtime::Script>(it->first);
-					if (binding && binding->GetScriptTypeName() == it->second.Type->Name)
+					auto& group = it->second;
+					const bool disabled = ecs.HasComponent<Pitaya::Runtime::Disabled>(it->first);
+					for (auto instance = group.begin(); instance != group.end();)
 					{
-						if (it->second.Enabled && ecs.HasComponent<Pitaya::Runtime::Disabled>(it->first))
-							DisableInstance(virtualMachine, it->second);
+						// Only search the other slots when the order changed.
+						const auto index = static_cast<std::size_t>(instance - group.begin());
+						const auto& id = instance->BindingId;
+						if (!binding || (binding->GetScriptId(index) != id && !binding->HasScriptId(id)))
+						{
+							DestroyInstance(virtualMachine, *instance);
+							instance = group.erase(instance);
+							continue;
+						}
 
-						++it;
-						continue;
+						if (disabled)
+							DisableInstance(virtualMachine, *instance);
+						++instance;
 					}
 
-					DestroyInstance(virtualMachine, it->second);
-					it = instances.erase(it);
+					if (group.empty())
+					{
+						it = instances.erase(it);
+					}
+					else
+					{
+						++it;
+					}
 				}
 
 				for (const auto [entity, binding] : ecs.GetView<Pitaya::Runtime::Script>(entt::exclude<Pitaya::Runtime::Disabled>).each())
 				{
-					const auto className = binding.GetScriptTypeName();
-					if (className.empty())
+					if (binding.GetScriptCount() == 0)
 						continue;
 
-					auto [it, inserted] = instances.try_emplace(entity);
-					auto& instance = it->second;
-					if (inserted)
+					auto& group = instances[entity];
+					for (std::size_t i = 0; i < binding.GetScriptCount(); ++i)
 					{
-						instance.Type = virtualMachine->GetScriptType(className);
-						if (!instance.Type->IsValid())
+						// Removing one copy of a script must not reset another copy.
+						const auto id = binding.GetScriptId(i);
+						auto match = std::find_if(group.begin() + i, group.end(),
+							[&id](const Instance& instance) { return instance.BindingId == id; });
+						if (match == group.end())
+						{
+							auto& created = *group.emplace(group.begin() + i);
+							created.BindingId = id;
+							created.Type = virtualMachine->GetScriptType(binding.GetScriptTypeName(i));
+							if (!created.Type->IsValid())
+								continue;
+
+							created.Handle = virtualMachine->CreateScriptInstanceInContext(created.Type, EntityHandle{ sceneVersion, entity });
+							if (created.Handle && !created.InvokeLifecycle(virtualMachine, Callback::Awake))
+								DestroyInstance(virtualMachine, created);
+						}
+						else if (match != group.begin() + i)
+						{
+							std::iter_swap(group.begin() + i, match);
+						}
+
+						auto& instance = group[i];
+						if (!instance.Handle || instance.Enabled)
 							continue;
 
-						instance.Handle = virtualMachine->CreateScriptInstanceInContext(instance.Type, EntityHandle{ sceneVersion, entity });
-						if (instance.Handle && !instance.InvokeLifecycle(virtualMachine, Callback::Awake))
+						instance.Enabled = true;
+						if (!instance.InvokeLifecycle(virtualMachine, Callback::OnEnable))
 							DestroyInstance(virtualMachine, instance);
 					}
-
-					if (!instance.Handle || instance.Enabled)
-						continue;
-
-					instance.Enabled = true;
-					if (!instance.InvokeLifecycle(virtualMachine, Callback::OnEnable))
-						DestroyInstance(virtualMachine, instance);
 				}
 
 				// Start runs after all eligible instances have been enabled.
-				for (auto [entity, instance] : instances)
+				for (auto [entity, group] : instances)
 				{
-					if (!instance.Enabled || instance.Started)
-						continue;
+					for (auto& instance : group)
+					{
+						if (!instance.Enabled || instance.Started)
+							continue;
 
-					instance.Started = true;
-					if (!instance.InvokeLifecycle(virtualMachine, Callback::Start))
-						DestroyInstance(virtualMachine, instance);
+						instance.Started = true;
+						if (!instance.InvokeLifecycle(virtualMachine, Callback::Start))
+							DestroyInstance(virtualMachine, instance);
+					}
 				}
 			}
 
 		private:
-			entt::dense_map<entt::entity, Instance> instances;
+			entt::dense_map<entt::entity, eastl::fixed_vector<Instance, 1>> instances;
 			uint32_t sceneVersion = 0;
 			bool active = false;
 		};

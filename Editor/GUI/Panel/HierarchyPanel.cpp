@@ -1,5 +1,6 @@
 #include<Editor/GUI/Panel/HierarchyPanel.h>
 #include<Editor/Editor.h>
+#include<Editor/GUI/Utils/ScriptDragDrop.h>
 #include<algorithm>
 
 void Pitaya::Editor::HierarchyPanel::OnImGuiRender()
@@ -118,7 +119,12 @@ void Pitaya::Editor::HierarchyPanel::DrawEntityNode(Pitaya::Runtime::GameScene* 
     // 拖拽目标 (Drag Target)
     if (ImGui::BeginDragDropTarget())
     {
-        if (const ImGuiPayload* payload = ImGui::AcceptDragDropPayload("HIERARCHY_ENTITY", ImGuiDragDropFlags_AcceptBeforeDelivery))
+        if (ScriptDragDrop::Accept(Editor::Instance().GetScriptRegistry(), scene, entity))
+        {
+            selection.SelectedEntity = entity;
+            selection.Type = Pitaya::Editor::GUI::Context::Selection::Type::Entity;
+        }
+        else if (const ImGuiPayload* payload = ImGui::AcceptDragDropPayload("HIERARCHY_ENTITY", ImGuiDragDropFlags_AcceptBeforeDelivery))
         {
             entt::entity draggedEntity = *(const entt::entity*)payload->Data;
 
@@ -194,7 +200,7 @@ void Pitaya::Editor::HierarchyPanel::DrawEntityNode(Pitaya::Runtime::GameScene* 
     // 右键上下文菜单
     if (ImGui::BeginPopupContextItem())
     {
-        if (ImGui::MenuItem("Delete Entity"))
+        if (ImGui::MenuItemEx("Delete Entity", ICON_FA_TRASH_CAN))
         {
             if (selection.SelectedEntity == entity)
             {
@@ -228,44 +234,25 @@ void Pitaya::Editor::HierarchyPanel::DrawEntityNode(Pitaya::Runtime::GameScene* 
 }
 void Pitaya::Editor::HierarchyPanel::DrawEmptyPopup()
 {
-    if (ImGui::BeginPopupContextWindow("PanelEmptySpaceMenu", ImGuiPopupFlags_MouseButtonRight | ImGuiPopupFlags_NoOpenOverItems))
-    {
-        if (ImGui::BeginMenu("Create"))
-        {
-            auto* scene = Pitaya::Runtime::GetActiveScene();
-            if (scene)
-            {
-                if (ImGui::MenuItem("Empty")) { scene->GetECS().CreateEntity("Empty"); }
-                ImGui::Separator();
-                if (ImGui::MenuItem("Cube"))
-                {
-                    auto e = scene->GetECS().CreateEntity("Cube");
-                    scene->GetECS().AddComponent<Pitaya::Runtime::MeshRenderer>(e).LoadMesh(Pitaya::Asset::Mesh::Cube);
-                }
-                ImGui::Separator();
-                if (ImGui::MenuItem("Sphere"))
-                {
-                    auto e = scene->GetECS().CreateEntity("Sphere");
-                    scene->GetECS().AddComponent<Pitaya::Runtime::MeshRenderer>(e).LoadMesh(Pitaya::Asset::Mesh::Sphere);
-                }
-                ImGui::Separator();
-                if (ImGui::MenuItem("Panel"))
-                {
-                    auto e = scene->GetECS().CreateEntity("Panel");
-                    scene->GetECS().AddComponent<Pitaya::Runtime::MeshRenderer>(e).LoadMesh(Pitaya::Asset::Mesh::Panel);
-                }
+    ContextMenuStyle style;
+    if (!ImGui::BeginPopupContextWindow("PanelEmptySpaceMenu", ImGuiPopupFlags_MouseButtonRight | ImGuiPopupFlags_NoOpenOverItems))
+        return;
 
-                //TO REMOVE
-                /*ImGui::Separator();
-                if (ImGui::MenuItem("Backpack"))
-                {
-                    auto e = scene->GetECS().CreateEntity("Backpack");
-                    scene->GetECS().AddComponent<Pitaya::Runtime::MeshRenderer>(e).LoadMesh(Pitaya::Asset::Mesh::Backpack);
-                }*/
-                //END TO REMOVE
-            }
-            ImGui::EndMenu();
-        }
-        ImGui::EndPopup();
+    ImGui::TextDisabled("Create");
+    ImGui::Separator();
+    if (auto* scene = Pitaya::Runtime::GetActiveScene())
+    {
+        auto& ecs = scene->GetECS();
+        if (ImGui::MenuItemEx("Empty", ICON_FA_VECTOR_SQUARE))
+            ecs.CreateEntity("Empty");
+        if (ImGui::MenuItemEx("Cube", ICON_FA_CUBE))
+            ecs.AddComponent<Pitaya::Runtime::MeshRenderer>(ecs.CreateEntity("Cube")).LoadMesh(Pitaya::Asset::Mesh::Cube);
+        if (ImGui::MenuItemEx("Sphere", ICON_FA_CIRCLE))
+            ecs.AddComponent<Pitaya::Runtime::MeshRenderer>(ecs.CreateEntity("Sphere")).LoadMesh(Pitaya::Asset::Mesh::Sphere);
+        if (ImGui::MenuItemEx("Panel", ICON_FA_SQUARE))
+            ecs.AddComponent<Pitaya::Runtime::MeshRenderer>(ecs.CreateEntity("Panel")).LoadMesh(Pitaya::Asset::Mesh::Panel);
     }
+    else
+        ImGui::TextDisabled("No active scene");
+    ImGui::EndPopup();
 }

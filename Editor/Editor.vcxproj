@@ -199,6 +199,8 @@
     <ClInclude Include="GUI\Panel\UtilsPanel.h" />
     <ClInclude Include="GUI\Panel\ViewportPanel.h" />
     <ClInclude Include="GUI\Utils\Color.h" />
+    <ClInclude Include="GUI\Utils\InputText.h" />
+    <ClInclude Include="GUI\Utils\ScriptDragDrop.h" />
     <ClInclude Include="Profiler\Profiler.h" />
     <ClInclude Include="Profiler\FrameState.h" />
     <ClInclude Include="Profiler\RenderState.h" />

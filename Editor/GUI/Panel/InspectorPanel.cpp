@@ -1,6 +1,7 @@
 #include<Editor/GUI/Panel/InspectorPanel.h>
 #include<Editor/Editor.h>
-#include<Core/Utils/String.h>
+#include<Editor/GUI/Utils/InputText.h>
+#include<Editor/GUI/Utils/ScriptDragDrop.h>
 #include<Runtime/Common/FuncTable.h>
 #include<Runtime/GameScene.h>
 #include<Runtime/Component/Metadata.h>
@@ -54,70 +55,78 @@ namespace
         return { icon, name, &AddComponentAction<Component>, &HasComponentAction<Component>, drawFunc };
     }
 
+    template<typename DrawFunc>
+    inline bool DrawComponentSection(const char* name, bool isRemovable, DrawFunc draw)
+    {
+        ImGui::PushID(name);
+        ImGui::SetNextItemAllowOverlap();
+        ImGuiTreeNodeFlags flags = ImGuiTreeNodeFlags_DefaultOpen | ImGuiTreeNodeFlags_AllowOverlap;
+        if (isRemovable)
+            flags |= ImGuiTreeNodeFlags_ClipLabelForTrailingButton;
+        bool isOpen = ImGui::CollapsingHeader(name, flags);
+        bool removeComponent = false;
+        if (isRemovable)
+        {
+            if (ImGui::IsItemHovered() && ImGui::IsMouseClicked(ImGuiMouseButton_Right)) { ImGui::OpenPopup("ComponentSettings"); }
+
+            float frameHeight = ImGui::GetFrameHeight();
+            float buttonSize = frameHeight - 4.0f;
+            float offsetX = ImGui::GetContentRegionMax().x - buttonSize - 6.0f;
+
+            ImGui::SameLine(offsetX);
+            ImGui::SetCursorPosY(ImGui::GetCursorPosY() + 2.0f);
+
+            ImGui::PushStyleColor(ImGuiCol_Button, ImVec4(0, 0, 0, 0));
+            ImGui::PushStyleColor(ImGuiCol_ButtonHovered, ImVec4(1.0f, 1.0f, 1.0f, 0.1f));
+            ImGui::PushStyleColor(ImGuiCol_ButtonActive, ImVec4(1.0f, 1.0f, 1.0f, 0.2f));
+
+            ImGui::PushStyleVar(ImGuiStyleVar_FramePadding, ImVec2(0, 0));
+            ImGui::PushStyleVar(ImGuiStyleVar_FrameBorderSize, 0.0f);
+
+            if (ImGui::Button(ICON_FA_GEAR, ImVec2(buttonSize, buttonSize))) { ImGui::OpenPopup("ComponentSettings"); }
+
+            ImGui::PopStyleVar(2);
+            ImGui::PopStyleColor(3);
+
+            if (ImGui::BeginPopup("ComponentSettings"))
+            {
+                if (ImGui::MenuItem(ICON_FA_TRASH_CAN " Remove Component")) { removeComponent = true; }
+                ImGui::EndPopup();
+            }
+        }
+
+        if (isOpen && !removeComponent)
+        {
+            ImGui::Indent(16.0f);
+            draw();
+            ImGui::Unindent(16.0f);
+        }
+
+        ImGui::PopID();
+        return removeComponent;
+    }
+
     template<typename Component, typename DrawFunc>
-    inline void DrawComponentUI(entt::entity e, const char* name, DrawFunc drawfunc)
+    inline void DrawComponentUI(entt::entity e, const char* name, DrawFunc draw)
     {
         if (auto* scene = Pitaya::Runtime::GetActiveScene())
         {
             if (auto* component = scene->GetECS().GetComponent<Component>(e))
             {
-                constexpr const bool isRemovable = !std::is_same_v<Component, Pitaya::Runtime::Metadata> &&
+                constexpr bool removable = !std::is_same_v<Component, Pitaya::Runtime::Metadata> &&
                     !std::is_same_v<Component, Pitaya::Runtime::Transform>;
-
-                ImGui::PushID(name);
-                ImGui::SetNextItemAllowOverlap();
-                bool isOpen = ImGui::CollapsingHeader(name, ImGuiTreeNodeFlags_DefaultOpen | ImGuiTreeNodeFlags_AllowOverlap);
-                bool removeComponent = false;
-                if constexpr (isRemovable)
+                const bool remove = DrawComponentSection(name, removable, [&] { draw(scene, component); });
+                if constexpr (removable)
                 {
-                    if (ImGui::IsItemHovered() && ImGui::IsMouseClicked(ImGuiMouseButton_Right)) { ImGui::OpenPopup("ComponentSettings"); }
-
-                    float frameHeight = ImGui::GetFrameHeight();
-                    float buttonSize = frameHeight - 4.0f;
-                    float offsetX = ImGui::GetContentRegionMax().x - buttonSize - 6.0f;
-
-                    ImGui::SameLine(offsetX);
-                    ImGui::SetCursorPosY(ImGui::GetCursorPosY() + 2.0f);
-
-                    ImGui::PushStyleColor(ImGuiCol_Button, ImVec4(0, 0, 0, 0));
-                    ImGui::PushStyleColor(ImGuiCol_ButtonHovered, ImVec4(1.0f, 1.0f, 1.0f, 0.1f));
-                    ImGui::PushStyleColor(ImGuiCol_ButtonActive, ImVec4(1.0f, 1.0f, 1.0f, 0.2f));
-
-                    ImGui::PushStyleVar(ImGuiStyleVar_FramePadding, ImVec2(0, 0));
-                    ImGui::PushStyleVar(ImGuiStyleVar_FrameBorderSize, 0.0f);
-
-                    if (ImGui::Button(ICON_FA_GEAR, ImVec2(buttonSize, buttonSize))) { ImGui::OpenPopup("ComponentSettings"); }
-
-                    ImGui::PopStyleVar(2);
-                    ImGui::PopStyleColor(3);
-
-                    if (ImGui::BeginPopup("ComponentSettings"))
-                    {
-                        if (ImGui::MenuItem(ICON_FA_TRASH_CAN " Remove Component")) { removeComponent = true; }
-                        ImGui::EndPopup();
-                    }
+                    if (remove) { scene->GetECS().RemoveComponent<Component>(e); }
                 }
-
-                if (isOpen && !removeComponent)
-                {
-                    ImGui::Indent(16.0f);
-                    drawfunc(scene, component);
-                    ImGui::Unindent(16.0f);
-                }
-
-                if constexpr (isRemovable)
-                {
-                    if (removeComponent) { scene->GetECS().RemoveComponent<Component>(e); }
-                }
-
-                ImGui::PopID();
             }
         }
     }
-    inline void DrawMetadataUI(entt::entity e)
+    inline void DrawMetadataUI(entt::entity e, eastl::string& entityName)
     {
         DrawComponentUI<Pitaya::Runtime::Metadata>(e, ICON_FA_TAG " Metadata",
-            [](Pitaya::Runtime::GameScene*, Pitaya::Runtime::Metadata* metadata)
+            [e, &entityName](Pitaya::Runtime::GameScene*, Pitaya::Runtime::Metadata* metadata)
             {
                 ImGui::PushStyleVar(ImGuiStyleVar_FramePadding, ImVec2(2.0f, 1.0f));
                 ImGui::PushStyleVar(ImGuiStyleVar_ItemSpacing, ImVec2(4.0f, 4.0f));
@@ -130,12 +139,12 @@ namespace
                 ImGui::PopStyleColor(); 
                 ImGui::SameLine(0, 8.0f); 
 
-                char nameBuffer[Pitaya::Runtime::Metadata::MAX_STR_SIZE] = {};
-                Pitaya::Core::CopyStringToCharArray(metadata->GetName(), nameBuffer);
-
+                entityName = metadata->GetName();
+                ImGui::PushID(static_cast<int>(entt::to_integral(e)));
                 ImGui::PushItemWidth(-1.0f);
-                if (ImGui::InputText("##Name", nameBuffer, Pitaya::Runtime::Metadata::MAX_STR_SIZE)) { metadata->SetName(nameBuffer); }
+                if (Pitaya::Editor::InputText("##Name", entityName)) { metadata->SetName(entityName); }
                 ImGui::PopItemWidth();
+                ImGui::PopID();
 
                 ImGui::PopStyleVar(2);
             });
@@ -753,7 +762,7 @@ namespace
 
         return script.Name.c_str();
     }
-    inline void DrawAddScriptItems(entt::entity entity, const char* search)
+    inline void DrawAddScriptItems(entt::entity entity, const char* search, ImGuiTextBuffer& label)
     {
         if (auto* scene = Pitaya::Runtime::GetActiveScene())
         {
@@ -766,8 +775,6 @@ namespace
                 return;
             }
 
-            auto& ecs = scene->GetECS();
-            const bool hasScript = ecs.HasComponent<Pitaya::Runtime::Script>(entity);
             bool showHeader = true;
             for (size_t i = 0; i < scripts.size(); ++i)
             {
@@ -778,56 +785,82 @@ namespace
                 if (showHeader)
                 {
                     ImGui::SeparatorText("Scripts");
-                    if (hasScript) { ImGui::TextDisabled("Change the type in the Script component."); }
                     showHeader = false;
                 }
 
-                char label[Pitaya::Runtime::Script::MAX_STR_SIZE + 16] = {};
-                std::snprintf(label, sizeof(label), ICON_FA_FILE_CODE "  %s", GetScriptLabel(scripts, i));
-                ImGui::BeginDisabled(hasScript);
-                if (ImGui::Selectable(label))
+                label.resize(0);
+                label.appendf(ICON_FA_FILE_CODE "  %s", GetScriptLabel(scripts, i));
+                if (ImGui::Selectable(label.c_str()))
                 {
-                    Pitaya::Runtime::Script binding;
-                    if (binding.SetScriptTypeName(script.FullName))
-                        ecs.AddComponent<Pitaya::Runtime::Script>(entity, binding);
+                    Pitaya::Editor::AttachScript(scene, entity, script.FullName);
                     ImGui::CloseCurrentPopup();
                 }
                 ImGui::SetItemTooltip("%s", script.FullName.c_str());
-                ImGui::EndDisabled();
             }
         }
     }
-    inline void DrawScriptUI(entt::entity e)
+    inline void DrawScriptUI(Pitaya::Runtime::GameScene* scene, entt::entity entity, ImGuiTextBuffer& header)
     {
-        DrawComponentUI<Pitaya::Runtime::Script>(e, ICON_FA_FILE_CODE " Script",
-            [](Pitaya::Runtime::GameScene*, Pitaya::Runtime::Script* script)
+        if (auto* attached = scene->GetECS().GetComponent<Pitaya::Runtime::Script>(entity))
+        {
+            const auto& scripts = Pitaya::Editor::Editor::Instance().GetScriptRegistry().GetScripts();
+            for (size_t index = 0; index < attached->GetScriptCount(); ++index)
             {
-                const auto& scripts = Pitaya::Editor::Editor::Instance().GetScriptRegistry().GetScripts();
-                const auto typeName = script->GetScriptTypeName();
+                const auto typeName = attached->GetScriptTypeName(index);
                 size_t selected = 0;
                 while (selected < scripts.size() && scripts[selected].FullName != typeName)
                     ++selected;
 
-                const char* preview = selected < scripts.size() ? GetScriptLabel(scripts, selected) : "Select a script";
-                ImGui::AlignTextToFramePadding();
-                ImGui::TextUnformatted("Type");
-                ImGui::SameLine();
-                ImGui::SetNextItemWidth(-1.0f);
-                if (ImGui::BeginCombo("##Type", preview))
+                const bool missing = selected == scripts.size();
+                const char* preview = missing ? typeName.data() : GetScriptLabel(scripts, selected);
+                size_t ordinal = 1;
+                for (size_t i = 0; i < index; ++i)
                 {
-                    if (scripts.empty()) { ImGui::TextDisabled("No compiled scripts found"); }
-                    for (size_t i = 0; i < scripts.size(); ++i)
-                    {
-                        if (ImGui::Selectable(GetScriptLabel(scripts, i), i == selected) && script->SetScriptTypeName(scripts[i].FullName))
-                            selected = i;
-                        ImGui::SetItemTooltip("%s", scripts[i].FullName.c_str());
-                        if (i == selected) { ImGui::SetItemDefaultFocus(); }
-                    }
-                    ImGui::EndCombo();
+                    if (attached->GetScriptTypeName(i) == typeName)
+                        ++ordinal;
                 }
-                if (selected == scripts.size() && !typeName.empty())
-                    ImGui::TextWrapped("Missing script: %s", typeName.data());
-            });
+
+                // The visible number may change after removal. Keep widget state with the binding.
+                const auto id = attached->GetScriptId(index);
+                ImGui::PushID(static_cast<int>(ImHashData(&id, sizeof(id))));
+                header.resize(0);
+                if (ordinal == 1)
+                    header.appendf(ICON_FA_FILE_CODE "  %s (Script)###Script", preview);
+                else
+                    header.appendf(ICON_FA_FILE_CODE "  %s (Script) #%zu###Script", preview, ordinal);
+
+                const bool remove = DrawComponentSection(header.c_str(), true, [&]
+                    {
+                        ImGui::AlignTextToFramePadding();
+                        ImGui::TextUnformatted("Type");
+                        ImGui::SameLine();
+                        ImGui::SetNextItemWidth(-1.0f);
+                        if (ImGui::BeginCombo("##Type", preview))
+                        {
+                            if (scripts.empty()) { ImGui::TextDisabled("No compiled scripts found"); }
+                            for (size_t i = 0; i < scripts.size(); ++i)
+                            {
+                                if (ImGui::Selectable(GetScriptLabel(scripts, i), i == selected))
+                                    attached->SetScriptTypeName(scripts[i].FullName, index);
+                                ImGui::SetItemTooltip("%s", scripts[i].FullName.c_str());
+                                if (i == selected) { ImGui::SetItemDefaultFocus(); }
+                            }
+                            ImGui::EndCombo();
+                        }
+                        if (missing)
+                            ImGui::TextDisabled("Missing script. Check the last build.");
+                    });
+                ImGui::PopID();
+
+                if (remove)
+                {
+                    attached->RemoveScript(index);
+                    if (attached->GetScriptCount() == 0)
+                        scene->GetECS().RemoveComponent<Pitaya::Runtime::Script>(entity);
+                    break;
+                }
+            }
+        }
     }
     inline constexpr const auto ComponentItems = std::to_array<ComponentItem>({
         MakeComponentItem<Pitaya::Runtime::Light>(ICON_FA_LIGHTBULB, "Light", &DrawLightUI),
@@ -850,13 +883,22 @@ void Pitaya::Editor::InspectorPanel::OnImGuiRender()
 void Pitaya::Editor::InspectorPanel::DrawEntity()
 {
     entt::entity entity = Pitaya::Editor::Editor::Instance().GetGUI().GetContext().Selection.SelectedEntity;
-    if (entity == entt::null) { return; }
+    auto* scene = Pitaya::Runtime::GetActiveScene();
+    if (!scene || entity == entt::null || !scene->GetECS().HasComponent<Pitaya::Runtime::Metadata>(entity))
+        return;
 
-    DrawMetadataUI(entity);
+    // Accept drops anywhere in the Inspector, including the empty space below Add Component.
+    if (ImGui::BeginDragDropTargetCustom(ImGui::GetCurrentWindow()->InnerRect, ImGui::GetID("##ScriptDrop")))
+    {
+        ScriptDragDrop::Accept(Editor::Instance().GetScriptRegistry(), scene, entity);
+        ImGui::EndDragDropTarget();
+    }
+
+    DrawMetadataUI(entity, entityName);
     DrawTransformUI(entity);
     for (const auto& item : ComponentItems)
         item.DrawFunc(entity);
-    DrawScriptUI(entity);
+    DrawScriptUI(scene, entity, scriptLabel);
 
     ImGui::Spacing();
     ImGui::Separator();
@@ -904,7 +946,7 @@ void Pitaya::Editor::InspectorPanel::DrawEntity()
             }
         }
 
-        DrawAddScriptItems(entity, InputBuffer);
+        DrawAddScriptItems(entity, InputBuffer, scriptLabel);
         ImGui::EndChild();
         ImGui::EndPopup();
     }

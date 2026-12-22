@@ -116,7 +116,12 @@ Pitaya::Editor::ScriptCompiler::State Pitaya::Editor::ScriptCompiler::Execute(Re
 		GenerateProjectFiles(request.Regenerate);
 		assemblyTime = GetWriteTime(workspace / "lib" / "GameLogic.dll");
 		if (!request.Compile && assemblyTime != std::filesystem::file_time_type{})
+		{
+			// A prebuilt assembly can still populate the Inspector without local sources.
+			if (!CollectSources(sources))
+				sources.clear();
 			return Start(false);
+		}
 	}
 	else if (request.Regenerate)
 	{
@@ -190,7 +195,7 @@ Pitaya::Editor::ScriptCompiler::State Pitaya::Editor::ScriptCompiler::Start(bool
 		output = folder;
 	}
 
-	if (compile)
+	// Both build and scan associate compiled types with their source files.
 	{
 		std::ofstream list(output / "sources.txt", std::ios::binary);
 		for (const auto& source : sources)

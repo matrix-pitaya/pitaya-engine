@@ -1,9 +1,7 @@
 #pragma once
 
 #include<Core/PassKey/PassKey.h>
-#include<Core/Utils/String.h>
-
-#include<array>
+#include<eastl/string.h>
 #include<eastl/string_view.h>
 
 namespace Pitaya::Runtime
@@ -12,21 +10,22 @@ namespace Pitaya::Runtime
 	struct Metadata
 	{
 	public:
-		Metadata(eastl::string_view name)
+		Metadata(eastl::string_view value)
 		{
-			Pitaya::Core::CopyStringToBuffer(name, this->name.data(), this->name.size());
+			SetName(value);
 		}
 
 	public:
 		inline eastl::string_view GetName() const noexcept
 		{
-			return name.data();
+			return name;
 		}
 
 	public:
-		inline void SetName(eastl::string_view name) noexcept
+		inline void SetName(eastl::string_view value)
 		{
-			Pitaya::Core::CopyStringToBuffer(name, this->name.data(), this->name.size());
+			// ImGui and Mono consume null-terminated entity names.
+			name = value.substr(0, value.find('\0'));
 		}
 		inline void SetActive(bool active) noexcept
 		{
@@ -57,11 +56,8 @@ namespace Pitaya::Runtime
 			dirty = false;
 		}
 
-	public:
-		inline static constexpr const uint32_t MAX_STR_SIZE = 64;
-
 	private:
-		std::array<char, MAX_STR_SIZE> name = {};
+		eastl::string name;
 		bool active = true;	// 处理物体是否激活
 		bool dirty = true;	// 活性脏标记
 	};
