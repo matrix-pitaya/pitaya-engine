@@ -331,6 +331,8 @@ void Pitaya::Editor::GUI::NewFrame()
 }
 void Pitaya::Editor::GUI::BeginFrame()
 {
+	// NewFrame may clear the atlas updates still being read by the render thread.
+	drawer.WaitForTextureUpload();
 #if defined(PITAYA_WINDOW_GLFW)
 	ImGui_ImplGlfw_NewFrame();
 #endif

@@ -15,6 +15,7 @@
 
 #include<array>
 #include<atomic>
+#include<cstring>
 #include<glm.hpp>
 
 namespace Pitaya::Editor
@@ -31,6 +32,7 @@ namespace Pitaya::Editor
 			struct Buffer
 			{
 				ImDrawData DrawData;
+				ImVector<ImDrawList*> DrawLists;
 				glm::uvec2 WindowSize;
 			};
 
@@ -55,17 +57,29 @@ namespace Pitaya::Editor
 			}
 			inline void Release()
 			{
-				ReleaseDrawData(0);
-				ReleaseDrawData(1);
+				for (auto& buffer : buffers)
+				{
+					buffer.DrawData.Clear();
+					buffer.DrawData.CmdLists.clear();
+					buffer.DrawLists.clear_delete();
+				}
+				textureUploadPending.store(false, std::memory_order_relaxed);
 				this->nativeWindow = nullptr;
+			}
+			inline void WaitForTextureUpload() const noexcept
+			{
+				if (textureUploadPending.load(std::memory_order_acquire))
+					textureUploadPending.wait(true, std::memory_order_acquire);
 			}
 
 		public:
-			void Draw(Pitaya::Core::PassKey<Editor>);	//MOUNT_POSTRENDERERPARSECOMMAND_HOOK（第一步）
+			void Draw(Pitaya::Core::PassKey<Editor>);	//MOUNT_POSTRENDERERPARSECOMMAND_HOOK first step
 
 		public:
 			inline void SwapBuffer(Pitaya::Core::PassKey<Editor>) noexcept	//MOUNT_POSTRENDERERSWAPBUFFER_HOOK
 			{
+				if (buffers[writeIndex].DrawData.Textures)
+					textureUploadPending.store(true, std::memory_order_release);
 				writeIndex = 1 - writeIndex;
 			}
 			inline void CreateFrontDrawData(Pitaya::Core::PassKey<Editor>)	//MOUNT_PRERENDERERENDRENDERFRAME_HOOK
@@ -74,11 +88,17 @@ namespace Pitaya::Editor
 			}
 			inline void ReleaseFrontDrawData(Pitaya::Core::PassKey<Editor>)	//MOUNT_POSTRENDERERBEGINRENDERFRAME_HOOK
 			{
-				ReleaseDrawData(writeIndex);
+				buffers[writeIndex].DrawData.Clear();
 			}
-			inline void ReleaseBackDrawData(Pitaya::Core::PassKey<Editor>)	//MOUNT_POSTRENDERERPARSECOMMAND_HOOK（在Draw绘制后执行）
+			inline void ReleaseBackDrawData(Pitaya::Core::PassKey<Editor>)	//MOUNT_POSTRENDERERPARSECOMMAND_HOOK invoke after Draw
 			{
-				ReleaseDrawData(1 - writeIndex);
+				auto& data = buffers[1 - writeIndex].DrawData;
+				if (data.Textures)
+				{
+					textureUploadPending.store(false, std::memory_order_release);
+					textureUploadPending.notify_one();
+				}
+				data.Clear();
 			}
 			inline bool HasRenderDrawData(Pitaya::Core::PassKey<Editor>)	//MOUNT_SHOULDWAKEUPRENDERTHREAD_HOOK
 			{
@@ -86,34 +106,78 @@ namespace Pitaya::Editor
 			}
 
 		private:
+			template<typename T>
+			inline static void CopyBuffer(ImVector<T>& destination, const ImVector<T>& source)
+			{
+				// ImVector assignment frees the previous allocation. Resize keeps its capacity.
+				destination.resize(source.Size);
+				if (!source.empty())
+					std::memcpy(destination.Data, source.Data, static_cast<std::size_t>(source.Size) * sizeof(T));
+			}
+			inline static void CopyDrawList(ImDrawList* destination, const ImDrawList* source)
+			{
+				destination->Flags = source->Flags;
+				CopyBuffer(destination->CmdBuffer, source->CmdBuffer);
+				CopyBuffer(destination->IdxBuffer, source->IdxBuffer);
+				CopyBuffer(destination->VtxBuffer, source->VtxBuffer);
+				CopyBuffer(destination->_CallbacksDataBuf, source->_CallbacksDataBuf);
+				if (destination->_CallbacksDataBuf.empty())
+					return;
+
+				// Inline callback data must point into this frame's own storage.
+				for (auto& command : destination->CmdBuffer)
+				{
+					if (command.UserCallback && command.UserCallbackDataOffset >= 0 && command.UserCallbackDataSize > 0)
+						command.UserCallbackData = destination->_CallbacksDataBuf.Data + command.UserCallbackDataOffset;
+				}
+			}
 			inline void CreateDrawData(uint32_t index)
 			{
-				ReleaseDrawData(index);
-				ImDrawData* src = ImGui::GetDrawData();
+				auto& buffer = buffers[index];
+				auto& data = buffer.DrawData;
+				data.Clear();
+				const auto* src = ImGui::GetDrawData();
 				if (!src || src->CmdListsCount == 0 || src->TotalVtxCount == 0) { return; }
-				buffers[index].DrawData = *src;
-				buffers[index].DrawData.CmdLists.clear();
-				buffers[index].DrawData.CmdLists.reserve(src->CmdListsCount);
-				for (uint32_t i = 0; i < src->CmdListsCount; i++)
+
+				data.Valid = src->Valid;
+				data.CmdListsCount = src->CmdListsCount;
+				data.TotalIdxCount = src->TotalIdxCount;
+				data.TotalVtxCount = src->TotalVtxCount;
+				data.DisplayPos = src->DisplayPos;
+				data.DisplaySize = src->DisplaySize;
+				data.FramebufferScale = src->FramebufferScale;
+				data.OwnerViewport = src->OwnerViewport;
+
+				// ImGui rebuilds the texture list each frame. Share it only while the backend has work.
+				if (src->Textures)
 				{
-					ImDrawList* srcList = src->CmdLists[i];
-					ImDrawList* dstList = srcList->CloneOutput();
-					buffers[index].DrawData.CmdLists.push_back(dstList);
+					for (const auto* texture : *src->Textures)
+					{
+						if (texture->Status == ImTextureStatus_OK)
+							continue;
+
+						data.Textures = src->Textures;
+						break;
+					}
 				}
-				buffers[index].WindowSize = Pitaya::Window::GetWindowSize();
-			}
-			inline void ReleaseDrawData(uint32_t index)
-			{
-				for (uint32_t i = 0; i < buffers[index].DrawData.CmdLists.Size; i++)
+
+				// Each frame buffer owns its lists. Only expose those used by the current frame.
+				data.CmdLists.resize(src->CmdListsCount);
+				for (int i = 0; i < src->CmdListsCount; ++i)
 				{
-					IM_DELETE(buffers[index].DrawData.CmdLists[i]);
+					if (i == buffer.DrawLists.Size)
+						buffer.DrawLists.push_back(IM_NEW(ImDrawList)(nullptr));
+
+					data.CmdLists[i] = buffer.DrawLists[i];
+					CopyDrawList(data.CmdLists[i], src->CmdLists[i]);
 				}
-				buffers[index].DrawData.CmdLists.clear();
+				buffer.WindowSize = Pitaya::Window::GetWindowSize();
 			}
 
 		private:
-			std::array<Buffer, 2> buffers;	// 双缓冲 [writeIndex] = 主线程写入, [1-writeIndex] = 渲染线程读取
-			uint32_t writeIndex = 0;		// 主线程写入
+			std::atomic<bool> textureUploadPending = false;
+			std::array<Buffer, 2> buffers;	// double buffer, [writeIndex] = write by main thread, [1-writeIndex] = read by render thread
+			uint32_t writeIndex = 0;		// write by main thread
 			void* nativeWindow = nullptr;
 		};
 		class Panels
@@ -156,14 +220,14 @@ namespace Pitaya::Editor
 			{
 				TransformTool ActiveTool = TransformTool::Translate;
 				bool IsLocal = true;
-			};
+			} ToolState;
 			struct GizmoState
 			{
 				bool ShowCameraGizmo = true;  // 摄像机图标
 				bool ShowLightGizmo = true;   // 灯光图标
 				bool ShowGrid = true;         // 地面网格
 				bool ShowColliders = false;   // 碰撞体框线 (可选的扩充)
-			};
+			} GizmoState;
 			struct Selection
 			{
 				enum class Type : uint8_t
@@ -174,11 +238,7 @@ namespace Pitaya::Editor
 
 				entt::entity SelectedEntity = entt::null;       //选中实体时的数据
 				Type Type = Type::Entity;
-			};
-
-			ToolState ToolState;
-			GizmoState GizmoState;
-			Selection Selection;
+			} Selection;
 		};
 
 	private:
