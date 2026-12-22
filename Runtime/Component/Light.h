@@ -16,7 +16,7 @@ namespace Pitaya::Runtime
 		};
 
 	public:
-		// 公共属性
+		// public attribute
 		inline void SetType(Type type) noexcept
 		{ 
 			this->type = type;
@@ -34,24 +34,24 @@ namespace Pitaya::Runtime
 			this->enableCastShadow = enable;
 		}
 
-		// 点光/聚光属性
+		// point/spot light attributes
 		inline void SetRadius(float r) noexcept
 		{
 			this->radius = r;
 		}
 
-		// 聚光灯独占属性
-		inline void SetInnerAngle(float innerAngle) noexcept	// 输入单位均为 角度degree
+		// spot light exclusive attributes
+		inline void SetInnerAngle(float innerAngle) noexcept	// input unit is degree
 		{
 			this->innerAngle = innerAngle;
 		}
-		inline void SetOuterAngle(float outerAngle) noexcept	// 输入单位均为 角度degree
+		inline void SetOuterAngle(float outerAngle) noexcept	// input unit is degree
 		{
 			this->outerAngle = outerAngle;
 		}
 
 	public:
-		// 公共属性
+		// public attribute
 		inline Type GetType() const noexcept
 		{ 
 			return type;
@@ -69,13 +69,13 @@ namespace Pitaya::Runtime
 			return enableCastShadow;
 		}
 
-		// 点光/聚光属性
+		// point/spot light attributes
 		inline float GetRadius() const noexcept
 		{
 			return radius;
 		}
 		
-		// 聚光灯独占属性
+		// spot light exclusive attributes
 		inline float GetInnerAngle() const noexcept
 		{ 
 			return innerAngle;
@@ -89,9 +89,9 @@ namespace Pitaya::Runtime
 		Type type = Type::Directional;
 		glm::vec3 color = glm::vec3(1.0f);
 		float intensity = 1.0f;
-		float radius = 10.0f;          // 最大衰减范围
-		float innerAngle = 12.5f;      // 聚光灯内角(度数)
-		float outerAngle = 17.5f;      // 聚光灯外角(度数)
+		float radius = 10.0f;          // maximum attenuation range
+		float innerAngle = 12.5f;      // spot light inner angle (degree)
+		float outerAngle = 17.5f;      // spot light outer angle (degree)
 		bool enableCastShadow = true;
 	};
 }

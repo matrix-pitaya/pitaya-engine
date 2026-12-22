@@ -120,7 +120,7 @@ namespace Pitaya::Core
 		{
 			Pitaya::Core::GUID result;
 #if defined(PITAYA_PLATFORM_WINDOWS)
-			::GUID winGuid;
+			::_GUID winGuid;
 			if (::CoCreateGuid(&winGuid) == S_OK)
 			{
 				static_assert(sizeof(result.value) == sizeof(winGuid));
