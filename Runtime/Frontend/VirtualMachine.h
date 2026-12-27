@@ -129,10 +129,17 @@ namespace Pitaya::Runtime
 				ClearInstances(virtualMachine);
 				sceneVersion = 0;
 			}
-			inline void Invoke(VirtualMachine* virtualMachine, Callback callback)
+			inline void Synchronize(VirtualMachine* virtualMachine)
 			{
 				if (!active)
 					return;
+
+				// Publish input and time before Awake, OnEnable and Start.
+				if (!virtualMachine->SynchronizeFrameInContext())
+				{
+					End(virtualMachine);
+					return;
+				}
 
 				const auto [scene, version] = Pitaya::Runtime::GetActiveSceneAndVersion();
 				if (version != sceneVersion)
@@ -141,11 +148,18 @@ namespace Pitaya::Runtime
 					sceneVersion = version;
 				}
 
-				if (!scene)
+				if (scene)
+					SynchronizeInstances(virtualMachine, scene);
+			}
+			inline void Invoke(VirtualMachine* virtualMachine, Callback callback) const
+			{
+				if (!active || instances.empty())
 					return;
 
-				if (callback == Callback::BeginFrame)
-					Synchronize(virtualMachine, scene);
+				// A scene change between callbacks invalidates this frame's instances.
+				const auto [scene, version] = Pitaya::Runtime::GetActiveSceneAndVersion();
+				if (!scene || version != sceneVersion)
+					return;
 
 				auto& ecs = scene->GetECS();
 				for (const auto& [entity, group] : instances)
@@ -193,7 +207,7 @@ namespace Pitaya::Runtime
 
 				instances.clear();
 			}
-			inline void Synchronize(VirtualMachine* virtualMachine, Pitaya::Runtime::GameScene* scene)
+			inline void SynchronizeInstances(VirtualMachine* virtualMachine, Pitaya::Runtime::GameScene* scene)
 			{
 				auto& ecs = scene->GetECS();
 				for (auto it = instances.begin(); it != instances.end();)
@@ -297,11 +311,16 @@ namespace Pitaya::Runtime
 			};
 
 		private:
+			static inline GameScene* ResolveEntityScene(EntityHandle handle) noexcept
+			{
+				const auto [scene, version] = Pitaya::Runtime::GetActiveSceneAndVersion();
+				return version == handle.SceneVersion ? scene : nullptr;
+			}
 			template<typename T>
 			static inline Result GetComponent(EntityHandle handle, T*& component) noexcept
 			{
-				const auto [scene, version] = Pitaya::Runtime::GetActiveSceneAndVersion();
-				if (!scene || version != handle.SceneVersion)
+				auto* scene = ResolveEntityScene(handle);
+				if (!scene)
 					return Result::Unavailable;
 
 				component = scene->GetECS().GetComponent<T>(handle.Entity);
@@ -320,6 +339,42 @@ namespace Pitaya::Runtime
 				const auto result = GetComponent(handle, metadata);
 				if (result == Result::Success)
 					name = metadata->GetName().data();
+
+				return result;
+			}
+			static inline Result SetEntityName(EntityHandle handle, eastl::string_view name)
+			{
+				Pitaya::Runtime::Metadata* metadata = nullptr;
+				const auto result = GetComponent(handle, metadata);
+				if (result == Result::Success)
+					metadata->SetName(name);
+
+				return result;
+			}
+			static inline Result GetActiveSelf(EntityHandle handle, bool& active) noexcept
+			{
+				Pitaya::Runtime::Metadata* metadata = nullptr;
+				const auto result = GetComponent(handle, metadata);
+				if (result == Result::Success)
+					active = metadata->IsActive();
+
+				return result;
+			}
+			static inline Result GetActiveInHierarchy(EntityHandle handle, bool& active) noexcept
+			{
+				auto* scene = ResolveEntityScene(handle);
+				if (!scene || !scene->GetECS().HasComponent<Pitaya::Runtime::Metadata>(handle.Entity))
+					return Result::Unavailable;
+
+				active = !scene->GetECS().HasComponent<Pitaya::Runtime::Disabled>(handle.Entity);
+				return Result::Success;
+			}
+			static inline Result SetActive(EntityHandle handle, bool active) noexcept
+			{
+				Pitaya::Runtime::Metadata* metadata = nullptr;
+				const auto result = GetComponent(handle, metadata);
+				if (result == Result::Success)
+					metadata->SetActive(active);
 
 				return result;
 			}
@@ -443,6 +498,10 @@ namespace Pitaya::Runtime
 
 			return true;
 		}
+		inline void Synchronize(Pitaya::Core::PassKey<Pitaya::Engine::Engine>)
+		{
+			scriptSession.Synchronize(this);
+		}
 		inline void InvokeFrameCallback(Pitaya::Core::PassKey<Pitaya::Engine::Engine>, Callback callback)
 		{
 			scriptSession.Invoke(this, callback);
@@ -453,6 +512,7 @@ namespace Pitaya::Runtime
 		void ReleaseVirtualMachineContext() noexcept;
 		bool LoadProgramInContext(const std::filesystem::path& path);
 		void UnloadProgramInContext() noexcept;
+		bool SynchronizeFrameInContext();
 		void ResolveScriptTypeInContext(ScriptType* type);
 		uint32_t CreateScriptInstanceInContext(const ScriptType* type, EntityHandle owner);
 		void DestroyScriptInstanceInContext(uint32_t handle) noexcept;

@@ -55,30 +55,31 @@ namespace Pitaya::Input
 		void Release();
 
 	public:
-		inline void PrepareNewFrame(Pitaya::Core::PassKey<Pitaya::Engine::Engine>) noexcept
-		{
-			previousFrameState = currentFrameState;
-		}
 		inline void UpdateSnapshots(Pitaya::Core::PassKey<Pitaya::Engine::Engine>) noexcept
 		{
-			currentFrameState = hardwareState;
+			for (size_t i = 0; i < keyStates.size(); ++i)
+				keyStates[i] = static_cast<uint8_t>(((keyStates[i] & 1u) << 1) + hardwareState[i]);
 		}
 
 	public:
 		inline bool GetKeyDown(Pitaya::Input::KeyCode keyCode) const noexcept
-		{ 
+		{
 			const auto index = static_cast<size_t>(keyCode);
-			return index < currentFrameState.size() && currentFrameState[index];
+			return index < keyStates.size() && (keyStates[index] & 1u) != 0;
 		}
 		inline bool GetKeyPressed(Pitaya::Input::KeyCode keyCode) const noexcept
 		{
 			const auto index = static_cast<size_t>(keyCode);
-			return index < currentFrameState.size() && currentFrameState[index] && !previousFrameState[index];
+			return index < keyStates.size() && keyStates[index] == 1;
 		}
 		inline bool GetKeyReleased(Pitaya::Input::KeyCode keyCode) const noexcept
 		{
 			const auto index = static_cast<size_t>(keyCode);
-			return index < currentFrameState.size() && !currentFrameState[index] && previousFrameState[index];
+			return index < keyStates.size() && keyStates[index] == 2;
+		}
+		inline const std::array<uint8_t, KeyCodeCount>& GetKeyStates() const noexcept
+		{
+			return keyStates;
 		}
 
 	private:
@@ -110,8 +111,9 @@ namespace Pitaya::Input
 		}
 
 	private:
-		std::array<bool, Pitaya::Input::KeyCodeCount> currentFrameState = {};
-		std::array<bool, Pitaya::Input::KeyCodeCount> previousFrameState = {};
+		// Bit 1 is the previous frame, bit 0 is the current frame.
+		// 00: up, 01: just pressed, 10: just released, 11: held.
+		std::array<uint8_t, Pitaya::Input::KeyCodeCount> keyStates = {};
 		std::array<bool, Pitaya::Input::KeyCodeCount> hardwareState = {};
 
 		Pitaya::Event::EventToken keyToken;

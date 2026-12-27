@@ -1,5 +1,6 @@
 #include<Runtime/Frontend/VirtualMachine.h>
 #include<Core/Utils/File.h>
+#include<Input/Common/FuncTable.h>
 #include<Log/Common/FuncTable.h>
 #include<Time/Common/FuncTable.h>
 
@@ -8,6 +9,7 @@
 #include<eastl/vector.h>
 
 #include<array>
+#include<initializer_list>
 #include<memory>
 
 #if defined(PITAYA_RUNTIME_MONO)
@@ -37,6 +39,8 @@ namespace
 		MonoDomain* ProgramDomain = nullptr;
 		MonoImage* ProgramImage = nullptr;
 		MonoMethod* BindBehaviour = nullptr;
+		MonoMethod* SynchronizeInput = nullptr;
+		MonoMethod* SynchronizeTime = nullptr;
 		eastl::vector<MonoScriptType> ScriptTypes;
 	};
 	struct MonoVirtualMachineContext
@@ -64,6 +68,25 @@ namespace
 				return true;
 		}
 		return false;
+	}
+	MonoMethod* FindCoreMethod(MonoImage* image, const char* typeName, const char* name,
+		bool instance, std::initializer_list<MonoTypeEnum> parameters)
+	{
+		auto* type = mono_class_from_name(image, "Pitaya", typeName);
+		auto* method = type ? mono_class_get_method_from_name(type, name, static_cast<int>(parameters.size())) : nullptr;
+		auto* signature = method ? mono_method_signature(method) : nullptr;
+		if (!signature || (mono_signature_is_instance(signature) != 0) != instance ||
+			mono_type_get_type(mono_signature_get_return_type(signature)) != MONO_TYPE_VOID)
+			return nullptr;
+
+		void* iterator = nullptr;
+		for (const auto expected : parameters)
+		{
+			auto* parameter = mono_signature_get_params(signature, &iterator);
+			if (!parameter || mono_type_is_byref(parameter) || mono_type_get_type(parameter) != expected)
+				return nullptr;
+		}
+		return method;
 	}
 	MonoMethod* FindInstanceMethod(MonoClass* type, eastl::string_view name)
 	{
@@ -163,14 +186,6 @@ bool Pitaya::Runtime::VirtualMachine::InitializeVirtualMachineContext()
 		{
 			WriteLog(Pitaya::Log::LogLevel::Error, message);
 		}
-		static float GetDelta() noexcept
-		{
-			return Pitaya::Time::delta();
-		}
-		static float GetFixedDelta() noexcept
-		{
-			return Pitaya::Time::fixedDelta();
-		}
 		static constexpr EntityHandle UnpackEntityHandle(uint64_t id) noexcept
 		{
 			return { static_cast<uint32_t>(id >> 32), static_cast<entt::entity>(id) };
@@ -184,6 +199,42 @@ bool Pitaya::Runtime::VirtualMachine::InitializeVirtualMachineContext()
 			const char* name = nullptr;
 			*result = ScriptBindings::GetEntityName(UnpackEntityHandle(id), name);
 			return name ? mono_string_new(mono_domain_get(), name) : nullptr;
+		}
+		static ScriptBindings::Result WriteName(uint64_t id, MonoString* value) noexcept
+		{
+			auto* name = value ? mono_string_to_utf8(value) : nullptr;
+			if (!name)
+				return ScriptBindings::Result::Unavailable;
+
+			ScriptBindings::Result result;
+			try
+			{
+				result = ScriptBindings::SetEntityName(UnpackEntityHandle(id), name);
+			}
+			catch (const std::bad_alloc&)
+			{
+				result = ScriptBindings::Result::Unavailable;
+			}
+			mono_free(name);
+			return result;
+		}
+		static ScriptBindings::Result ReadActiveSelf(uint64_t id, int32_t* value) noexcept
+		{
+			bool active = false;
+			const auto result = ScriptBindings::GetActiveSelf(UnpackEntityHandle(id), active);
+			*value = active;
+			return result;
+		}
+		static ScriptBindings::Result ReadActiveInHierarchy(uint64_t id, int32_t* value) noexcept
+		{
+			bool active = false;
+			const auto result = ScriptBindings::GetActiveInHierarchy(UnpackEntityHandle(id), active);
+			*value = active;
+			return result;
+		}
+		static ScriptBindings::Result WriteActive(uint64_t id, int32_t value) noexcept
+		{
+			return ScriptBindings::SetActive(UnpackEntityHandle(id), value != 0);
 		}
 		static ScriptBindings::Result ReadLocalPosition(uint64_t id, MonoVector3* value) noexcept
 		{
@@ -204,10 +255,12 @@ bool Pitaya::Runtime::VirtualMachine::InitializeVirtualMachineContext()
 	mono_add_internal_call("Pitaya.Core.Log::Warning(string)", reinterpret_cast<const void*>(&InternalCalls::LogWarning));
 	mono_add_internal_call("Pitaya.Core.Log::Debug(string)", reinterpret_cast<const void*>(&InternalCalls::LogDebug));
 	mono_add_internal_call("Pitaya.Core.Log::Error(string)", reinterpret_cast<const void*>(&InternalCalls::LogError));
-	mono_add_internal_call("Pitaya.Time::GetDelta()", reinterpret_cast<const void*>(&InternalCalls::GetDelta));
-	mono_add_internal_call("Pitaya.Time::GetFixedDelta()", reinterpret_cast<const void*>(&InternalCalls::GetFixedDelta));
 	mono_add_internal_call("Pitaya.Entity::CheckEntity", reinterpret_cast<const void*>(&InternalCalls::CheckEntity));
 	mono_add_internal_call("Pitaya.Entity::ReadName", reinterpret_cast<const void*>(&InternalCalls::ReadName));
+	mono_add_internal_call("Pitaya.GameObject::WriteName", reinterpret_cast<const void*>(&InternalCalls::WriteName));
+	mono_add_internal_call("Pitaya.GameObject::ReadActiveSelf", reinterpret_cast<const void*>(&InternalCalls::ReadActiveSelf));
+	mono_add_internal_call("Pitaya.GameObject::ReadActiveInHierarchy", reinterpret_cast<const void*>(&InternalCalls::ReadActiveInHierarchy));
+	mono_add_internal_call("Pitaya.GameObject::WriteActive", reinterpret_cast<const void*>(&InternalCalls::WriteActive));
 	mono_add_internal_call("Pitaya.Transform::ReadLocalPosition", reinterpret_cast<const void*>(&InternalCalls::ReadLocalPosition));
 	mono_add_internal_call("Pitaya.Transform::WriteLocalPosition", reinterpret_cast<const void*>(&InternalCalls::WriteLocalPosition));
 	std::construct_at(&backendStorage.Cast<MonoVirtualMachineContext>(), MonoVirtualMachineContext{ virtualMachine });
@@ -255,13 +308,25 @@ bool Pitaya::Runtime::VirtualMachine::LoadProgramInContext(const std::filesystem
 		return false;
 	}
 
-	auto* behaviour = mono_class_from_name(mono_assembly_get_image(core), "Pitaya", "Behaviour");
-	virtualMachine->BindBehaviour = behaviour ? mono_class_get_method_from_name(behaviour, "Bind", 1) : nullptr;
-	auto* signature = virtualMachine->BindBehaviour ? mono_method_signature(virtualMachine->BindBehaviour) : nullptr;
-	void* iterator = nullptr;
-	auto* parameter = signature ? mono_signature_get_params(signature, &iterator) : nullptr;
-	if (!parameter || !mono_signature_is_instance(signature) || mono_type_is_byref(parameter) ||
-		mono_type_get_type(parameter) != MONO_TYPE_U8 || mono_type_get_type(mono_signature_get_return_type(signature)) != MONO_TYPE_VOID)
+	auto* coreImage = mono_assembly_get_image(core);
+	virtualMachine->SynchronizeInput = FindCoreMethod(coreImage, "Input", "Synchronize", false, { MONO_TYPE_I, MONO_TYPE_I4 });
+	if (!virtualMachine->SynchronizeInput)
+	{
+		UnloadProgramInContext();
+		Pitaya::Log::Error("Failed to load Pitaya.Input.Synchronize(IntPtr, int) from {}", corePath);
+		return false;
+	}
+
+	virtualMachine->SynchronizeTime = FindCoreMethod(coreImage, "Time", "Synchronize", false, { MONO_TYPE_R4, MONO_TYPE_R4 });
+	if (!virtualMachine->SynchronizeTime)
+	{
+		UnloadProgramInContext();
+		Pitaya::Log::Error("Failed to load Pitaya.Time.Synchronize(float, float) from {}", corePath);
+		return false;
+	}
+
+	virtualMachine->BindBehaviour = FindCoreMethod(coreImage, "Behaviour", "Bind", true, { MONO_TYPE_U8 });
+	if (!virtualMachine->BindBehaviour)
 	{
 		UnloadProgramInContext();
 		Pitaya::Log::Error("Failed to load Pitaya.Behaviour.Bind(ulong) from {}", corePath);
@@ -287,10 +352,28 @@ void Pitaya::Runtime::VirtualMachine::UnloadProgramInContext() noexcept
 
 	virtualMachine->ScriptTypes.clear();
 	virtualMachine->BindBehaviour = nullptr;
+	virtualMachine->SynchronizeInput = nullptr;
+	virtualMachine->SynchronizeTime = nullptr;
 	virtualMachine->ProgramImage = nullptr;
 	mono_domain_set(virtualMachine->RootDomain, true);
 	mono_domain_unload(virtualMachine->ProgramDomain);
 	virtualMachine->ProgramDomain = nullptr;
+}
+bool Pitaya::Runtime::VirtualMachine::SynchronizeFrameInContext()
+{
+	auto* virtualMachine = backendStorage.Cast<MonoVirtualMachineContext>().VirtualMachine;
+
+	const auto& states = Pitaya::Input::GetKeyStates();
+	const auto* keys = states.data();
+	auto count = static_cast<int32_t>(states.size());
+	void* inputArguments[] = { &keys, &count };
+	if (!InvokeManagedMethod(virtualMachine->SynchronizeInput, nullptr, inputArguments))
+		return false;
+
+	auto delta = Pitaya::Time::delta();
+	auto fixedDelta = Pitaya::Time::fixedDelta();
+	void* timeArguments[] = { &delta, &fixedDelta };
+	return InvokeManagedMethod(virtualMachine->SynchronizeTime, nullptr, timeArguments);
 }
 void Pitaya::Runtime::VirtualMachine::ResolveScriptTypeInContext(ScriptType* type)
 {

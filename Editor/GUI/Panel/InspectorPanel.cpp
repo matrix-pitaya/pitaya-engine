@@ -813,29 +813,20 @@ namespace
 
                 const bool missing = selected == scripts.size();
                 const char* preview = missing ? typeName.data() : GetScriptLabel(scripts, selected);
-                size_t ordinal = 1;
-                for (size_t i = 0; i < index; ++i)
-                {
-                    if (attached->GetScriptTypeName(i) == typeName)
-                        ++ordinal;
-                }
 
-                // The visible number may change after removal. Keep widget state with the binding.
+                // Attachments of the same script share a label but have independent widget state.
                 const auto id = attached->GetScriptId(index);
                 ImGui::PushID(static_cast<int>(ImHashData(&id, sizeof(id))));
                 header.resize(0);
-                if (ordinal == 1)
-                    header.appendf(ICON_FA_FILE_CODE "  %s (Script)###Script", preview);
-                else
-                    header.appendf(ICON_FA_FILE_CODE "  %s (Script) #%zu###Script", preview, ordinal);
+                header.appendf(ICON_FA_FILE_CODE "  %s (Script)###Script", preview);
 
                 const bool remove = DrawComponentSection(header.c_str(), true, [&]
                     {
                         ImGui::AlignTextToFramePadding();
-                        ImGui::TextUnformatted("Type");
+                        ImGui::TextUnformatted("Script");
                         ImGui::SameLine();
                         ImGui::SetNextItemWidth(-1.0f);
-                        if (ImGui::BeginCombo("##Type", preview))
+                        if (ImGui::BeginCombo("##Script", preview))
                         {
                             if (scripts.empty()) { ImGui::TextDisabled("No compiled scripts found"); }
                             for (size_t i = 0; i < scripts.size(); ++i)

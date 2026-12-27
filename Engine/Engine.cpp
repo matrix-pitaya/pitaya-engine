@@ -137,6 +137,10 @@ namespace
     {
         return Pitaya::Engine::Context::Instance().GetModule<Pitaya::Input::InputMonitor>()->GetKeyReleased(keyCode);
     }
+    const std::array<uint8_t, Pitaya::Input::KeyCodeCount>& ENGINE_CALL OnGetKeyStates() noexcept
+    {
+        return Pitaya::Engine::Context::Instance().GetModule<Pitaya::Input::InputMonitor>()->GetKeyStates();
+    }
 #pragma endregion
 
 
@@ -497,6 +501,7 @@ bool Pitaya::Engine::Engine::Initialize()
         this->funcTables.InputMonitor.OnGetKeyDown = OnGetKeyDown;
         this->funcTables.InputMonitor.OnGetKeyPressed = OnGetKeyPressed;
         this->funcTables.InputMonitor.OnGetKeyReleased = OnGetKeyReleased;
+        this->funcTables.InputMonitor.OnGetKeyStates = OnGetKeyStates;
 #pragma endregion
 
 
@@ -647,7 +652,6 @@ void Pitaya::Engine::Engine::BeginFrame()
 
 	// invoke begin-frame
     this->modules.Chronometer->Tick(Pitaya::Core::PassKey<Pitaya::Engine::Engine>());
-    this->modules.InputMonitor->PrepareNewFrame(Pitaya::Core::PassKey<Pitaya::Engine::Engine>());
     this->modules.Window->PollEvents(Pitaya::Core::PassKey<Pitaya::Engine::Engine>());
     this->modules.InputMonitor->UpdateSnapshots(Pitaya::Core::PassKey<Pitaya::Engine::Engine>());
 
@@ -655,13 +659,21 @@ void Pitaya::Engine::Engine::BeginFrame()
     const auto request = INVOKE_TAKEGAMEPLAYREQUEST_HOOK;
     if (request != Pitaya::Engine::GameplayRequest::None)
     {
-        const bool success = this->modules.VirtualMachine->HandleGameplayRequest(Pitaya::Core::PassKey<Pitaya::Engine::Engine>(), request);
+        const bool success = this->modules.VirtualMachine->HandleGameplayRequest(
+            Pitaya::Core::PassKey<Pitaya::Engine::Engine>(), request);
+
         INVOKE_COMPLETEGAMEPLAYREQUEST_HOOK(request, success)
     }
 
     if (INVOKE_SHOULDRUNGAMEPLAY_HOOK)
-        this->modules.VirtualMachine->InvokeFrameCallback(Pitaya::Core::PassKey<Pitaya::Engine::Engine>(),
+    {
+        this->modules.VirtualMachine->Synchronize(
+            Pitaya::Core::PassKey<Pitaya::Engine::Engine>());
+
+        this->modules.VirtualMachine->InvokeFrameCallback(
+            Pitaya::Core::PassKey<Pitaya::Engine::Engine>(),
             Pitaya::Runtime::VirtualMachine::Callback::BeginFrame);
+    }
 }
 void Pitaya::Engine::Engine::FixedUpdate()
 {
@@ -883,10 +895,10 @@ void Pitaya::Engine::Engine::Release()
     // release modules
     do
     {
-        this->modules.VirtualMachine.Release();
         this->modules.Configurator.Release();
         this->modules.Chronometer.Release();
         this->modules.InputMonitor.Release();
+        this->modules.VirtualMachine.Release();
         this->modules.GameWorld.Release();
         this->modules.TaskScheduler.Release();
         this->modules.PhysicsSimulator.Release();

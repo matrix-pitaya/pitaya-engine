@@ -29,15 +29,6 @@ void Pitaya::Runtime::GameWorld::Release()
 {
 	ReplaceActiveScene(nullptr);
 }
-void Pitaya::Runtime::GameWorld::ReplaceActiveScene(GameScene* scene) noexcept
-{
-	if (activeScene == scene)
-		return;
-
-	auto* previous = std::exchange(activeScene, scene);
-	++sceneVersion;
-	PITAYA_DELETE(previous);
-}
 void Pitaya::Runtime::GameWorld::LateUpdate()
 {
 	// invoke before render
@@ -49,4 +40,13 @@ void Pitaya::Runtime::GameWorld::EndFrame()
 	// delay destroy at the end of the frame
 	if (auto* _activeScene = GetActiveScene())
 		_activeScene->GetECS().ProcessDelayDestroyQueue(Pitaya::Core::PassKey<GameWorld>());
+}
+void Pitaya::Runtime::GameWorld::ReplaceActiveScene(GameScene* scene) noexcept
+{
+	if (activeScene == scene)
+		return;
+
+	auto* previous = std::exchange(activeScene, scene);
+	++sceneVersion;
+	PITAYA_DELETE(previous);
 }

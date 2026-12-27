@@ -159,7 +159,7 @@ namespace Pitaya::Task
 		inline static constexpr size_t MinThreadCount = 2;
 		inline static constexpr size_t GrowThreshold = 2;
 		inline static constexpr size_t ShrinkThreshold = 10;
-		inline static constexpr std::chrono::seconds TuneInterval{ 1 };
+		inline static constexpr std::chrono::seconds TuneInterval{ 3 };
 
 	private:
 		mutable std::mutex mutex;

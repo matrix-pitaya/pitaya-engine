@@ -5,7 +5,7 @@ namespace Pitaya
     /// <summary>Access the live scene only from main-thread script callbacks.</summary>
     public readonly struct Entity
     {
-        private readonly ulong id;
+        internal readonly ulong id;
 
         internal Entity(ulong id)
         {
