@@ -731,7 +731,8 @@ void Pitaya::Engine::Engine::FixedUpdate()
         }
     }
 
-    const auto scheduledSteps = this->modules.PhysicsSimulator.FixedUpdate(shouldRunGameplay);
+    const auto scheduledSteps = this->modules.PhysicsSimulator->ScheduleFixedSteps(
+        Pitaya::Core::PassKey<Pitaya::Engine::Engine>(), shouldRunGameplay);
     if (shouldRunGameplay)
     {
         for (uint32_t step = 0; step < scheduledSteps; ++step)
@@ -788,7 +789,7 @@ void Pitaya::Engine::Engine::LateUpdate()
         this->modules.VirtualMachine->InvokeFrameCallback(Pitaya::Core::PassKey<Pitaya::Engine::Engine>(),
             Pitaya::Runtime::VirtualMachine::Callback::LateUpdate);
 
-    this->modules.GameWorld.LateUpdate();
+    this->modules.GameWorld->UpdateHierarchy(Pitaya::Core::PassKey<Pitaya::Engine::Engine>());
 }
 void Pitaya::Engine::Engine::Render()
 {
@@ -882,7 +883,7 @@ void Pitaya::Engine::Engine::EndFrame()
         this->modules.VirtualMachine->InvokeFrameCallback(Pitaya::Core::PassKey<Pitaya::Engine::Engine>(),
             Pitaya::Runtime::VirtualMachine::Callback::EndFrame);
 
-    this->modules.GameWorld.EndFrame();
+    this->modules.GameWorld->FlushDestroyQueue(Pitaya::Core::PassKey<Pitaya::Engine::Engine>());
     this->modules.TaskScheduler->TuneThreadPool(Pitaya::Core::PassKey<Pitaya::Engine::Engine>());
 }
 void Pitaya::Engine::Engine::FrameSync()

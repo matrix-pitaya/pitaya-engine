@@ -1,6 +1,7 @@
 #pragma once
 
 #include<Core/Allocate/Allocate.h>
+#include<Core/PassKey/PassKey.h>
 #include<Context/Common/Module.h>
 #include<cstdint>
 #include<utility>
@@ -36,14 +37,6 @@ namespace Pitaya::Runtime
 			{
 				gameWorld->Release();
 			}
-			static void LateUpdate(GameWorld* gameWorld)
-			{
-				gameWorld->LateUpdate();
-			}
-			static void EndFrame(GameWorld* gameWorld)
-			{
-				gameWorld->EndFrame();
-			}
 		};
 
 	private:
@@ -59,11 +52,13 @@ namespace Pitaya::Runtime
 	private:
 		bool Initialize();
 		void Release();
-		void LateUpdate();
-		void EndFrame();
 
 	private:
 		void ReplaceActiveScene(GameScene* scene) noexcept;
+
+	public:
+		void UpdateHierarchy(Pitaya::Core::PassKey<Pitaya::Engine::Engine>);
+		void FlushDestroyQueue(Pitaya::Core::PassKey<Pitaya::Engine::Engine>);
 
 	public:
 		inline GameScene* GetActiveScene() const noexcept

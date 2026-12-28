@@ -64,10 +64,6 @@ namespace Pitaya::Physics
             {
                 physicsSimulator->Release();
             }
-            static uint32_t FixedUpdate(PhysicsSimulator* physicsSimulator, bool simulate)
-            {
-                return physicsSimulator->FixedUpdate(simulate);
-            }
         };
 
     public:
@@ -563,7 +559,9 @@ namespace Pitaya::Physics
             wasSimulating = false;
             accumulator = 0.0f;
         }
-        inline uint32_t FixedUpdate(bool simulate)
+
+    public:
+        inline uint32_t ScheduleFixedSteps(Pitaya::Core::PassKey<Pitaya::Engine::Engine>, bool simulate)
         {
             // update the physics simulation
             bodyRegistry.FinishFrame(physicsPacket);

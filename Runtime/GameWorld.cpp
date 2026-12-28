@@ -29,17 +29,15 @@ void Pitaya::Runtime::GameWorld::Release()
 {
 	ReplaceActiveScene(nullptr);
 }
-void Pitaya::Runtime::GameWorld::LateUpdate()
+void Pitaya::Runtime::GameWorld::UpdateHierarchy(Pitaya::Core::PassKey<Pitaya::Engine::Engine>)
 {
-	// invoke before render
-	if (auto* _activeScene = GetActiveScene())
-		_activeScene->GetECS().ProcessHierarchySystem(Pitaya::Core::PassKey<GameWorld>());
+	if (activeScene)
+		activeScene->GetECS().ProcessHierarchySystem(Pitaya::Core::PassKey<GameWorld>());
 }
-void Pitaya::Runtime::GameWorld::EndFrame()
+void Pitaya::Runtime::GameWorld::FlushDestroyQueue(Pitaya::Core::PassKey<Pitaya::Engine::Engine>)
 {
-	// delay destroy at the end of the frame
-	if (auto* _activeScene = GetActiveScene())
-		_activeScene->GetECS().ProcessDelayDestroyQueue(Pitaya::Core::PassKey<GameWorld>());
+	if (activeScene)
+		activeScene->GetECS().ProcessDelayDestroyQueue(Pitaya::Core::PassKey<GameWorld>());
 }
 void Pitaya::Runtime::GameWorld::ReplaceActiveScene(GameScene* scene) noexcept
 {

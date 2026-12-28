@@ -411,27 +411,18 @@ namespace Pitaya::Runtime
 	private:
 		inline bool Initialize()
 		{
-			if (isInitialized)
-				return true;
-
-			isInitialized = InitializeVirtualMachineContext();
-			return isInitialized;
+			return InitializeVirtualMachineContext();
 		}
 		inline void Release() noexcept
 		{
-			if (!isInitialized)
-				return;
-
-			// The virtual machine is released at process shutdown.
 			UnloadProgram();
 			ReleaseVirtualMachineContext();
-			isInitialized = false;
 		}
 
 	private:
 		inline bool LoadProgram(const std::filesystem::path& path)
 		{
-			if (!isInitialized || !LoadProgramInContext(path))
+			if (!LoadProgramInContext(path))
 				return false;
 
 			scriptSession.Begin();
@@ -439,9 +430,6 @@ namespace Pitaya::Runtime
 		}
 		inline void UnloadProgram() noexcept
 		{
-			if (!isInitialized)
-				return;
-
 			scriptSession.End(this);
 			scriptTypes.clear();
 			UnloadProgramInContext();
@@ -519,7 +507,6 @@ namespace Pitaya::Runtime
 		bool InvokeScriptInstanceInContext(const ScriptType* type, uint32_t handle, Callback callback);
 
 	private:
-		bool isInitialized = false;
 		Pitaya::Core::Storage<sizeof(void*)> backendStorage;
 		Pitaya::Runtime::VirtualMachine::ScriptSession scriptSession;
 		eastl::unordered_map<eastl::string, ScriptType, eastl::transparent_string_hash, std::equal_to<>> scriptTypes;

@@ -1,5 +1,7 @@
 #pragma once
 
+#include<eastl/finally.h>
+#include<cstdint>
 #include<utility>
 
 namespace Pitaya::Engine
@@ -10,6 +12,19 @@ namespace Pitaya::Engine
 	class Module
 	{
 		friend class Pitaya::Engine::Engine;
+	private:
+		enum class State : uint32_t
+		{
+			Empty,
+			Creating,
+			Created,
+			Initializing,
+			Initialized,
+			Releasing,
+			Released,
+			Destroying,
+		};
+
 	private:
 		Module() = default;
 		~Module() = default;
@@ -46,52 +61,53 @@ namespace Pitaya::Engine
 		template<typename... Args>
 		inline bool Create(Args&&... args)
 		{
+			if (state != State::Empty)
+				return false;
+
+			state = State::Creating;
+			auto finish = eastl::make_finally([this]() noexcept { state = kernel ? State::Created : State::Empty; });
 			kernel = T::Factory::Create(std::forward<Args>(args)...);
 			return kernel != nullptr;
 		}
 		template<typename... Args>
 		inline void Destroy(Args&&... args)
 		{
-			T::Factory::Destroy(kernel, std::forward<Args>(args)...);
-			kernel = nullptr;
+			if (state != State::Created && state != State::Released)
+				return;
+
+			state = State::Destroying;
+			auto finish = eastl::make_finally([this]() noexcept { state = State::Empty; });
+			T::Factory::Destroy(std::exchange(kernel, nullptr), std::forward<Args>(args)...);
 		}
 		template<typename... Args>
 		inline bool Initialize(Args&&... args)
 		{
-			return T::Lifecycle::Initialize(kernel, std::forward<Args>(args)...);
-		}
-		template<typename... Args>
-		inline void BeginFrame(Args&&... args)
-		{
-			T::Lifecycle::BeginFrame(kernel, std::forward<Args>(args)...);
-		}
-		template<typename... Args>
-		inline decltype(auto) FixedUpdate(Args&&... args)
-		{
-			return T::Lifecycle::FixedUpdate(kernel, std::forward<Args>(args)...);
-		}
-		template<typename... Args>
-		inline void Update(Args&&... args)
-		{
-			T::Lifecycle::Update(kernel, std::forward<Args>(args)...);
-		}
-		template<typename... Args>
-		inline void LateUpdate(Args&&... args)
-		{
-			T::Lifecycle::LateUpdate(kernel, std::forward<Args>(args)...);
-		}
-		template<typename... Args>
-		inline void EndFrame(Args&&... args)
-		{
-			T::Lifecycle::EndFrame(kernel, std::forward<Args>(args)...);
+			if (state != State::Created)
+				return state == State::Initialized;
+
+			state = State::Initializing;
+			auto finish = eastl::make_finally([this]() noexcept { state = State::Created; });
+
+			if (!T::Lifecycle::Initialize(kernel, std::forward<Args>(args)...))
+				return false;
+
+			finish.dismiss();
+			state = State::Initialized;
+			return true;
 		}
 		template<typename... Args>
 		inline void Release(Args&&... args)
 		{
+			if (state != State::Initialized)
+				return;
+
+			state = State::Releasing;
+			auto finish = eastl::make_finally([this]() noexcept { state = State::Released; });
 			T::Lifecycle::Release(kernel, std::forward<Args>(args)...);
 		}
 
 	private:
 		T* kernel = nullptr;
+		State state = State::Empty;
 	};
 }
