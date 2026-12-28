@@ -31,7 +31,7 @@ namespace
 		MonoClass* Class = nullptr;
 		MonoMethod* Constructor = nullptr;
 		MonoMethod* Bind = nullptr;
-		std::array<MonoMethod*, static_cast<uint32_t>(Pitaya::Runtime::VirtualMachine::Callback::Invalid)> Callbacks = {};
+		std::array<MonoMethod*, static_cast<uint32_t>(Pitaya::Runtime::VirtualMachine::ScriptCallback::Invalid)> Callbacks = {};
 	};
 	struct MonoVirtualMachine
 	{
@@ -403,7 +403,7 @@ void Pitaya::Runtime::VirtualMachine::ResolveScriptTypeInContext(ScriptType* typ
 	if (mono_class_is_subclass_of(scriptClass, mono_method_get_class(virtualMachine->BindBehaviour), false))
 		monoType.Bind = virtualMachine->BindBehaviour;
 
-	const auto cacheCallback = [&](Callback callback, eastl::string_view name)
+	const auto cacheCallback = [&](ScriptCallback callback, eastl::string_view name)
 	{
 		if (auto* method = FindCallback(scriptClass, name))
 		{
@@ -412,16 +412,16 @@ void Pitaya::Runtime::VirtualMachine::ResolveScriptTypeInContext(ScriptType* typ
 			type->CallbackMask |= 1u << index;
 		}
 	};
-	cacheCallback(Callback::Awake, "Awake");
-	cacheCallback(Callback::OnEnable, "OnEnable");
-	cacheCallback(Callback::Start, "Start");
-	cacheCallback(Callback::BeginFrame, "BeginFrame");
-	cacheCallback(Callback::FixedUpdate, "FixedUpdate");
-	cacheCallback(Callback::Update, "Update");
-	cacheCallback(Callback::LateUpdate, "LateUpdate");
-	cacheCallback(Callback::EndFrame, "EndFrame");
-	cacheCallback(Callback::OnDisable, "OnDisable");
-	cacheCallback(Callback::OnDestroy, "OnDestroy");
+	cacheCallback(ScriptCallback::Awake, "Awake");
+	cacheCallback(ScriptCallback::OnEnable, "OnEnable");
+	cacheCallback(ScriptCallback::Start, "Start");
+	cacheCallback(ScriptCallback::BeginFrame, "BeginFrame");
+	cacheCallback(ScriptCallback::FixedUpdate, "FixedUpdate");
+	cacheCallback(ScriptCallback::Update, "Update");
+	cacheCallback(ScriptCallback::LateUpdate, "LateUpdate");
+	cacheCallback(ScriptCallback::EndFrame, "EndFrame");
+	cacheCallback(ScriptCallback::OnDisable, "OnDisable");
+	cacheCallback(ScriptCallback::OnDestroy, "OnDestroy");
 	type->BackendIndex = static_cast<uint32_t>(virtualMachine->ScriptTypes.size() - 1);
 }
 uint32_t Pitaya::Runtime::VirtualMachine::CreateScriptInstanceInContext(const ScriptType* type, EntityHandle owner)
@@ -455,7 +455,7 @@ void Pitaya::Runtime::VirtualMachine::DestroyScriptInstanceInContext(uint32_t ha
 {
 	mono_gchandle_free(handle);
 }
-bool Pitaya::Runtime::VirtualMachine::InvokeScriptInstanceInContext(const ScriptType* type, uint32_t handle, Callback callback)
+bool Pitaya::Runtime::VirtualMachine::InvokeScriptInstanceInContext(const ScriptType* type, uint32_t handle, ScriptCallback callback)
 {
 	auto* virtualMachine = backendStorage.Cast<MonoVirtualMachineContext>().VirtualMachine;
 	const auto& monoType = virtualMachine->ScriptTypes[type->BackendIndex];

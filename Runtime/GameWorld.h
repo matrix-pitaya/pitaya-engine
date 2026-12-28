@@ -24,11 +24,6 @@ namespace Pitaya::Runtime
 			{
 				PITAYA_DELETE(gameWorld);
 			}
-		};
-		struct Lifecycle
-		{
-			friend class Pitaya::Engine::Module<GameWorld>;
-		private:
 			static bool Initialize(GameWorld* gameWorld)
 			{
 				return gameWorld->Initialize();
@@ -36,6 +31,43 @@ namespace Pitaya::Runtime
 			static void Release(GameWorld* gameWorld)
 			{
 				gameWorld->Release();
+			}
+		};
+		struct Callback
+		{
+			friend class Pitaya::Engine::Module<GameWorld>;
+		private:
+			static void OnCreate(GameWorld*) noexcept
+			{
+
+			}
+			static void OnInitialize(GameWorld*) noexcept
+			{
+
+			}
+			static void OnRelease(GameWorld*) noexcept
+			{
+
+			}
+			static void OnDestroy() noexcept
+			{
+
+			}
+			static void OnCreateError(GameWorld*) noexcept
+			{
+
+			}
+			static void OnInitializeError(GameWorld* gameWorld) noexcept
+			{
+				gameWorld->Release();
+			}
+			static void OnReleaseError(GameWorld*) noexcept
+			{
+
+			}
+			static void OnDestroyError() noexcept
+			{
+
 			}
 		};
 

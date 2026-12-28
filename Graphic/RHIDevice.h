@@ -3,6 +3,7 @@
 #include<Core/Allocate/Allocate.h>
 #include<Core/Container/SlotMap.h>
 #include<Core/Utils/Check.h>
+#include<Context/Common/Module.h>
 #include<Graphic/Common/GraphicResource.h>
 #include<Thread/Common/FuncTable.h>
 #include<Graphic/Frontend/Texture/Texture2D.h>
@@ -39,11 +40,6 @@ namespace Pitaya::Graphic
             {
                 PITAYA_DELETE(rhiDevice);
             }
-        };
-        struct Lifecycle
-        {
-            friend class Pitaya::Engine::Module<RHIDevice>;
-        private:
             static bool Initialize(RHIDevice* rhiDevice)
             {
                 return rhiDevice->Initialize();
@@ -51,6 +47,43 @@ namespace Pitaya::Graphic
             static void Release(RHIDevice* rhiDevice)
             {
                 rhiDevice->Release();
+            }
+        };
+        struct Callback
+        {
+            friend class Pitaya::Engine::Module<RHIDevice>;
+        private:
+            static void OnCreate(RHIDevice*) noexcept
+            {
+
+            }
+            static void OnInitialize(RHIDevice*) noexcept
+            {
+
+            }
+            static void OnRelease(RHIDevice*) noexcept
+            {
+
+            }
+            static void OnDestroy() noexcept
+            {
+
+            }
+            static void OnCreateError(RHIDevice*) noexcept
+            {
+
+            }
+            static void OnInitializeError(RHIDevice*) noexcept
+            {
+
+            }
+            static void OnReleaseError(RHIDevice*) noexcept
+            {
+
+            }
+            static void OnDestroyError() noexcept
+            {
+
             }
         };
 

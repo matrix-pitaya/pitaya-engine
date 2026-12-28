@@ -20,10 +20,7 @@ bool Pitaya::Task::TaskScheduler::Initialize()
 	for (size_t i = 0; i < initialCount; ++i)
 	{
 		if (!AddJobThread())
-		{
-			Release();
 			return false;
-		}
 	}
 	nextTuneTime = std::chrono::steady_clock::now() + TuneInterval;
 	return true;

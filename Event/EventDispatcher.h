@@ -28,11 +28,6 @@ namespace Pitaya::Event
 			{
 				PITAYA_DELETE(eventDispatcher);
 			}
-		};
-		struct Lifecycle
-		{
-			friend class Pitaya::Engine::Module<EventDispatcher>;
-		private:
 			static bool Initialize(EventDispatcher* eventDispatcher)
 			{
 				return eventDispatcher->Initialize();
@@ -40,6 +35,43 @@ namespace Pitaya::Event
 			static void Release(EventDispatcher* eventDispatcher)
 			{
 				eventDispatcher->Release();
+			}
+		};
+		struct Callback
+		{
+			friend class Pitaya::Engine::Module<EventDispatcher>;
+		private:
+			static void OnCreate(EventDispatcher*) noexcept
+			{
+
+			}
+			static void OnInitialize(EventDispatcher*) noexcept
+			{
+
+			}
+			static void OnRelease(EventDispatcher*) noexcept
+			{
+
+			}
+			static void OnDestroy() noexcept
+			{
+
+			}
+			static void OnCreateError(EventDispatcher*) noexcept
+			{
+
+			}
+			static void OnInitializeError(EventDispatcher*) noexcept
+			{
+
+			}
+			static void OnReleaseError(EventDispatcher*) noexcept
+			{
+
+			}
+			static void OnDestroyError() noexcept
+			{
+
 			}
 		};
 

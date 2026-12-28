@@ -26,11 +26,6 @@ namespace Pitaya::Time
             {
                 PITAYA_DELETE(chronometer);
             }
-        };
-        struct Lifecycle
-        {
-            friend class Pitaya::Engine::Module<Chronometer>;
-        private:
             static bool Initialize(Chronometer* chronometer)
             {
                 return chronometer->Initialize();
@@ -38,6 +33,43 @@ namespace Pitaya::Time
             static void Release(Chronometer* chronometer)
             {
                 chronometer->Release();
+            }
+        };
+        struct Callback
+        {
+            friend class Pitaya::Engine::Module<Chronometer>;
+        private:
+            static void OnCreate(Chronometer*) noexcept
+            {
+
+            }
+            static void OnInitialize(Chronometer*) noexcept
+            {
+
+            }
+            static void OnRelease(Chronometer*) noexcept
+            {
+
+            }
+            static void OnDestroy() noexcept
+            {
+
+            }
+            static void OnCreateError(Chronometer*) noexcept
+            {
+
+            }
+            static void OnInitializeError(Chronometer*) noexcept
+            {
+
+            }
+            static void OnReleaseError(Chronometer*) noexcept
+            {
+
+            }
+            static void OnDestroyError() noexcept
+            {
+
             }
         };
 

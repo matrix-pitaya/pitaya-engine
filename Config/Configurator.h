@@ -3,6 +3,7 @@
 #include<Core/Allocate/Allocate.h>
 #include<Core/PassKey/PassKey.h>
 #include<Core/Color/Color.h>
+#include<Context/Common/Module.h>
 #include<Serialize/Serializable.h>
 #include<Render/Common/API.h>
 #include<Physics/Common/API.h>
@@ -25,19 +26,12 @@ namespace Pitaya::Config
 		private:
 			static Configurator* Create()
 			{
-				Configurator* configurator = PITAYA_NEW(Configurator);
-				configurator->Import();
-				return configurator;
+				return PITAYA_NEW(Configurator);
 			}
 			static void Destroy(Configurator* configurator)
 			{
 				PITAYA_DELETE(configurator);
 			}
-		};
-		struct Lifecycle
-		{
-			friend class Pitaya::Engine::Module<Configurator>;
-		private:
 			static bool Initialize(Configurator* configurator)
 			{
 				return configurator->Initialize();
@@ -45,6 +39,43 @@ namespace Pitaya::Config
 			static void Release(Configurator* configurator)
 			{
 				configurator->Release();
+			}
+		};
+		struct Callback
+		{
+			friend class Pitaya::Engine::Module<Configurator>;
+		private:
+			static void OnCreate(Configurator* configurator)
+			{
+				configurator->Import();
+			}
+			static void OnInitialize(Configurator*) noexcept
+			{
+
+			}
+			static void OnRelease(Configurator*) noexcept
+			{
+
+			}
+			static void OnDestroy() noexcept
+			{
+
+			}
+			static void OnCreateError(Configurator*) noexcept
+			{
+
+			}
+			static void OnInitializeError(Configurator*) noexcept
+			{
+
+			}
+			static void OnReleaseError(Configurator*) noexcept
+			{
+
+			}
+			static void OnDestroyError() noexcept
+			{
+
 			}
 		};
 

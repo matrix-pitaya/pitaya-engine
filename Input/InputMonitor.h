@@ -25,11 +25,6 @@ namespace Pitaya::Input
 			{
 				PITAYA_DELETE(inputMonitor);
 			}
-		};
-		struct Lifecycle
-		{
-			friend class Pitaya::Engine::Module<InputMonitor>;
-		private:
 			static bool Initialize(InputMonitor* inputMonitor)
 			{
 				return inputMonitor->Initialize();
@@ -37,6 +32,43 @@ namespace Pitaya::Input
 			static void Release(InputMonitor* inputMonitor)
 			{
 				inputMonitor->Release();
+			}
+		};
+		struct Callback
+		{
+			friend class Pitaya::Engine::Module<InputMonitor>;
+		private:
+			static void OnCreate(InputMonitor*) noexcept
+			{
+
+			}
+			static void OnInitialize(InputMonitor*) noexcept
+			{
+
+			}
+			static void OnRelease(InputMonitor*) noexcept
+			{
+
+			}
+			static void OnDestroy() noexcept
+			{
+
+			}
+			static void OnCreateError(InputMonitor*) noexcept
+			{
+
+			}
+			static void OnInitializeError(InputMonitor*) noexcept
+			{
+
+			}
+			static void OnReleaseError(InputMonitor*) noexcept
+			{
+
+			}
+			static void OnDestroyError() noexcept
+			{
+
 			}
 		};
 

@@ -2,6 +2,7 @@
 
 #include<Core/Allocate/Allocate.h>
 #include<Core/Thread/Thread.h>
+#include<Context/Common/Module.h>
 #include<Log/Common/FuncTable.h>
 #include<Thread/Common/ThreadType.h>
 
@@ -30,11 +31,6 @@ namespace Pitaya::Thread
 			{
 				PITAYA_DELETE(threadTracker);
 			}
-		};
-		struct Lifecycle
-		{
-			friend class Pitaya::Engine::Module<ThreadTracker>;
-		private:
 			static bool Initialize(ThreadTracker* threadTracker)
 			{
 				return threadTracker->Initialize();
@@ -42,6 +38,43 @@ namespace Pitaya::Thread
 			static void Release(ThreadTracker* threadTracker)
 			{
 				threadTracker->Release();
+			}
+		};
+		struct Callback
+		{
+			friend class Pitaya::Engine::Module<ThreadTracker>;
+		private:
+			static void OnCreate(ThreadTracker*) noexcept
+			{
+
+			}
+			static void OnInitialize(ThreadTracker*) noexcept
+			{
+
+			}
+			static void OnRelease(ThreadTracker*) noexcept
+			{
+
+			}
+			static void OnDestroy() noexcept
+			{
+
+			}
+			static void OnCreateError(ThreadTracker*) noexcept
+			{
+
+			}
+			static void OnInitializeError(ThreadTracker*) noexcept
+			{
+
+			}
+			static void OnReleaseError(ThreadTracker*) noexcept
+			{
+
+			}
+			static void OnDestroyError() noexcept
+			{
+
 			}
 		};
 

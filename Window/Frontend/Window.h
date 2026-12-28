@@ -28,11 +28,6 @@ namespace Pitaya::Window
 			{
 				PITAYA_DELETE(renderer);
 			}
-		};
-		struct Lifecycle
-		{
-			friend class Pitaya::Engine::Module<Window>;
-		private:
 			static bool Initialize(Window* window, int width, int height, const char* title)
 			{
 				return window->Initialize(width, height, title);
@@ -40,6 +35,43 @@ namespace Pitaya::Window
 			static void Release(Window* window)
 			{
 				window->Release();
+			}
+		};
+		struct Callback
+		{
+			friend class Pitaya::Engine::Module<Window>;
+		private:
+			static void OnCreate(Window*) noexcept
+			{
+
+			}
+			static void OnInitialize(Window*) noexcept
+			{
+
+			}
+			static void OnRelease(Window*) noexcept
+			{
+
+			}
+			static void OnDestroy() noexcept
+			{
+
+			}
+			static void OnCreateError(Window*) noexcept
+			{
+
+			}
+			static void OnInitializeError(Window*) noexcept
+			{
+
+			}
+			static void OnReleaseError(Window*) noexcept
+			{
+
+			}
+			static void OnDestroyError() noexcept
+			{
+
 			}
 		};
 

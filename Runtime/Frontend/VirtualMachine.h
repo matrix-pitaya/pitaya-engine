@@ -41,11 +41,6 @@ namespace Pitaya::Runtime
 			{
 				PITAYA_DELETE(virtualMachine);
 			}
-		};
-		struct Lifecycle
-		{
-			friend class Pitaya::Engine::Module<VirtualMachine>;
-		private:
 			static bool Initialize(VirtualMachine* virtualMachine)
 			{
 				return virtualMachine->Initialize();
@@ -55,9 +50,46 @@ namespace Pitaya::Runtime
 				virtualMachine->Release();
 			}
 		};
+		struct Callback
+		{
+			friend class Pitaya::Engine::Module<VirtualMachine>;
+		private:
+			static void OnCreate(VirtualMachine*) noexcept
+			{
+
+			}
+			static void OnInitialize(VirtualMachine*) noexcept
+			{
+
+			}
+			static void OnRelease(VirtualMachine*) noexcept
+			{
+
+			}
+			static void OnDestroy() noexcept
+			{
+
+			}
+			static void OnCreateError(VirtualMachine*) noexcept
+			{
+
+			}
+			static void OnInitializeError(VirtualMachine*) noexcept
+			{
+
+			}
+			static void OnReleaseError(VirtualMachine*) noexcept
+			{
+
+			}
+			static void OnDestroyError() noexcept
+			{
+
+			}
+		};
 
 	public:
-		enum class Callback : uint8_t
+		enum class ScriptCallback : uint8_t
 		{
 			Awake,
 			OnEnable,
@@ -80,7 +112,7 @@ namespace Pitaya::Runtime
 		};
 		struct ScriptType
 		{
-			static_assert(static_cast<uint32_t>(Callback::Invalid) <= 32);
+			static_assert(static_cast<uint32_t>(ScriptCallback::Invalid) <= 32);
 
 			eastl::string_view Name;
 			uint32_t BackendIndex = UINT32_MAX;
@@ -90,10 +122,10 @@ namespace Pitaya::Runtime
 			{
 				return BackendIndex != UINT32_MAX;
 			}
-			inline bool HasCallback(Callback callback) const noexcept
+			inline bool HasCallback(ScriptCallback callback) const noexcept
 			{
 				const auto index = static_cast<uint32_t>(callback);
-				return index < static_cast<uint32_t>(Callback::Invalid) && (CallbackMask & (1u << index)) != 0;
+				return index < static_cast<uint32_t>(ScriptCallback::Invalid) && (CallbackMask & (1u << index)) != 0;
 			}
 		};
 
@@ -109,7 +141,7 @@ namespace Pitaya::Runtime
 				bool Enabled = false;
 				bool Started = false;
 
-				inline bool InvokeLifecycle(VirtualMachine* virtualMachine, Callback callback) const
+				inline bool InvokeLifecycle(VirtualMachine* virtualMachine, ScriptCallback callback) const
 				{
 					if (!Type->HasCallback(callback))
 						return true;
@@ -151,7 +183,7 @@ namespace Pitaya::Runtime
 				if (scene)
 					SynchronizeInstances(virtualMachine, scene);
 			}
-			inline void Invoke(VirtualMachine* virtualMachine, Callback callback) const
+			inline void Invoke(VirtualMachine* virtualMachine, ScriptCallback callback) const
 			{
 				if (!active || instances.empty())
 					return;
@@ -182,7 +214,7 @@ namespace Pitaya::Runtime
 					return;
 
 				instance.Enabled = false;
-				instance.InvokeLifecycle(virtualMachine, Callback::OnDisable);
+				instance.InvokeLifecycle(virtualMachine, ScriptCallback::OnDisable);
 			}
 			inline void DestroyInstance(VirtualMachine* virtualMachine, Instance& instance) noexcept
 			{
@@ -190,7 +222,7 @@ namespace Pitaya::Runtime
 					return;
 
 				DisableInstance(virtualMachine, instance);
-				instance.InvokeLifecycle(virtualMachine, Callback::OnDestroy);
+				instance.InvokeLifecycle(virtualMachine, ScriptCallback::OnDestroy);
 				virtualMachine->DestroyScriptInstanceInContext(instance.Handle);
 				instance.Handle = 0;
 				instance.Started = false;
@@ -263,7 +295,7 @@ namespace Pitaya::Runtime
 								continue;
 
 							created.Handle = virtualMachine->CreateScriptInstanceInContext(created.Type, EntityHandle{ sceneVersion, entity });
-							if (created.Handle && !created.InvokeLifecycle(virtualMachine, Callback::Awake))
+							if (created.Handle && !created.InvokeLifecycle(virtualMachine, ScriptCallback::Awake))
 								DestroyInstance(virtualMachine, created);
 						}
 						else if (match != group.begin() + i)
@@ -276,7 +308,7 @@ namespace Pitaya::Runtime
 							continue;
 
 						instance.Enabled = true;
-						if (!instance.InvokeLifecycle(virtualMachine, Callback::OnEnable))
+						if (!instance.InvokeLifecycle(virtualMachine, ScriptCallback::OnEnable))
 							DestroyInstance(virtualMachine, instance);
 					}
 				}
@@ -290,7 +322,7 @@ namespace Pitaya::Runtime
 							continue;
 
 						instance.Started = true;
-						if (!instance.InvokeLifecycle(virtualMachine, Callback::Start))
+						if (!instance.InvokeLifecycle(virtualMachine, ScriptCallback::Start))
 							DestroyInstance(virtualMachine, instance);
 					}
 				}
@@ -490,7 +522,7 @@ namespace Pitaya::Runtime
 		{
 			scriptSession.Synchronize(this);
 		}
-		inline void InvokeFrameCallback(Pitaya::Core::PassKey<Pitaya::Engine::Engine>, Callback callback)
+		inline void InvokeFrameCallback(Pitaya::Core::PassKey<Pitaya::Engine::Engine>, ScriptCallback callback)
 		{
 			scriptSession.Invoke(this, callback);
 		}
@@ -504,7 +536,7 @@ namespace Pitaya::Runtime
 		void ResolveScriptTypeInContext(ScriptType* type);
 		uint32_t CreateScriptInstanceInContext(const ScriptType* type, EntityHandle owner);
 		void DestroyScriptInstanceInContext(uint32_t handle) noexcept;
-		bool InvokeScriptInstanceInContext(const ScriptType* type, uint32_t handle, Callback callback);
+		bool InvokeScriptInstanceInContext(const ScriptType* type, uint32_t handle, ScriptCallback callback);
 
 	private:
 		Pitaya::Core::Storage<sizeof(void*)> backendStorage;

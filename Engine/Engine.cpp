@@ -672,7 +672,7 @@ void Pitaya::Engine::Engine::BeginFrame()
 
         this->modules.VirtualMachine->InvokeFrameCallback(
             Pitaya::Core::PassKey<Pitaya::Engine::Engine>(),
-            Pitaya::Runtime::VirtualMachine::Callback::BeginFrame);
+            Pitaya::Runtime::VirtualMachine::ScriptCallback::BeginFrame);
     }
 }
 void Pitaya::Engine::Engine::FixedUpdate()
@@ -738,7 +738,7 @@ void Pitaya::Engine::Engine::FixedUpdate()
         for (uint32_t step = 0; step < scheduledSteps; ++step)
         {
             this->modules.VirtualMachine->InvokeFrameCallback(Pitaya::Core::PassKey<Pitaya::Engine::Engine>(),
-                Pitaya::Runtime::VirtualMachine::Callback::FixedUpdate);
+                Pitaya::Runtime::VirtualMachine::ScriptCallback::FixedUpdate);
         }
     }
 }
@@ -749,7 +749,7 @@ void Pitaya::Engine::Engine::Update()
 
     if (INVOKE_SHOULDRUNGAMEPLAY_HOOK)
         this->modules.VirtualMachine->InvokeFrameCallback(Pitaya::Core::PassKey<Pitaya::Engine::Engine>(),
-            Pitaya::Runtime::VirtualMachine::Callback::Update);
+            Pitaya::Runtime::VirtualMachine::ScriptCallback::Update);
 }
 void Pitaya::Engine::Engine::LateUpdate()
 {
@@ -787,7 +787,7 @@ void Pitaya::Engine::Engine::LateUpdate()
 	// invoke late-update
     if (INVOKE_SHOULDRUNGAMEPLAY_HOOK)
         this->modules.VirtualMachine->InvokeFrameCallback(Pitaya::Core::PassKey<Pitaya::Engine::Engine>(),
-            Pitaya::Runtime::VirtualMachine::Callback::LateUpdate);
+            Pitaya::Runtime::VirtualMachine::ScriptCallback::LateUpdate);
 
     this->modules.GameWorld->UpdateHierarchy(Pitaya::Core::PassKey<Pitaya::Engine::Engine>());
 }
@@ -881,7 +881,7 @@ void Pitaya::Engine::Engine::EndFrame()
 	// invoke end-frame
     if (INVOKE_SHOULDRUNGAMEPLAY_HOOK)
         this->modules.VirtualMachine->InvokeFrameCallback(Pitaya::Core::PassKey<Pitaya::Engine::Engine>(),
-            Pitaya::Runtime::VirtualMachine::Callback::EndFrame);
+            Pitaya::Runtime::VirtualMachine::ScriptCallback::EndFrame);
 
     this->modules.GameWorld->FlushDestroyQueue(Pitaya::Core::PassKey<Pitaya::Engine::Engine>());
     this->modules.TaskScheduler->TuneThreadPool(Pitaya::Core::PassKey<Pitaya::Engine::Engine>());

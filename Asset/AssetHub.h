@@ -6,6 +6,7 @@
 #include<Core/Container/ThreadSafe/ThreadSafeBidirectionalMap.h>
 #include<Core/Asset/AssetRef.h>
 #include<Core/Utils/Time.h>
+#include<Context/Common/Module.h>
 
 #include<Serialize/Serializable.h>
 #include<Asset/Common/FuncTable.h>
@@ -54,11 +55,6 @@ namespace Pitaya::Asset
             {
                 PITAYA_DELETE(assetHub);
             }
-        };
-        struct Lifecycle
-        {
-            friend class Pitaya::Engine::Module<AssetHub>;
-        private:
             static bool Initialize(AssetHub* assetHub)
             {
                 return assetHub->Initialize();
@@ -66,6 +62,43 @@ namespace Pitaya::Asset
             static void Release(AssetHub* assetHub)
             {
                 assetHub->Release();
+            }
+        };
+        struct Callback
+        {
+            friend class Pitaya::Engine::Module<AssetHub>;
+        private:
+            static void OnCreate(AssetHub*) noexcept
+            {
+
+            }
+            static void OnInitialize(AssetHub*) noexcept
+            {
+
+            }
+            static void OnRelease(AssetHub*) noexcept
+            {
+
+            }
+            static void OnDestroy() noexcept
+            {
+
+            }
+            static void OnCreateError(AssetHub*) noexcept
+            {
+
+            }
+            static void OnInitializeError(AssetHub* assetHub) noexcept
+            {
+                assetHub->Release();
+            }
+            static void OnReleaseError(AssetHub*) noexcept
+            {
+
+            }
+            static void OnDestroyError() noexcept
+            {
+
             }
         };
 

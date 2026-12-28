@@ -35,11 +35,6 @@ namespace Pitaya::Render
             {
                 PITAYA_DELETE(renderPipeline);
             }
-        };
-        struct Lifecycle
-        {
-            friend class Pitaya::Engine::Module<RenderPipeline>;
-        private:
             static bool Initialize(RenderPipeline* renderPipeline)
             {
                 return renderPipeline->Initialize();
@@ -47,6 +42,43 @@ namespace Pitaya::Render
             static void Release(RenderPipeline* renderPipeline)
             {
                 renderPipeline->Release();
+            }
+        };
+        struct Callback
+        {
+            friend class Pitaya::Engine::Module<RenderPipeline>;
+        private:
+            static void OnCreate(RenderPipeline*) noexcept
+            {
+
+            }
+            static void OnInitialize(RenderPipeline*) noexcept
+            {
+
+            }
+            static void OnRelease(RenderPipeline*) noexcept
+            {
+
+            }
+            static void OnDestroy() noexcept
+            {
+
+            }
+            static void OnCreateError(RenderPipeline*) noexcept
+            {
+
+            }
+            static void OnInitializeError(RenderPipeline*) noexcept
+            {
+
+            }
+            static void OnReleaseError(RenderPipeline*) noexcept
+            {
+
+            }
+            static void OnDestroyError() noexcept
+            {
+
             }
         };
 

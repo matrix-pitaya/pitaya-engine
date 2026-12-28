@@ -37,11 +37,6 @@ namespace Pitaya::Log
 			{
 				PITAYA_DELETE(logger);
 			}
-		};
-		struct Lifecycle
-		{
-			friend class Pitaya::Engine::Module<Logger>;
-		private:
 			static bool Initialize(Logger* logger)
 			{
 				return logger->Initialize();
@@ -49,6 +44,43 @@ namespace Pitaya::Log
 			static void Release(Logger* logger)
 			{
 				logger->Release();
+			}
+		};
+		struct Callback
+		{
+			friend class Pitaya::Engine::Module<Logger>;
+		private:
+			static void OnCreate(Logger*) noexcept
+			{
+
+			}
+			static void OnInitialize(Logger*) noexcept
+			{
+
+			}
+			static void OnRelease(Logger*) noexcept
+			{
+
+			}
+			static void OnDestroy() noexcept
+			{
+
+			}
+			static void OnCreateError(Logger*) noexcept
+			{
+
+			}
+			static void OnInitializeError(Logger*) noexcept
+			{
+
+			}
+			static void OnReleaseError(Logger*) noexcept
+			{
+
+			}
+			static void OnDestroyError() noexcept
+			{
+
 			}
 		};
 

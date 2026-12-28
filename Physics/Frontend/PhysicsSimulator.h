@@ -51,11 +51,6 @@ namespace Pitaya::Physics
             {
                 PITAYA_DELETE(physicsSimulator);
             }
-        };
-        struct Lifecycle
-        {
-            friend class Pitaya::Engine::Module<PhysicsSimulator>;
-        private:
             static bool Initialize(PhysicsSimulator* physicsSimulator)
             {
                 return physicsSimulator->Initialize();
@@ -63,6 +58,43 @@ namespace Pitaya::Physics
             static void Release(PhysicsSimulator* physicsSimulator)
             {
                 physicsSimulator->Release();
+            }
+        };
+        struct Callback
+        {
+            friend class Pitaya::Engine::Module<PhysicsSimulator>;
+        private:
+            static void OnCreate(PhysicsSimulator*) noexcept
+            {
+
+            }
+            static void OnInitialize(PhysicsSimulator*) noexcept
+            {
+
+            }
+            static void OnRelease(PhysicsSimulator*) noexcept
+            {
+
+            }
+            static void OnDestroy() noexcept
+            {
+
+            }
+            static void OnCreateError(PhysicsSimulator*) noexcept
+            {
+
+            }
+            static void OnInitializeError(PhysicsSimulator*) noexcept
+            {
+
+            }
+            static void OnReleaseError(PhysicsSimulator*) noexcept
+            {
+
+            }
+            static void OnDestroyError() noexcept
+            {
+
             }
         };
 

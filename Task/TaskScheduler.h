@@ -34,11 +34,6 @@ namespace Pitaya::Task
 			{
 				PITAYA_DELETE(taskScheduler);
 			}
-		};
-		struct Lifecycle
-		{
-			friend class Pitaya::Engine::Module<TaskScheduler>;
-		private:
 			static bool Initialize(TaskScheduler* taskScheduler)
 			{
 				return taskScheduler->Initialize();
@@ -46,6 +41,43 @@ namespace Pitaya::Task
 			static void Release(TaskScheduler* taskScheduler)
 			{
 				taskScheduler->Release();
+			}
+		};
+		struct Callback
+		{
+			friend class Pitaya::Engine::Module<TaskScheduler>;
+		private:
+			static void OnCreate(TaskScheduler*) noexcept
+			{
+
+			}
+			static void OnInitialize(TaskScheduler*) noexcept
+			{
+
+			}
+			static void OnRelease(TaskScheduler*) noexcept
+			{
+
+			}
+			static void OnDestroy() noexcept
+			{
+
+			}
+			static void OnCreateError(TaskScheduler*) noexcept
+			{
+
+			}
+			static void OnInitializeError(TaskScheduler* taskScheduler) noexcept
+			{
+				taskScheduler->Release();
+			}
+			static void OnReleaseError(TaskScheduler*) noexcept
+			{
+
+			}
+			static void OnDestroyError() noexcept
+			{
+
 			}
 		};
 

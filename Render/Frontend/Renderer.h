@@ -7,6 +7,7 @@
 #include<Core/Utils/Console.h>
 #include<Core/Utils/System.h>
 #include<Core/Utils/Check.h>
+#include<Context/Common/Module.h>
 
 #include<Hook/def.h>
 
@@ -90,11 +91,6 @@ namespace Pitaya::Render
             {
                 PITAYA_DELETE(renderer);
             }
-        };
-        struct Lifecycle
-        {
-            friend class Pitaya::Engine::Module<Renderer>;
-        private:
             static bool Initialize(Renderer* renderer, void* nativeWindow)
             {
                 return renderer->Initialize(nativeWindow);
@@ -102,6 +98,43 @@ namespace Pitaya::Render
             static void Release(Renderer* renderer)
             {
                 renderer->Release();
+            }
+        };
+        struct Callback
+        {
+            friend class Pitaya::Engine::Module<Renderer>;
+        private:
+            static void OnCreate(Renderer*) noexcept
+            {
+
+            }
+            static void OnInitialize(Renderer*) noexcept
+            {
+
+            }
+            static void OnRelease(Renderer*) noexcept
+            {
+
+            }
+            static void OnDestroy() noexcept
+            {
+
+            }
+            static void OnCreateError(Renderer*) noexcept
+            {
+
+            }
+            static void OnInitializeError(Renderer*) noexcept
+            {
+
+            }
+            static void OnReleaseError(Renderer*) noexcept
+            {
+
+            }
+            static void OnDestroyError() noexcept
+            {
+
             }
         };
 
