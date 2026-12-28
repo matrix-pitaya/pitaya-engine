@@ -54,35 +54,35 @@ namespace Pitaya::Runtime
 		{
 			friend class Pitaya::Engine::Module<VirtualMachine>;
 		private:
-			static void OnCreate(VirtualMachine*) noexcept
+			static void OnCreateCompleted(VirtualMachine*) noexcept
 			{
 
 			}
-			static void OnInitialize(VirtualMachine*) noexcept
+			static void OnInitializeCompleted(VirtualMachine*) noexcept
 			{
 
 			}
-			static void OnRelease(VirtualMachine*) noexcept
+			static void OnReleaseCompleted(VirtualMachine*) noexcept
 			{
 
 			}
-			static void OnDestroy() noexcept
+			static void OnDestroyCompleted() noexcept
 			{
 
 			}
-			static void OnCreateError(VirtualMachine*) noexcept
+			static void OnCreateFailed(VirtualMachine*) noexcept
 			{
 
 			}
-			static void OnInitializeError(VirtualMachine*) noexcept
+			static void OnInitializeFailed(VirtualMachine*) noexcept
 			{
 
 			}
-			static void OnReleaseError(VirtualMachine*) noexcept
+			static void OnReleaseFailed(VirtualMachine*) noexcept
 			{
 
 			}
-			static void OnDestroyError() noexcept
+			static void OnDestroyFailed() noexcept
 			{
 
 			}

@@ -38,35 +38,35 @@ namespace Pitaya::Input
 		{
 			friend class Pitaya::Engine::Module<InputMonitor>;
 		private:
-			static void OnCreate(InputMonitor*) noexcept
+			static void OnCreateCompleted(InputMonitor*) noexcept
 			{
 
 			}
-			static void OnInitialize(InputMonitor*) noexcept
+			static void OnInitializeCompleted(InputMonitor*) noexcept
 			{
 
 			}
-			static void OnRelease(InputMonitor*) noexcept
+			static void OnReleaseCompleted(InputMonitor*) noexcept
 			{
 
 			}
-			static void OnDestroy() noexcept
+			static void OnDestroyCompleted() noexcept
 			{
 
 			}
-			static void OnCreateError(InputMonitor*) noexcept
+			static void OnCreateFailed(InputMonitor*) noexcept
 			{
 
 			}
-			static void OnInitializeError(InputMonitor*) noexcept
+			static void OnInitializeFailed(InputMonitor*) noexcept
 			{
 
 			}
-			static void OnReleaseError(InputMonitor*) noexcept
+			static void OnReleaseFailed(InputMonitor*) noexcept
 			{
 
 			}
-			static void OnDestroyError() noexcept
+			static void OnDestroyFailed() noexcept
 			{
 
 			}

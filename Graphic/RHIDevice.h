@@ -53,35 +53,35 @@ namespace Pitaya::Graphic
         {
             friend class Pitaya::Engine::Module<RHIDevice>;
         private:
-            static void OnCreate(RHIDevice*) noexcept
+            static void OnCreateCompleted(RHIDevice*) noexcept
             {
 
             }
-            static void OnInitialize(RHIDevice*) noexcept
+            static void OnInitializeCompleted(RHIDevice*) noexcept
             {
 
             }
-            static void OnRelease(RHIDevice*) noexcept
+            static void OnReleaseCompleted(RHIDevice*) noexcept
             {
 
             }
-            static void OnDestroy() noexcept
+            static void OnDestroyCompleted() noexcept
             {
 
             }
-            static void OnCreateError(RHIDevice*) noexcept
+            static void OnCreateFailed(RHIDevice*) noexcept
             {
 
             }
-            static void OnInitializeError(RHIDevice*) noexcept
+            static void OnInitializeFailed(RHIDevice*) noexcept
             {
 
             }
-            static void OnReleaseError(RHIDevice*) noexcept
+            static void OnReleaseFailed(RHIDevice*) noexcept
             {
 
             }
-            static void OnDestroyError() noexcept
+            static void OnDestroyFailed() noexcept
             {
 
             }

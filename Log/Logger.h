@@ -50,35 +50,35 @@ namespace Pitaya::Log
 		{
 			friend class Pitaya::Engine::Module<Logger>;
 		private:
-			static void OnCreate(Logger*) noexcept
+			static void OnCreateCompleted(Logger*) noexcept
 			{
 
 			}
-			static void OnInitialize(Logger*) noexcept
+			static void OnInitializeCompleted(Logger*) noexcept
 			{
 
 			}
-			static void OnRelease(Logger*) noexcept
+			static void OnReleaseCompleted(Logger*) noexcept
 			{
 
 			}
-			static void OnDestroy() noexcept
+			static void OnDestroyCompleted() noexcept
 			{
 
 			}
-			static void OnCreateError(Logger*) noexcept
+			static void OnCreateFailed(Logger*) noexcept
 			{
 
 			}
-			static void OnInitializeError(Logger*) noexcept
+			static void OnInitializeFailed(Logger*) noexcept
 			{
 
 			}
-			static void OnReleaseError(Logger*) noexcept
+			static void OnReleaseFailed(Logger*) noexcept
 			{
 
 			}
-			static void OnDestroyError() noexcept
+			static void OnDestroyFailed() noexcept
 			{
 
 			}

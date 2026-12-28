@@ -26,14 +26,14 @@
  *         {
  *             friend class Pitaya::Engine::Module<Example>;
  *         private:
- *             static void OnCreate(Example* kernel);
- *             static void OnInitialize(Example* kernel);
- *             static void OnRelease(Example* kernel);
- *             static void OnDestroy();
- *             static void OnCreateError(Example* kernel) noexcept;
- *             static void OnInitializeError(Example* kernel) noexcept;
- *             static void OnReleaseError(Example* kernel) noexcept;
- *             static void OnDestroyError() noexcept;
+ *             static void OnCreateCompleted(Example* kernel);
+ *             static void OnInitializeCompleted(Example* kernel);
+ *             static void OnReleaseCompleted(Example* kernel);
+ *             static void OnDestroyCompleted();
+ *             static void OnCreateFailed(Example* kernel) noexcept;
+ *             static void OnInitializeFailed(Example* kernel) noexcept;
+ *             static void OnReleaseFailed(Example* kernel) noexcept;
+ *             static void OnDestroyFailed() noexcept;
  *         };
  *     };
  *
@@ -45,27 +45,26 @@
  * Extra arguments from Engine go to the matching Factory function after the
  * kernel pointer, or directly to Create. Callbacks receive no extra arguments.
  *
- * Module calls the matching success callback after the factory operation
- * succeeds and before committing the new state. For example, Configurator
- * imports its settings in OnCreate. A call skipped by a state check invokes
- * neither the factory nor a callback.
+ * Module calls On<Operation>Completed after the factory succeeds and before
+ * it commits the new state. For example, Configurator imports its settings
+ * in OnCreateCompleted. A state check that skips the operation also skips
+ * both callbacks.
  *
  * Failure handling
  *
- * A null Create result, a false Initialize result, or an exception from a
- * factory operation or its success callback triggers the matching error
- * callback once. Error callbacks must not throw. Exceptions propagate to
- * the caller after the error callback runs.
+ * Module calls On<Operation>Failed once if Create returns nullptr, Initialize
+ * returns false, or the factory or its Completed callback throws. Failed
+ * callbacks must not throw. The original exception continues to the caller.
  *
- * OnCreateError receives nullptr if creation failed before returning a kernel.
- * If OnCreate throws, Module retains the kernel in Created for later Destroy.
- * Use OnInitializeError to release partially acquired resources. Module returns
- * to Created, so normal Release will skip this kernel. See TaskScheduler for
- * how to stop workers that started before a later registration failed.
- * OnReleaseError leaves the module Released so that Destroy can still run.
- * Module clears its pointer before Factory::Destroy. Both destroy callbacks
- * take no arguments because the kernel may already be gone. The final state
- * is Empty even if destruction fails.
+ * OnCreateFailed receives nullptr if the factory did not return a kernel.
+ * If OnCreateCompleted throws, Module keeps the kernel in Created for Destroy.
+ * Use OnInitializeFailed to release partially acquired resources. Module
+ * returns to Created, so Release skips this kernel. For example, TaskScheduler
+ * stops workers that started before a later registration failed.
+ * After OnReleaseFailed, Module enters Released so Destroy can still run.
+ * Module clears its pointer before Factory::Destroy. OnDestroyCompleted and
+ * OnDestroyFailed take no arguments because the kernel may already be gone.
+ * The final state is Empty even if destruction fails.
  */
 
 #include<eastl/finally.h>
@@ -135,8 +134,8 @@ namespace Pitaya::Engine
 			state = State::Creating;
 			auto OnError = eastl::make_finally([this]() noexcept
 			{
-				T::Callback::OnCreateError(kernel);
-				// OnCreate may throw after allocation. Keep the kernel available for Destroy.
+				T::Callback::OnCreateFailed(kernel);
+				// Keep the kernel for Destroy if OnCreateCompleted throws.
 				state = kernel ? State::Created : State::Empty;
 			});
 
@@ -144,7 +143,7 @@ namespace Pitaya::Engine
 			if (!kernel)
 				return false;
 
-			T::Callback::OnCreate(kernel);
+			T::Callback::OnCreateCompleted(kernel);
 			OnError.dismiss();
 			state = State::Created;
 			return true;
@@ -158,12 +157,12 @@ namespace Pitaya::Engine
 			state = State::Destroying;
 			auto OnError = eastl::make_finally([this]() noexcept
 			{
-				T::Callback::OnDestroyError();
+				T::Callback::OnDestroyFailed();
 				state = State::Empty;
 			});
 
 			T::Factory::Destroy(std::exchange(kernel, nullptr), std::forward<Args>(args)...);
-			T::Callback::OnDestroy();
+			T::Callback::OnDestroyCompleted();
 			OnError.dismiss();
 			state = State::Empty;
 		}
@@ -176,14 +175,14 @@ namespace Pitaya::Engine
 			state = State::Initializing;
 			auto OnError = eastl::make_finally([this]() noexcept
 			{
-				T::Callback::OnInitializeError(kernel);
+				T::Callback::OnInitializeFailed(kernel);
 				state = State::Created;
 			});
 
 			if (!T::Factory::Initialize(kernel, std::forward<Args>(args)...))
 				return false;
 
-			T::Callback::OnInitialize(kernel);
+			T::Callback::OnInitializeCompleted(kernel);
 			OnError.dismiss();
 			state = State::Initialized;
 			return true;
@@ -197,12 +196,12 @@ namespace Pitaya::Engine
 			state = State::Releasing;
 			auto OnError = eastl::make_finally([this]() noexcept
 			{
-				T::Callback::OnReleaseError(kernel);
+				T::Callback::OnReleaseFailed(kernel);
 				state = State::Released;
 			});
 
 			T::Factory::Release(kernel, std::forward<Args>(args)...);
-			T::Callback::OnRelease(kernel);
+			T::Callback::OnReleaseCompleted(kernel);
 			OnError.dismiss();
 			state = State::Released;
 		}

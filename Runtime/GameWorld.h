@@ -37,35 +37,35 @@ namespace Pitaya::Runtime
 		{
 			friend class Pitaya::Engine::Module<GameWorld>;
 		private:
-			static void OnCreate(GameWorld*) noexcept
+			static void OnCreateCompleted(GameWorld*) noexcept
 			{
 
 			}
-			static void OnInitialize(GameWorld*) noexcept
+			static void OnInitializeCompleted(GameWorld*) noexcept
 			{
 
 			}
-			static void OnRelease(GameWorld*) noexcept
+			static void OnReleaseCompleted(GameWorld*) noexcept
 			{
 
 			}
-			static void OnDestroy() noexcept
+			static void OnDestroyCompleted() noexcept
 			{
 
 			}
-			static void OnCreateError(GameWorld*) noexcept
+			static void OnCreateFailed(GameWorld*) noexcept
 			{
 
 			}
-			static void OnInitializeError(GameWorld* gameWorld) noexcept
+			static void OnInitializeFailed(GameWorld* gameWorld) noexcept
 			{
 				gameWorld->Release();
 			}
-			static void OnReleaseError(GameWorld*) noexcept
+			static void OnReleaseFailed(GameWorld*) noexcept
 			{
 
 			}
-			static void OnDestroyError() noexcept
+			static void OnDestroyFailed() noexcept
 			{
 
 			}

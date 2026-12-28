@@ -104,35 +104,35 @@ namespace Pitaya::Render
         {
             friend class Pitaya::Engine::Module<Renderer>;
         private:
-            static void OnCreate(Renderer*) noexcept
+            static void OnCreateCompleted(Renderer*) noexcept
             {
 
             }
-            static void OnInitialize(Renderer*) noexcept
+            static void OnInitializeCompleted(Renderer*) noexcept
             {
 
             }
-            static void OnRelease(Renderer*) noexcept
+            static void OnReleaseCompleted(Renderer*) noexcept
             {
 
             }
-            static void OnDestroy() noexcept
+            static void OnDestroyCompleted() noexcept
             {
 
             }
-            static void OnCreateError(Renderer*) noexcept
+            static void OnCreateFailed(Renderer*) noexcept
             {
 
             }
-            static void OnInitializeError(Renderer*) noexcept
+            static void OnInitializeFailed(Renderer*) noexcept
             {
 
             }
-            static void OnReleaseError(Renderer*) noexcept
+            static void OnReleaseFailed(Renderer*) noexcept
             {
 
             }
-            static void OnDestroyError() noexcept
+            static void OnDestroyFailed() noexcept
             {
 
             }

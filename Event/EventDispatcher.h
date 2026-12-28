@@ -41,35 +41,35 @@ namespace Pitaya::Event
 		{
 			friend class Pitaya::Engine::Module<EventDispatcher>;
 		private:
-			static void OnCreate(EventDispatcher*) noexcept
+			static void OnCreateCompleted(EventDispatcher*) noexcept
 			{
 
 			}
-			static void OnInitialize(EventDispatcher*) noexcept
+			static void OnInitializeCompleted(EventDispatcher*) noexcept
 			{
 
 			}
-			static void OnRelease(EventDispatcher*) noexcept
+			static void OnReleaseCompleted(EventDispatcher*) noexcept
 			{
 
 			}
-			static void OnDestroy() noexcept
+			static void OnDestroyCompleted() noexcept
 			{
 
 			}
-			static void OnCreateError(EventDispatcher*) noexcept
+			static void OnCreateFailed(EventDispatcher*) noexcept
 			{
 
 			}
-			static void OnInitializeError(EventDispatcher*) noexcept
+			static void OnInitializeFailed(EventDispatcher*) noexcept
 			{
 
 			}
-			static void OnReleaseError(EventDispatcher*) noexcept
+			static void OnReleaseFailed(EventDispatcher*) noexcept
 			{
 
 			}
-			static void OnDestroyError() noexcept
+			static void OnDestroyFailed() noexcept
 			{
 
 			}

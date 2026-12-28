@@ -64,35 +64,35 @@ namespace Pitaya::Physics
         {
             friend class Pitaya::Engine::Module<PhysicsSimulator>;
         private:
-            static void OnCreate(PhysicsSimulator*) noexcept
+            static void OnCreateCompleted(PhysicsSimulator*) noexcept
             {
 
             }
-            static void OnInitialize(PhysicsSimulator*) noexcept
+            static void OnInitializeCompleted(PhysicsSimulator*) noexcept
             {
 
             }
-            static void OnRelease(PhysicsSimulator*) noexcept
+            static void OnReleaseCompleted(PhysicsSimulator*) noexcept
             {
 
             }
-            static void OnDestroy() noexcept
+            static void OnDestroyCompleted() noexcept
             {
 
             }
-            static void OnCreateError(PhysicsSimulator*) noexcept
+            static void OnCreateFailed(PhysicsSimulator*) noexcept
             {
 
             }
-            static void OnInitializeError(PhysicsSimulator*) noexcept
+            static void OnInitializeFailed(PhysicsSimulator*) noexcept
             {
 
             }
-            static void OnReleaseError(PhysicsSimulator*) noexcept
+            static void OnReleaseFailed(PhysicsSimulator*) noexcept
             {
 
             }
-            static void OnDestroyError() noexcept
+            static void OnDestroyFailed() noexcept
             {
 
             }

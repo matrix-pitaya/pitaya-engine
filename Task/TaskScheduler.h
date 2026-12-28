@@ -47,35 +47,35 @@ namespace Pitaya::Task
 		{
 			friend class Pitaya::Engine::Module<TaskScheduler>;
 		private:
-			static void OnCreate(TaskScheduler*) noexcept
+			static void OnCreateCompleted(TaskScheduler*) noexcept
 			{
 
 			}
-			static void OnInitialize(TaskScheduler*) noexcept
+			static void OnInitializeCompleted(TaskScheduler*) noexcept
 			{
 
 			}
-			static void OnRelease(TaskScheduler*) noexcept
+			static void OnReleaseCompleted(TaskScheduler*) noexcept
 			{
 
 			}
-			static void OnDestroy() noexcept
+			static void OnDestroyCompleted() noexcept
 			{
 
 			}
-			static void OnCreateError(TaskScheduler*) noexcept
+			static void OnCreateFailed(TaskScheduler*) noexcept
 			{
 
 			}
-			static void OnInitializeError(TaskScheduler* taskScheduler) noexcept
+			static void OnInitializeFailed(TaskScheduler* taskScheduler) noexcept
 			{
 				taskScheduler->Release();
 			}
-			static void OnReleaseError(TaskScheduler*) noexcept
+			static void OnReleaseFailed(TaskScheduler*) noexcept
 			{
 
 			}
-			static void OnDestroyError() noexcept
+			static void OnDestroyFailed() noexcept
 			{
 
 			}

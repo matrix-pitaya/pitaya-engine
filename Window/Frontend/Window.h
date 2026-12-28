@@ -41,35 +41,35 @@ namespace Pitaya::Window
 		{
 			friend class Pitaya::Engine::Module<Window>;
 		private:
-			static void OnCreate(Window*) noexcept
+			static void OnCreateCompleted(Window*) noexcept
 			{
 
 			}
-			static void OnInitialize(Window*) noexcept
+			static void OnInitializeCompleted(Window*) noexcept
 			{
 
 			}
-			static void OnRelease(Window*) noexcept
+			static void OnReleaseCompleted(Window*) noexcept
 			{
 
 			}
-			static void OnDestroy() noexcept
+			static void OnDestroyCompleted() noexcept
 			{
 
 			}
-			static void OnCreateError(Window*) noexcept
+			static void OnCreateFailed(Window*) noexcept
 			{
 
 			}
-			static void OnInitializeError(Window*) noexcept
+			static void OnInitializeFailed(Window*) noexcept
 			{
 
 			}
-			static void OnReleaseError(Window*) noexcept
+			static void OnReleaseFailed(Window*) noexcept
 			{
 
 			}
-			static void OnDestroyError() noexcept
+			static void OnDestroyFailed() noexcept
 			{
 
 			}

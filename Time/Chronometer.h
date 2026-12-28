@@ -39,35 +39,35 @@ namespace Pitaya::Time
         {
             friend class Pitaya::Engine::Module<Chronometer>;
         private:
-            static void OnCreate(Chronometer*) noexcept
+            static void OnCreateCompleted(Chronometer*) noexcept
             {
 
             }
-            static void OnInitialize(Chronometer*) noexcept
+            static void OnInitializeCompleted(Chronometer*) noexcept
             {
 
             }
-            static void OnRelease(Chronometer*) noexcept
+            static void OnReleaseCompleted(Chronometer*) noexcept
             {
 
             }
-            static void OnDestroy() noexcept
+            static void OnDestroyCompleted() noexcept
             {
 
             }
-            static void OnCreateError(Chronometer*) noexcept
+            static void OnCreateFailed(Chronometer*) noexcept
             {
 
             }
-            static void OnInitializeError(Chronometer*) noexcept
+            static void OnInitializeFailed(Chronometer*) noexcept
             {
 
             }
-            static void OnReleaseError(Chronometer*) noexcept
+            static void OnReleaseFailed(Chronometer*) noexcept
             {
 
             }
-            static void OnDestroyError() noexcept
+            static void OnDestroyFailed() noexcept
             {
 
             }

@@ -68,35 +68,35 @@ namespace Pitaya::Asset
         {
             friend class Pitaya::Engine::Module<AssetHub>;
         private:
-            static void OnCreate(AssetHub*) noexcept
+            static void OnCreateCompleted(AssetHub*) noexcept
             {
 
             }
-            static void OnInitialize(AssetHub*) noexcept
+            static void OnInitializeCompleted(AssetHub*) noexcept
             {
 
             }
-            static void OnRelease(AssetHub*) noexcept
+            static void OnReleaseCompleted(AssetHub*) noexcept
             {
 
             }
-            static void OnDestroy() noexcept
+            static void OnDestroyCompleted() noexcept
             {
 
             }
-            static void OnCreateError(AssetHub*) noexcept
+            static void OnCreateFailed(AssetHub*) noexcept
             {
 
             }
-            static void OnInitializeError(AssetHub* assetHub) noexcept
+            static void OnInitializeFailed(AssetHub* assetHub) noexcept
             {
                 assetHub->Release();
             }
-            static void OnReleaseError(AssetHub*) noexcept
+            static void OnReleaseFailed(AssetHub*) noexcept
             {
 
             }
-            static void OnDestroyError() noexcept
+            static void OnDestroyFailed() noexcept
             {
 
             }

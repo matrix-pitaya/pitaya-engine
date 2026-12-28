@@ -44,35 +44,35 @@ namespace Pitaya::Thread
 		{
 			friend class Pitaya::Engine::Module<ThreadTracker>;
 		private:
-			static void OnCreate(ThreadTracker*) noexcept
+			static void OnCreateCompleted(ThreadTracker*) noexcept
 			{
 
 			}
-			static void OnInitialize(ThreadTracker*) noexcept
+			static void OnInitializeCompleted(ThreadTracker*) noexcept
 			{
 
 			}
-			static void OnRelease(ThreadTracker*) noexcept
+			static void OnReleaseCompleted(ThreadTracker*) noexcept
 			{
 
 			}
-			static void OnDestroy() noexcept
+			static void OnDestroyCompleted() noexcept
 			{
 
 			}
-			static void OnCreateError(ThreadTracker*) noexcept
+			static void OnCreateFailed(ThreadTracker*) noexcept
 			{
 
 			}
-			static void OnInitializeError(ThreadTracker*) noexcept
+			static void OnInitializeFailed(ThreadTracker*) noexcept
 			{
 
 			}
-			static void OnReleaseError(ThreadTracker*) noexcept
+			static void OnReleaseFailed(ThreadTracker*) noexcept
 			{
 
 			}
-			static void OnDestroyError() noexcept
+			static void OnDestroyFailed() noexcept
 			{
 
 			}

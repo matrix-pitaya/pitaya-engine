@@ -45,35 +45,35 @@ namespace Pitaya::Config
 		{
 			friend class Pitaya::Engine::Module<Configurator>;
 		private:
-			static void OnCreate(Configurator* configurator)
+			static void OnCreateCompleted(Configurator* configurator)
 			{
 				configurator->Import();
 			}
-			static void OnInitialize(Configurator*) noexcept
+			static void OnInitializeCompleted(Configurator*) noexcept
 			{
 
 			}
-			static void OnRelease(Configurator*) noexcept
+			static void OnReleaseCompleted(Configurator*) noexcept
 			{
 
 			}
-			static void OnDestroy() noexcept
+			static void OnDestroyCompleted() noexcept
 			{
 
 			}
-			static void OnCreateError(Configurator*) noexcept
+			static void OnCreateFailed(Configurator*) noexcept
 			{
 
 			}
-			static void OnInitializeError(Configurator*) noexcept
+			static void OnInitializeFailed(Configurator*) noexcept
 			{
 
 			}
-			static void OnReleaseError(Configurator*) noexcept
+			static void OnReleaseFailed(Configurator*) noexcept
 			{
 
 			}
-			static void OnDestroyError() noexcept
+			static void OnDestroyFailed() noexcept
 			{
 
 			}
