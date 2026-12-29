@@ -8,7 +8,7 @@ void Pitaya::Editor::ProfilerPanel::OnImGuiRender()
     {
         Pitaya::Editor::TimeState state = Pitaya::Editor::Editor::Instance().GetProfiler().GetTimeState();
 
-            float rawMsPerFrame = state.UnscaledDeltaTime * 1000.0f;
+        float rawMsPerFrame = state.UnscaledDeltaTime * 1000.0f;
         if (rawMsPerFrame <= 0.0f) { rawMsPerFrame = 0.1f; }
 
         static float smoothedMs = 0.0f;
@@ -16,11 +16,11 @@ void Pitaya::Editor::ProfilerPanel::OnImGuiRender()
         smoothedMs = smoothedMs + (rawMsPerFrame - smoothedMs) * 0.1f;
         float displayFps = 1000.0f / smoothedMs;
 
-        ImGui::Text("FPS: %.1f", displayFps);
-        ImGui::Text("Average Frame: %.3f ms", smoothedMs);
-        ImGui::Text("Current Frame: %.3f ms", rawMsPerFrame);
-        ImGui::Text("TimeScale %.2f", state.TimeScale);
-        ImGui::Text("Seconds %.1f", state.Seconds);
+        ImGui::TextWrapped("FPS: %.1f", displayFps);
+        ImGui::TextWrapped("Average Frame: %.3f ms", smoothedMs);
+        ImGui::TextWrapped("Current Frame: %.3f ms", rawMsPerFrame);
+        ImGui::TextWrapped("TimeScale %.2f", state.TimeScale);
+        ImGui::TextWrapped("Seconds %.1f", state.Seconds);
 
         constexpr const int frameCount = 150;
         static float values[frameCount] = {};
@@ -28,7 +28,7 @@ void Pitaya::Editor::ProfilerPanel::OnImGuiRender()
         values[valueOffset] = rawMsPerFrame;
         valueOffset = (valueOffset + 1) % frameCount;
 
-        ImVec2 graphSize(ImGui::GetContentRegionAvail().x, 80.0f);
+        const ImVec2 graphSize(ImMax(1.0f, ImGui::GetContentRegionAvail().x), 80.0f);
         ImGui::InvisibleButton("##GraphRect", graphSize);
         if (ImGui::IsItemVisible())
         {
@@ -41,7 +41,8 @@ void Pitaya::Editor::ProfilerPanel::OnImGuiRender()
             drawList->AddRect(p0, p1, IM_COL32(100, 100, 100, 255)); // 边框
 
             float maxMs = 33.3f; // Y轴的最高值 (图表顶部的最大毫秒数)，固定成33ms
-            float barWidth = graphSize.x / frameCount; // 每根柱子的宽度
+            const float barWidth = graphSize.x / frameCount;
+            const float gap = barWidth >= 2.0f ? 1.0f : 0.0f;
             for (int i = 0; i < frameCount; ++i)
             {
                 // 注意循环缓冲区的数据读取顺序 从最老的数据开始读到最新的数据
@@ -53,7 +54,7 @@ void Pitaya::Editor::ProfilerPanel::OnImGuiRender()
 
                 // 计算具体坐标
                 ImVec2 barP0 = ImVec2(p0.x + i * barWidth, p1.y - barHeight);
-                ImVec2 barP1 = ImVec2(p0.x + (i + 1) * barWidth - 1.0f, p1.y); // -1.0f产生一点柱子间的缝隙
+                ImVec2 barP1 = ImVec2(p0.x + (i + 1) * barWidth - gap, p1.y);
 
                 // 根据当前这单个像素（这一帧）的耗时决定它的颜色
                 // 绿色：50帧以上       黄色：30-50帧       红色：低于30帧（严重掉帧）
@@ -93,8 +94,8 @@ void Pitaya::Editor::ProfilerPanel::OnImGuiRender()
     // 系统状态
     if (ImGui::CollapsingHeader("System", ImGuiTreeNodeFlags_DefaultOpen))
     {
-        ImGui::Text("Hardware: Pitaya Engine Core");
-        ImGui::Text("Pitaya Version: %s", PITAYA_VERSION);
-        ImGui::Text("ImGui Version: %s", IMGUI_VERSION);
+        ImGui::TextWrapped("Hardware: Pitaya Engine Core");
+        ImGui::TextWrapped("Pitaya Version: %s", PITAYA_VERSION);
+        ImGui::TextWrapped("ImGui Version: %s", IMGUI_VERSION);
     }
 }

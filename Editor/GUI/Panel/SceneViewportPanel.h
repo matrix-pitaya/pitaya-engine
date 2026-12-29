@@ -28,7 +28,12 @@ namespace Pitaya::Editor
         {
             DrawMenuBar();
             ViewportPanel::OnImGuiRender();
-            DrawGizmos();
+            if (viewportSize.x > 0.0f && viewportSize.y > 0.0f)
+            {
+                ImGui::PushClipRect(viewportBoundsMin, ImVec2(viewportBoundsMin.x + viewportSize.x, viewportBoundsMin.y + viewportSize.y), true);
+                DrawGizmos();
+                ImGui::PopClipRect();
+            }
         }
         ImGuiWindowFlags GetWindowFlags() override
         {

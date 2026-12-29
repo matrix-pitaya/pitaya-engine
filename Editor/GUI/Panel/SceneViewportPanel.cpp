@@ -13,7 +13,17 @@ void Pitaya::Editor::SceneViewportPanel::DrawMenuBar()
     if (ImGui::BeginMenuBar())
     {
 		// Gizmos 菜单
-        if (ImGui::BeginMenu(ICON_FA_SHAPES " Gizmos"))
+        const float menuWidth = ImGui::CalcTextSize(ICON_FA_SHAPES " Gizmos").x + ImGui::CalcTextSize(ICON_FA_CAMERA " View").x;
+        const float iconWidth = ImGui::CalcTextSize(ICON_FA_SHAPES ICON_FA_CAMERA).x;
+        const float available = ImGui::GetContentRegionAvail().x - 4.0f * ImGui::GetStyle().ItemSpacing.x;
+        const bool overflow = available < iconWidth;
+        const bool compact = !overflow && available < menuWidth;
+        if (overflow && !ImGui::BeginMenu(ICON_FA_BARS))
+        {
+            ImGui::EndMenuBar();
+            return;
+        }
+        if (ImGui::BeginMenu(compact ? ICON_FA_SHAPES "###Gizmos" : ICON_FA_SHAPES " Gizmos###Gizmos"))
         {
             auto& gizmoState = Pitaya::Editor::Editor::Instance().GetGUI().GetContext().GizmoState;
             ImGui::MenuItem(ICON_FA_VIDEO "  Cameras", nullptr, &gizmoState.ShowCameraGizmo);
@@ -24,7 +34,7 @@ void Pitaya::Editor::SceneViewportPanel::DrawMenuBar()
         }
 
         // 视口菜单
-        if (ImGui::BeginMenu(ICON_FA_CAMERA " View"))
+        if (ImGui::BeginMenu(compact ? ICON_FA_CAMERA "###View" : ICON_FA_CAMERA " View###View"))
         {
             if (ImGui::MenuItem("Perspective")) 
             { 
@@ -41,6 +51,8 @@ void Pitaya::Editor::SceneViewportPanel::DrawMenuBar()
             ImGui::EndMenu();
         }
 
+        if (overflow)
+            ImGui::EndMenu();
         ImGui::EndMenuBar();
     }
 }
@@ -56,29 +68,21 @@ void Pitaya::Editor::SceneViewportPanel::DrawGizmos()
     const auto& editorCameraProjection = editorCamera.GetCameraSnapshot().Projection;
     const auto& editorCameraViewProj = editorCamera.GetCameraSnapshot().ViewProjection;     // 拿到编辑器相机的投影视图矩阵 (ViewProjection)
 
-    ImVec2 viewportBoundsMin = ImGui::GetWindowContentRegionMin();
-    viewportBoundsMin.x += ImGui::GetWindowPos().x;
-    viewportBoundsMin.y += ImGui::GetWindowPos().y;
-    ImVec2 viewportBoundsMax = ImGui::GetWindowContentRegionMax();
-    viewportBoundsMax.x += ImGui::GetWindowPos().x;
-    viewportBoundsMax.y += ImGui::GetWindowPos().y;
-    float viewportWidth = viewportBoundsMax.x - viewportBoundsMin.x;
-    float viewportHeight = viewportBoundsMax.y - viewportBoundsMin.y;
+    const float viewportWidth = viewportSize.x;
+    const float viewportHeight = viewportSize.y;
     ImGuizmo::SetDrawlist();
     ImGuizmo::SetRect(viewportBoundsMin.x, viewportBoundsMin.y, viewportWidth, viewportHeight);
     ImGuizmo::SetOrthographic(editorCamera.GetCameraState().Type == Pitaya::Core::CameraType::Orthographic);
 
     // 绘制右上角挂件的尺寸
-    const constexpr float ViewManipulateSize = 80.0f; // 大小
-    ImVec2 viewManipulatePos = ImVec2(
-        viewportBoundsMax.x - ViewManipulateSize,
-        viewportBoundsMin.y);
+    const float viewSize = ImMin(80.0f, viewportHeight * 0.35f);
+    const ImVec2 viewManipulatePos(viewportBoundsMin.x + viewportWidth - viewSize, viewportBoundsMin.y);
     glm::mat4 dummyViewMatrix = editorCameraView;
     ImGuizmo::ViewManipulate(
         glm::value_ptr(dummyViewMatrix),
         10.0f,
         viewManipulatePos,
-        ImVec2(ViewManipulateSize, ViewManipulateSize),
+        ImVec2(viewSize, viewSize),
         0x00000000U);
     if (glm::any(glm::epsilonNotEqual(dummyViewMatrix[0], editorCameraView[0], 0.001f)) ||
         glm::any(glm::epsilonNotEqual(dummyViewMatrix[1], editorCameraView[1], 0.001f)) ||
@@ -99,8 +103,6 @@ void Pitaya::Editor::SceneViewportPanel::DrawGizmos()
                 glm::vec4 clipSpacePos = editorCameraViewProj * glm::vec4(worldPos, 1.0f);    //将 3D 坐标转换到剪裁空间 (Clip Space)
                 if (clipSpacePos.w <= 0.2f) { continue; }  // 检查物体是否在摄像机后面 如果在后面就不画
                 glm::vec3 ndcSpacePos = glm::vec3(clipSpacePos) / clipSpacePos.w;   //透视除法 转换到标准化设备坐标 (NDC) [-1, 1]
-                float viewportWidth = viewportBoundsMax.x - viewportBoundsMin.x;    // 将 NDC 映射到 Viewport 窗口的二维像素坐标
-                float viewportHeight = viewportBoundsMax.y - viewportBoundsMin.y;
                 ImVec2 screenPos = ImVec2(
                     viewportBoundsMin.x + (ndcSpacePos.x + 1.0f) * 0.5f * viewportWidth,
                     viewportBoundsMin.y + (1.0f - ndcSpacePos.y) * 0.5f * viewportHeight); // UI的Y轴是朝下的，所以 1.0 - y
@@ -137,24 +139,6 @@ void Pitaya::Editor::SceneViewportPanel::DrawGizmos()
                         Pitaya::Core::CalculatePlaneIntersection(pFar, pTop, pRight),
                         Pitaya::Core::CalculatePlaneIntersection(pFar, pTop, pLeft) };
                    
-                    // 将 8 个世界顶点投影到编辑器的 2D 屏幕或视口空间
-                    glm::mat4 editorVP = editorCameraViewProj;
-                    ImVec2 screenPoints[8];
-                    bool isPointValid[8]; // 用于标记顶点是否在编辑器相机的前面，避免 Z-Clip 反转导致线条乱飞
-                    for (uint32_t i = 0; i < 8; i++)
-                    {
-                        glm::vec4 clipPos = editorVP * glm::vec4(worldCorners[i], 1.0f);
-                        if (clipPos.w <= 0.1f) { isPointValid[i] = false;  continue; }  // Z截断剔除 如果 w <= 0.1f，说明这个点跑到摄像机背后去了
-
-                        isPointValid[i] = true;
-                        glm::vec3 ndc = glm::vec3(clipPos) / clipPos.w; // 透视除法
-                        float screenX = (ndc.x + 1.0f) * 0.5f;  // 将 NDC (-1 到 1) 映射到 0 到 1 (Y轴反转)
-                        float screenY = (1.0f - ndc.y) * 0.5f;
-                        screenPoints[i] = ImVec2(   // 映射到最终 ImGui 相关的像素坐标
-                            viewportPos.x + screenX * viewportSize.x,
-                            viewportPos.y + screenY * viewportSize.y);
-                    }
-
                     // 使用 ImGui 绘制细线视锥体
                     ImDrawList* drawList = ImGui::GetWindowDrawList();
                     constexpr const ImU32 ColorDef = IM_COL32(255, 255, 255, 180);
@@ -185,10 +169,10 @@ void Pitaya::Editor::SceneViewportPanel::DrawGizmos()
                                 glm::vec3 ndcB = glm::vec3(clipB) / clipB.w;
 
                                 // 映射到 ImGui 的二维空间
-                                ImVec2 screenA(viewportPos.x + (ndcA.x + 1.0f) * 0.5f * viewportSize.x,
-                                    viewportPos.y + (1.0f - ndcA.y) * 0.5f * viewportSize.y);
-                                ImVec2 screenB(viewportPos.x + (ndcB.x + 1.0f) * 0.5f * viewportSize.x,
-                                    viewportPos.y + (1.0f - ndcB.y) * 0.5f * viewportSize.y);
+                                ImVec2 screenA(viewportBoundsMin.x + (ndcA.x + 1.0f) * 0.5f * viewportSize.x,
+                                    viewportBoundsMin.y + (1.0f - ndcA.y) * 0.5f * viewportSize.y);
+                                ImVec2 screenB(viewportBoundsMin.x + (ndcB.x + 1.0f) * 0.5f * viewportSize.x,
+                                    viewportBoundsMin.y + (1.0f - ndcB.y) * 0.5f * viewportSize.y);
 
                                 drawList->AddLine(screenA, screenB, ColorDef, Thickness);
                             }

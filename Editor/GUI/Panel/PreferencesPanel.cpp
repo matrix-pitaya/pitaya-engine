@@ -38,7 +38,10 @@ void Pitaya::Editor::PreferencesPanel::DrawScriptingSettingsTab()
     ImGui::TextUnformatted("C# Scripts");
     ImGui::Separator();
     ImGui::Spacing();
-    if (ImGui::Checkbox("Auto Refresh & Compile Scripts", &enabled))
+    const auto& style = ImGui::GetStyle();
+    const float width = ImGui::GetFrameHeight() + style.ItemInnerSpacing.x + ImGui::CalcTextSize("Auto Refresh & Compile Scripts").x;
+    const bool compact = ImGui::GetContentRegionAvail().x < width;
+    if (ImGui::Checkbox(compact ? "Auto Compile###AutoCompile" : "Auto Refresh & Compile Scripts###AutoCompile", &enabled))
     {
         compiler.SetAutoCompile(enabled);
         ImGui::MarkIniSettingsDirty();
@@ -60,7 +63,9 @@ void Pitaya::Editor::PreferencesPanel::DrawExternalToolsSettingsTab()
     ImGui::Spacing();
 
     const char* editors[] = { "Visual Studio", "Visual Studio Code", "Rider" };
-    ImGui::Combo("Script Editor", &m_ExternalScriptEditor, editors, IM_ARRAYSIZE(editors));
+    DrawFieldLabel("Script Editor", ImGui::CalcTextSize("Visual Studio Code").x + ImGui::GetFrameHeight() + 2.0f * ImGui::GetStyle().FramePadding.x);
+    ImGui::SetNextItemWidth(-1.0f);
+    ImGui::Combo("##ScriptEditor", &m_ExternalScriptEditor, editors, IM_ARRAYSIZE(editors));
 
     ImGui::Spacing();
     auto& editor = Pitaya::Editor::Editor::Instance();

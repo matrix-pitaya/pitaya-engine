@@ -268,6 +268,7 @@ namespace Pitaya::Editor
 		void SetupDockSpace();
 		void DrawMenuBar();
 		void DrawToolbar();
+		void DrawStatusBar();
 		void DrawPanels();
 		void EndFrame();
 

@@ -1,6 +1,7 @@
 #include<Editor/GUI/Panel/InspectorPanel.h>
 #include<Editor/Editor.h>
 #include<Editor/GUI/Utils/InputText.h>
+#include<Editor/GUI/Utils/Layout.h>
 #include<Editor/GUI/Utils/ScriptDragDrop.h>
 #include<Runtime/Common/FuncTable.h>
 #include<Runtime/GameScene.h>
@@ -149,66 +150,63 @@ namespace
                 ImGui::PopStyleVar(2);
             });
     }
+    inline void DrawPropertyLabel(const char* label, float minWidth = 0.0f)
+    {
+        const float fontSize = ImGui::GetFontSize();
+        Pitaya::Editor::DrawFieldLabel(label, (minWidth > 0.0f ? minWidth : fontSize * 6.0f) + 8.0f, fontSize * 6.25f);
+    }
+    inline bool DrawFloatField(const char* label, float& value, float speed, float minimum, float maximum, ImGuiSliderFlags flags = 0)
+    {
+        DrawPropertyLabel(label, ImGui::GetFontSize() * 4.0f);
+        ImGui::PushID(label);
+        ImGui::SetNextItemWidth(-8.0f);
+        const bool changed = ImGui::DragFloat("##Value", &value, speed, minimum, maximum, "%.3f", flags);
+        ImGui::PopID();
+        return changed && std::isfinite(value);
+    }
+    inline bool DrawVectorField(const char* label, glm::vec3& value, float speed, float minimum = 0.0f, float maximum = 0.0f)
+    {
+        const auto& style = ImGui::GetStyle();
+        const float fieldWidth = ImGui::CalcTextSize("-0.000").x + style.FramePadding.x * 2.0f;
+        const float rowWidth = fieldWidth * 3.0f + style.ItemInnerSpacing.x * 2.0f;
+        DrawPropertyLabel(label, rowWidth);
+
+        ImGui::PushID(label);
+        bool changed = false;
+        if (ImGui::GetContentRegionAvail().x >= rowWidth + 8.0f)
+        {
+            ImGui::SetNextItemWidth(-8.0f);
+            changed = ImGui::DragFloat3("##Value", glm::value_ptr(value), speed, minimum, maximum);
+        }
+        else
+        {
+            constexpr const char* axes[] = { "X", "Y", "Z" };
+            for (int i = 0; i < 3; ++i)
+            {
+                ImGui::SetNextItemWidth(-8.0f - style.ItemInnerSpacing.x - ImGui::CalcTextSize(axes[i]).x);
+                changed |= ImGui::DragFloat(axes[i], &value[i], speed, minimum, maximum);
+            }
+        }
+        ImGui::PopID();
+        return changed && std::isfinite(value.x) && std::isfinite(value.y) && std::isfinite(value.z);
+    }
     inline void DrawTransformUI(entt::entity e)
     {
         DrawComponentUI<Pitaya::Runtime::Transform>(e, ICON_FA_ARROWS_UP_DOWN_LEFT_RIGHT " Transform",
             [](Pitaya::Runtime::GameScene*, Pitaya::Runtime::Transform* transform)
             {
-                constexpr const float LABEL_WIDTH = 70.0f;
-                float availWidth = ImGui::GetContentRegionAvail().x;
-                float fieldWidth = (availWidth - LABEL_WIDTH - 8.0f) / 3.0f;
+                glm::vec3 pos = transform->GetLocalPosition();
+                if (DrawVectorField("Position", pos, 0.1f)) { transform->SetLocalPosition(pos); }
 
-                {   // Position 
-                    glm::vec3 pos = transform->GetLocalPosition();
-                    ImGui::AlignTextToFramePadding();
-                    ImGui::TextUnformatted("Position");
-                    ImGui::SameLine(LABEL_WIDTH);
+                glm::vec3 rotDeg = glm::degrees(transform->GetLocalEulerAngles());
+                // Normalize -0.0f to 0.0f to avoid displaying "-0.000".
+                if (std::abs(rotDeg.x) < 0.001f) { rotDeg.x = 0.0f; }
+                if (std::abs(rotDeg.y) < 0.001f) { rotDeg.y = 0.0f; }
+                if (std::abs(rotDeg.z) < 0.001f) { rotDeg.z = 0.0f; }
+                if (DrawVectorField("Rotation", rotDeg, 0.1f)) { transform->SetLocalEulerAngles(glm::radians(rotDeg)); }
 
-                    ImGui::PushItemWidth(fieldWidth);
-                    if (ImGui::DragFloat("##PosX", &pos.x, 0.1f)) { transform->SetLocalPosition(pos); }
-                    ImGui::SameLine();
-                    if (ImGui::DragFloat("##PosY", &pos.y, 0.1f)) { transform->SetLocalPosition(pos); }
-                    ImGui::SameLine();
-                    if (ImGui::DragFloat("##PosZ", &pos.z, 0.1f)) { transform->SetLocalPosition(pos); }
-                    ImGui::PopItemWidth();
-                }
-
-                {   // Rotation
-                    glm::vec3 rotDeg = glm::degrees(transform->GetLocalEulerAngles());
-                    // Normalize -0.0f to 0.0f to avoid displaying "-0.000"
-                    if (std::abs(rotDeg.x) < 0.001f) { rotDeg.x = 0.0f; }
-                    if (std::abs(rotDeg.y) < 0.001f) { rotDeg.y = 0.0f; }
-                    if (std::abs(rotDeg.z) < 0.001f) { rotDeg.z = 0.0f; }
-                    ImGui::AlignTextToFramePadding();
-                    ImGui::TextUnformatted("Rotation");
-                    ImGui::SameLine(LABEL_WIDTH);
-                    ImGui::PushItemWidth(fieldWidth);
-
-                    bool isChanged = false;
-                    if (ImGui::DragFloat("##RotX", &rotDeg.x, 0.1f)) { isChanged = true; }
-                    ImGui::SameLine();
-                    if (ImGui::DragFloat("##RotY", &rotDeg.y, 0.1f)) { isChanged = true; }
-                    ImGui::SameLine();
-                    if (ImGui::DragFloat("##RotZ", &rotDeg.z, 0.1f)) { isChanged = true; }
-                    if (isChanged) { transform->SetLocalEulerAngles(glm::radians(rotDeg)); }
-
-                    ImGui::PopItemWidth();
-                }
-
-                {   // Scale
-                    glm::vec3 scale = transform->GetLocalScale();
-                    ImGui::AlignTextToFramePadding();
-                    ImGui::TextUnformatted("Scale");
-                    ImGui::SameLine(LABEL_WIDTH);
-                    ImGui::PushItemWidth(fieldWidth);
-
-                    if (ImGui::DragFloat("##ScaleX", &scale.x, 0.1f, 0.001f, 1000.0f)) { transform->SetLocalScale(scale); }
-                    ImGui::SameLine();
-                    if (ImGui::DragFloat("##ScaleY", &scale.y, 0.1f, 0.001f, 1000.0f)) { transform->SetLocalScale(scale); }
-                    ImGui::SameLine();
-                    if (ImGui::DragFloat("##ScaleZ", &scale.z, 0.1f, 0.001f, 1000.0f)) { transform->SetLocalScale(scale); }
-                    ImGui::PopItemWidth();
-                }
+                glm::vec3 scale = transform->GetLocalScale();
+                if (DrawVectorField("Scale", scale, 0.1f, 0.001f, 1000.0f)) { transform->SetLocalScale(scale); }
             });
     }
     inline void DrawCameraUI(entt::entity e)
@@ -216,19 +214,14 @@ namespace
         DrawComponentUI<Pitaya::Runtime::Camera>(e, ICON_FA_CAMERA " Camera",
             [](Pitaya::Runtime::GameScene* scene, Pitaya::Runtime::Camera* camera)
             {
-                constexpr float LABEL_WIDTH = 90.0f;
-                constexpr float RIGHT_PADDING = 8.0f;
-
                 {   //Camera States
                     auto state = camera->GetCameraState();
                     bool changed = false;
 
-                    ImGui::AlignTextToFramePadding();
-                    ImGui::TextUnformatted("Projection");
-                    ImGui::SameLine(LABEL_WIDTH);
+                    DrawPropertyLabel("Projection");
                     const char* projTypes[] = { "Perspective", "Orthographic" };
                     int currentType = static_cast<int>(state.Type);
-                    ImGui::SetNextItemWidth(ImGui::GetContentRegionAvail().x - RIGHT_PADDING);
+                    ImGui::SetNextItemWidth(-8.0f);
                     if (ImGui::Combo("##Proj", &currentType, projTypes, 2))
                     {
                         state.Type = static_cast<Pitaya::Core::CameraType>(currentType);
@@ -237,14 +230,14 @@ namespace
 
                     if (state.Type == Pitaya::Core::CameraType::Perspective)
                     {
-                        ImGui::AlignTextToFramePadding(); ImGui::TextUnformatted("FOV"); ImGui::SameLine(LABEL_WIDTH);
-                        ImGui::SetNextItemWidth(ImGui::GetContentRegionAvail().x - RIGHT_PADDING);
+                        DrawPropertyLabel("FOV");
+                        ImGui::SetNextItemWidth(-8.0f);
                         if (ImGui::DragFloat("##FOV", &state.FovDegrees, 0.5f, 1.0f, 179.0f)) { changed = true; }
                     }
                     else
                     {
-                        ImGui::AlignTextToFramePadding(); ImGui::TextUnformatted("Size"); ImGui::SameLine(LABEL_WIDTH);
-                        ImGui::SetNextItemWidth(ImGui::GetContentRegionAvail().x - RIGHT_PADDING);
+                        DrawPropertyLabel("Size");
+                        ImGui::SetNextItemWidth(-8.0f);
                         if (ImGui::DragFloat("##Size", &state.OrthoSize, 0.1f, 0.01f, 1000.0f)) { changed = true; }
                     }
 
@@ -253,13 +246,11 @@ namespace
                 }
 
                 {   // Render Target
-                    ImGui::AlignTextToFramePadding();
-                    ImGui::TextUnformatted("Target");
-                    ImGui::SameLine(LABEL_WIDTH);
+                    DrawPropertyLabel("Target", ImGui::GetFontSize() * 9.0f);
 
                     const char* rtName = camera->GetIsRenderToMainDisplayRT() ? ICON_FA_DISPLAY " Screen Backbuffer" : ICON_FA_IMAGE " Custom RenderTarget";
                     ImGui::PushStyleColor(ImGuiCol_Button, ImVec4(0.12f, 0.12f, 0.12f, 1.0f));
-                    ImGui::Button(rtName, ImVec2(ImGui::GetContentRegionAvail().x - RIGHT_PADDING, 0));
+                    ImGui::Button(rtName, ImVec2(std::max(1.0f, ImGui::GetContentRegionAvail().x - 8.0f), 0));
                     ImGui::PopStyleColor();
 
                     if (ImGui::BeginDragDropTarget())
@@ -279,11 +270,9 @@ namespace
                         ((rawMask != 0) && ((rawMask & (rawMask - 1)) == 0) ?
                             Pitaya::Render::GetRenderLayerName(static_cast<Pitaya::Render::RenderLayer>(rawMask)) : "Mixed");
 
-                    ImGui::AlignTextToFramePadding();
-                    ImGui::TextUnformatted("Culling Mask");
-                    ImGui::SameLine(LABEL_WIDTH);
+                    DrawPropertyLabel("Culling Mask");
 
-                    ImGui::PushItemWidth(ImGui::GetContentRegionAvail().x - RIGHT_PADDING);
+                    ImGui::SetNextItemWidth(-8.0f);
                     if (ImGui::BeginCombo("##CullingMaskCombo", previewText))
                     {
                         uint32_t oldMask = rawMask;
@@ -299,7 +288,6 @@ namespace
                         if (oldMask != rawMask) { camera->SetCullingMask(static_cast<Pitaya::Render::RenderLayer>(rawMask)); }
                         ImGui::EndCombo();
                     }
-                    ImGui::PopItemWidth();
                 }
 
                 {   // Post Process Setting
@@ -313,13 +301,15 @@ namespace
                         auto& step = setting.Steps[i];
                         ImGui::PushID(i);
 
-                        ImGuiTreeNodeFlags flags = ImGuiTreeNodeFlags_Framed | ImGuiTreeNodeFlags_AllowOverlap | ImGuiTreeNodeFlags_DefaultOpen;
-                        bool open = ImGui::TreeNodeEx("##PPNode", flags);
+                        ImGuiTreeNodeFlags flags = ImGuiTreeNodeFlags_Framed | ImGuiTreeNodeFlags_AllowOverlap | ImGuiTreeNodeFlags_DefaultOpen | ImGuiTreeNodeFlags_ClipLabelForTrailingButton;
+                        const char* stepName = Pitaya::Render::GetPostProcessTypeName(step.Type);
+                        const bool open = ImGui::TreeNodeEx("##PPNode", flags, ICON_FA_BARS "  %s", stepName);
+                        ImGui::SetItemTooltip("%s", stepName);
 
                         if (ImGui::BeginDragDropSource())
                         {
                             ImGui::SetDragDropPayload("PP_STEP_MOVE", &i, sizeof(uint8_t));
-                            ImGui::Text("Moving %s", Pitaya::Render::GetPostProcessTypeName(step.Type));
+                            ImGui::Text("Moving %s", stepName);
                             ImGui::EndDragDropSource();
                         }
                         if (ImGui::BeginDragDropTarget())
@@ -332,21 +322,21 @@ namespace
                             ImGui::EndDragDropTarget();
                         }
 
-                        ImGui::SameLine();
-                        ImGui::Text("%s  %s", ICON_FA_BARS, Pitaya::Render::GetPostProcessTypeName(step.Type));
-
-                        float trashBtnPos = ImGui::GetContentRegionMax().x - 30.0f;
-                        ImGui::SameLine(trashBtnPos);
-                        if (ImGui::Button(ICON_FA_TRASH_CAN)) { stepToRemove = i; }
-
+                        const float buttonSize = ImGui::GetFrameHeight() - 4.0f;
+                        ImGui::SameLine(ImGui::GetContentRegionMax().x - buttonSize - 2.0f);
+                        ImGui::SetCursorPosY(ImGui::GetCursorPosY() + 2.0f);
+                        ImGui::PushStyleVar(ImGuiStyleVar_FramePadding, ImVec2(0, 0));
+                        if (ImGui::Button(ICON_FA_TRASH_CAN, ImVec2(buttonSize, buttonSize))) { stepToRemove = i; }
+                        ImGui::PopStyleVar();
                         if (open)
                         {
                             if (step.Type == Pitaya::Render::PostProcessType::Bloom)
                             {
                                 Pitaya::Render::BloomParams p;
                                 std::memcpy(&p, step.ShaderParams.data(), sizeof(p));
-                                if (ImGui::DragFloat("Threshold", &p.Threshold, 0.01f, 0.0f, 5.0f) ||
-                                    ImGui::DragFloat("Intensity", &p.Intensity, 0.01f, 0.0f, 10.0f))
+                                bool changed = DrawFloatField("Threshold", p.Threshold, 0.01f, 0.0f, 5.0f);
+                                changed |= DrawFloatField("Intensity", p.Intensity, 0.01f, 0.0f, 10.0f);
+                                if (changed)
                                 {
                                     step.SetParams(p);
                                 }
@@ -355,13 +345,13 @@ namespace
                             {
                                 Pitaya::Render::ToneMappingParams p;
                                 std::memcpy(&p, step.ShaderParams.data(), sizeof(p));
-                                if (ImGui::DragFloat("Exposure", &p.Exposure, 0.01f, 0.0f, 10.0f)) { step.SetParams(p); }
+                                if (DrawFloatField("Exposure", p.Exposure, 0.01f, 0.0f, 10.0f)) { step.SetParams(p); }
                             }
                             else if (step.Type == Pitaya::Render::PostProcessType::GammaCorrection)
                             {
                                 Pitaya::Render::GammaCorrectionParams p;
                                 std::memcpy(&p, step.ShaderParams.data(), sizeof(p));
-                                if (ImGui::DragFloat("Gamma", &p.Gamma, 0.01f, 0.1f, 4.0f)) { step.SetParams(p); }
+                                if (DrawFloatField("Gamma", p.Gamma, 0.01f, 0.1f, 4.0f)) { step.SetParams(p); }
                             }
                             ImGui::TreePop();
                         }
@@ -373,7 +363,7 @@ namespace
 
                     if (setting.StepCount < Pitaya::Render::PostProcessSetting::MAX_STEPS)
                     {
-                        if (ImGui::Button(ICON_FA_PLUS " Add Post Effect", ImVec2(ImGui::GetContentRegionAvail().x - RIGHT_PADDING, 0))) { ImGui::OpenPopup("AddPPPopup"); }
+                        if (ImGui::Button(ICON_FA_PLUS " Add Post Effect", ImVec2(std::max(1.0f, ImGui::GetContentRegionAvail().x - 8.0f), 0))) { ImGui::OpenPopup("AddPPPopup"); }
 
                         if (ImGui::BeginPopup("AddPPPopup"))
                         {
@@ -391,28 +381,18 @@ namespace
         DrawComponentUI<Pitaya::Runtime::Light>(e, ICON_FA_LIGHTBULB " Light",
             [](Pitaya::Runtime::GameScene*, Pitaya::Runtime::Light* light)
             {
-                constexpr float LABEL_WIDTH = 90.0f;
-                constexpr float RIGHT_PADDING = 8.0f;
-
-                auto DrawLabel = [](const char* text)
-                    {
-                        ImGui::AlignTextToFramePadding();
-                        ImGui::TextUnformatted(text);
-                        ImGui::SameLine(LABEL_WIDTH);
-                    };
-
                 {   // Type
-                    DrawLabel("Type");
+                    DrawPropertyLabel("Type");
                     int currentType = static_cast<int>(light->GetType());
                     const char* typeNames[] = { "Directional", "Point", "Spot" };
-                    ImGui::SetNextItemWidth(ImGui::GetContentRegionAvail().x - RIGHT_PADDING);
+                    ImGui::SetNextItemWidth(-8.0f);
                     if (ImGui::Combo("##LightType", &currentType, typeNames, 3)) { light->SetType(static_cast<Pitaya::Runtime::Light::Type>(currentType)); }
                 }
                 
                 {   // Color
-                    DrawLabel("Color");
+                    DrawPropertyLabel("Color");
                     glm::vec3 color = light->GetColor();
-                    float fieldWidth = ImGui::GetContentRegionAvail().x - RIGHT_PADDING;
+                    float fieldWidth = std::max(1.0f, ImGui::GetContentRegionAvail().x - 8.0f);
                     ImVec4 imColor = ImVec4(color.x, color.y, color.z, 1.0f);
                     if (ImGui::ColorButton("##LightColorBtn", imColor, ImGuiColorEditFlags_NoAlpha | ImGuiColorEditFlags_HDR, ImVec2(fieldWidth, 0.0f))) { ImGui::OpenPopup("LightColorPickerPopup"); }
                     if (ImGui::BeginPopup("LightColorPickerPopup"))
@@ -423,14 +403,14 @@ namespace
                 }
 
                 {   // Intensity
-                    DrawLabel("Intensity");
+                    DrawPropertyLabel("Intensity");
                     float intensity = light->GetIntensity();
-                    ImGui::SetNextItemWidth(ImGui::GetContentRegionAvail().x - RIGHT_PADDING);
+                    ImGui::SetNextItemWidth(-8.0f);
                     if (ImGui::DragFloat("##LightIntensity", &intensity, 0.05f, 0.0f, 1000.0f)) { light->SetIntensity(intensity); }
                 }
 
                 {   // Cast Shadow
-                    DrawLabel("Cast Shadow");
+                    DrawPropertyLabel("Cast Shadow", ImGui::GetFrameHeight());
                     bool castShadow = light->GetEnableCastShadow();
                     if (ImGui::Checkbox("##LightCastShadow", &castShadow)) { light->SetEnableCastShadow(castShadow); }
                 }
@@ -440,9 +420,9 @@ namespace
                 {   // Radius
                     if (typeCheck == Pitaya::Runtime::Light::Type::Point || typeCheck == Pitaya::Runtime::Light::Type::Spot)
                     {
-                        DrawLabel("Radius");
+                        DrawPropertyLabel("Radius");
                         float radius = light->GetRadius();
-                        ImGui::SetNextItemWidth(ImGui::GetContentRegionAvail().x - RIGHT_PADDING);
+                        ImGui::SetNextItemWidth(-8.0f);
                         if (ImGui::DragFloat("##LightRadius", &radius, 0.1f, 0.01f, 1000.0f)) { light->SetRadius(radius); }
                     }
                 }
@@ -450,14 +430,14 @@ namespace
                 {   // Angles
                     if (typeCheck == Pitaya::Runtime::Light::Type::Spot)
                     {
-                        DrawLabel("Inner Angle");
+                        DrawPropertyLabel("Inner Angle");
                         float inner = light->GetInnerAngle();
-                        ImGui::SetNextItemWidth(ImGui::GetContentRegionAvail().x - RIGHT_PADDING);
+                        ImGui::SetNextItemWidth(-8.0f);
                         if (ImGui::DragFloat("##LightInner", &inner, 0.5f, 0.0f, light->GetOuterAngle())) { light->SetInnerAngle(inner); }
 
-                        DrawLabel("Outer Angle");
+                        DrawPropertyLabel("Outer Angle");
                         float outer = light->GetOuterAngle();
-                        ImGui::SetNextItemWidth(ImGui::GetContentRegionAvail().x - RIGHT_PADDING);
+                        ImGui::SetNextItemWidth(-8.0f);
                         if (ImGui::DragFloat("##LightOuter", &outer, 0.5f, light->GetInnerAngle(), 180.0f)) { light->SetOuterAngle(outer); }
                     }
                 }
@@ -470,13 +450,8 @@ namespace
         DrawComponentUI<Pitaya::Runtime::MeshRenderer>(e, ICON_FA_CUBES " Mesh Renderer",
             [](Pitaya::Runtime::GameScene*, Pitaya::Runtime::MeshRenderer* meshRenderer)
             {
-                constexpr const float LABEL_WIDTH = 90.0f;
-                constexpr const float RIGHT_PADDING = 8.0f;
-
                 {   // Mesh切换
-                    ImGui::AlignTextToFramePadding();
-                    ImGui::TextUnformatted("Mesh");
-                    ImGui::SameLine(LABEL_WIDTH);
+                    DrawPropertyLabel("Mesh", ImGui::GetFontSize() * 9.0f);
 
                     char meshLabel[256] = {};
                     const auto& currentMesh = meshRenderer->GetMesh();
@@ -489,7 +464,7 @@ namespace
                         std::snprintf(meshLabel, sizeof(meshLabel), ICON_FA_CUBE " None (Mesh)");
                     }
 
-                    float frameWidth = ImGui::GetContentRegionAvail().x - RIGHT_PADDING;
+                    float frameWidth = std::max(1.0f, ImGui::GetContentRegionAvail().x - 8.0f);
                     ImGui::PushStyleColor(ImGuiCol_Button, ImVec4(0.15f, 0.15f, 0.15f, 1.0f));
                     ImGui::PushStyleColor(ImGuiCol_ButtonHovered, ImVec4(0.25f, 0.25f, 0.25f, 1.0f));
                     ImGui::PushStyleColor(ImGuiCol_ButtonActive, ImVec4(0.2f, 0.2f, 0.2f, 1.0f));
@@ -511,10 +486,8 @@ namespace
 
                 {   // LayerMask
                     Pitaya::Render::RenderLayer currentLayer = meshRenderer->GetLayerMask();
-                    ImGui::AlignTextToFramePadding();
-                    ImGui::TextUnformatted("Layer");
-                    ImGui::SameLine(LABEL_WIDTH);
-                    ImGui::PushItemWidth(ImGui::GetContentRegionAvail().x - RIGHT_PADDING);
+                    DrawPropertyLabel("Layer");
+                    ImGui::SetNextItemWidth(-8.0f);
                     if (ImGui::BeginCombo("##LayerCombo", Pitaya::Render::GetRenderLayerName(currentLayer)))
                     {
                         auto DrawLayerSelectable = [&](const char* label, Pitaya::Render::RenderLayer layerVal) 
@@ -529,7 +502,6 @@ namespace
                         DrawLayerSelectable("Editor Only", Pitaya::Render::RenderLayer::EditorOnly);
                         ImGui::EndCombo();
                     }
-                    ImGui::PopItemWidth();
                 }
 
                 {
@@ -537,9 +509,7 @@ namespace
                     ImGui::Spacing();
 
                     // Cast Shadows 勾选框
-                    ImGui::AlignTextToFramePadding();
-                    ImGui::TextUnformatted("Cast Shadows");
-                    ImGui::SameLine(LABEL_WIDTH);
+                    DrawPropertyLabel("Cast Shadows", ImGui::GetFrameHeight());
 
                     bool castShadow = meshRenderer->GetEnableShadowCast();
                     if (ImGui::Checkbox("##CastShadow", &castShadow))
@@ -548,9 +518,7 @@ namespace
                     }
 
                     // Receive Shadows 勾选框
-                    ImGui::AlignTextToFramePadding();
-                    ImGui::TextUnformatted("Receive Shadows");
-                    ImGui::SameLine(LABEL_WIDTH);
+                    DrawPropertyLabel("Receive Shadows", ImGui::GetFrameHeight());
 
                     bool receiveShadow = meshRenderer->GetReceiveShadow();
                     if (ImGui::Checkbox("##ReceiveShadow", &receiveShadow))
@@ -567,7 +535,6 @@ namespace
         DrawComponentUI<Pitaya::Runtime::MaterialOverride>(e, ICON_FA_PAINT_ROLLER " Material Override",
             [](Pitaya::Runtime::GameScene*, Pitaya::Runtime::MaterialOverride* materialOverride)
             {
-                constexpr float LABEL_WIDTH = 90.0f;
                 auto& materials = materialOverride->GetOverrideMaterials();
                 int indexToRemove = -1;
                 for (size_t i = 0; i < materials.size(); ++i)
@@ -596,15 +563,19 @@ namespace
                     }
 
                     ImGui::Text("Element %zu", i);
-                    ImGui::SameLine(LABEL_WIDTH);
-
-                    float deleteBtnWidth = 30.0f;
-                    float slotWidth = ImGui::GetContentRegionAvail().x - deleteBtnWidth - 5.0f;
-
+                    const auto& style = ImGui::GetStyle();
+                    const float deleteBtnWidth = ImGui::CalcTextSize(ICON_FA_TRASH_CAN).x + style.FramePadding.x * 2.0f;
+                    const float reserve = deleteBtnWidth + style.ItemSpacing.x + 2.0f;
+                    ImGui::SameLine();
+                    if (ImGui::GetContentRegionAvail().x < reserve + ImGui::GetFontSize() * 8.0f)
+                        ImGui::NewLine();
+                    const float slotWidth = std::max(1.0f, ImGui::GetContentRegionAvail().x - reserve);
                     const char* matName = materials[i] ? ICON_FA_FILE_IMAGE " Material Asset" : ICON_FA_FILE " None (Material)";
 
                     ImGui::PushStyleColor(ImGuiCol_Button, ImVec4(0.15f, 0.15f, 0.15f, 1.0f));
                     ImGui::Button(matName, ImVec2(slotWidth, 0));
+                    if (ImGui::IsItemHovered() && ImGui::CalcTextSize(matName).x + 2.0f * style.FramePadding.x > slotWidth)
+                        ImGui::SetItemTooltip("%s", matName);
                     ImGui::PopStyleColor();
 
                     if (ImGui::BeginDragDropTarget())
@@ -625,42 +596,27 @@ namespace
 
                 if (indexToRemove != -1) { materials.erase(materials.begin() + indexToRemove); }
 
-                if (ImGui::Button(ICON_FA_PLUS " Add Slot", ImVec2(ImGui::GetContentRegionAvail().x, 0))) { materials.emplace_back(); }
+                if (ImGui::Button(ICON_FA_PLUS " Add Slot", ImVec2(-2.0f, 0))) { materials.emplace_back(); }
             });
-    }
-    inline void DrawPhysicsFieldLabel(const char* label)
-    {
-        ImGui::AlignTextToFramePadding();
-        ImGui::TextUnformatted(label);
-        ImGui::SameLine(116.0f);
-    }
-    inline bool DrawPhysicsFloat(const char* label, float& value, float speed, float minimum, float maximum)
-    {
-        DrawPhysicsFieldLabel(label);
-        ImGui::PushID(label);
-        ImGui::SetNextItemWidth(-8.0f);
-        const bool changed = ImGui::DragFloat("##Value", &value, speed, minimum, maximum, "%.3f", ImGuiSliderFlags_AlwaysClamp);
-        ImGui::PopID();
-        return changed && std::isfinite(value);
-    }
-    inline bool DrawPhysicsVector(const char* label, glm::vec3& value, float speed)
-    {
-        DrawPhysicsFieldLabel(label);
-        ImGui::PushID(label);
-        ImGui::SetNextItemWidth(-8.0f);
-        const bool changed = ImGui::DragFloat3("##Value", glm::value_ptr(value), speed);
-        ImGui::PopID();
-        return changed && std::isfinite(value.x) && std::isfinite(value.y) && std::isfinite(value.z);
     }
     inline bool DrawPhysicsAxisLocks(const char* label, glm::bvec3& locks)
     {
-        DrawPhysicsFieldLabel(label);
+        const auto& style = ImGui::GetStyle();
+        const float axisWidth = ImGui::GetFrameHeight() + style.ItemInnerSpacing.x + ImGui::CalcTextSize("X").x;
+        DrawPropertyLabel(label, 3.0f * axisWidth + 2.0f * style.ItemSpacing.x);
         ImGui::PushID(label);
-        bool changed = ImGui::Checkbox("X", &locks.x);
-        ImGui::SameLine();
-        changed |= ImGui::Checkbox("Y", &locks.y);
-        ImGui::SameLine();
-        changed |= ImGui::Checkbox("Z", &locks.z);
+        constexpr const char* axes[] = { "X", "Y", "Z" };
+        bool changed = false;
+        for (int i = 0; i < 3; ++i)
+        {
+            if (i > 0)
+            {
+                ImGui::SameLine();
+                if (ImGui::GetContentRegionAvail().x < axisWidth)
+                    ImGui::NewLine();
+            }
+            changed |= ImGui::Checkbox(axes[i], &locks[i]);
+        }
         ImGui::PopID();
         return changed;
     }
@@ -670,10 +626,10 @@ namespace
             [](Pitaya::Runtime::GameScene*, Pitaya::Runtime::BoxCollider* collider)
             {
                 glm::vec3 center = collider->GetCenter();
-                if (DrawPhysicsVector("Center", center, 0.1f)) { collider->SetCenter(center); }
+                if (DrawVectorField("Center", center, 0.1f)) { collider->SetCenter(center); }
 
                 glm::vec3 size = collider->GetHalfExtents() * 2.0f;
-                if (DrawPhysicsVector("Size", size, 0.1f))
+                if (DrawVectorField("Size", size, 0.1f))
                 {
                     const glm::vec3 halfExtents = size * 0.5f;
                     if (halfExtents.x > 0.0f && halfExtents.y > 0.0f && halfExtents.z > 0.0f)
@@ -691,7 +647,7 @@ namespace
                     Pitaya::Physics::RigidBodyType::Kinematic,
                     Pitaya::Physics::RigidBodyType::Dynamic
                 };
-                DrawPhysicsFieldLabel("Body Type");
+                DrawPropertyLabel("Body Type");
                 ImGui::SetNextItemWidth(-8.0f);
                 if (ImGui::BeginCombo("##BodyTypeCombo", Pitaya::Physics::GetRigidBodyTypeName(rigidBody->GetType())))
                 {
@@ -707,19 +663,19 @@ namespace
                 if (rigidBody->GetType() == Pitaya::Physics::RigidBodyType::Dynamic)
                 {
                     float mass = rigidBody->GetMass();
-                    if (DrawPhysicsFloat("Mass", mass, 0.05f, std::numeric_limits<float>::min(), std::numeric_limits<float>::max()))
+                    if (DrawFloatField("Mass", mass, 0.05f, std::numeric_limits<float>::min(), std::numeric_limits<float>::max(), ImGuiSliderFlags_AlwaysClamp))
                         rigidBody->SetMass(mass);
 
                     bool useGravity = rigidBody->GetUseGravity();
-                    DrawPhysicsFieldLabel("Use Gravity");
+                    DrawPropertyLabel("Use Gravity", ImGui::GetFrameHeight());
                     if (ImGui::Checkbox("##UseGravity", &useGravity)) { rigidBody->SetUseGravity(useGravity); }
 
                     float linearDamping = rigidBody->GetLinearDamping();
-                    if (DrawPhysicsFloat("Linear Damping", linearDamping, 0.01f, 0.0f, 1.0f))
+                    if (DrawFloatField("Linear Damping", linearDamping, 0.01f, 0.0f, 1.0f, ImGuiSliderFlags_AlwaysClamp))
                         rigidBody->SetLinearDamping(linearDamping);
 
                     float angularDamping = rigidBody->GetAngularDamping();
-                    if (DrawPhysicsFloat("Angular Damping", angularDamping, 0.01f, 0.0f, 1.0f))
+                    if (DrawFloatField("Angular Damping", angularDamping, 0.01f, 0.0f, 1.0f, ImGuiSliderFlags_AlwaysClamp))
                         rigidBody->SetAngularDamping(angularDamping);
 
                     if (ImGui::TreeNode("Constraints"))
@@ -733,10 +689,10 @@ namespace
                     if (ImGui::TreeNode("Initial Velocity"))
                     {
                         glm::vec3 linearVelocity = rigidBody->GetInitialLinearVelocity();
-                        if (DrawPhysicsVector("Linear", linearVelocity, 0.1f)) { rigidBody->SetInitialLinearVelocity(linearVelocity); }
+                        if (DrawVectorField("Linear", linearVelocity, 0.1f)) { rigidBody->SetInitialLinearVelocity(linearVelocity); }
 
                         glm::vec3 angularVelocity = glm::degrees(rigidBody->GetInitialAngularVelocity());
-                        if (DrawPhysicsVector("Angular (deg/s)", angularVelocity, 1.0f))
+                        if (DrawVectorField("Angular (deg/s)", angularVelocity, 1.0f))
                             rigidBody->SetInitialAngularVelocity(glm::radians(angularVelocity));
                         ImGui::TreePop();
                     }
@@ -744,11 +700,11 @@ namespace
 
                 ImGui::SeparatorText("Collision Response");
                 float friction = rigidBody->GetFriction();
-                if (DrawPhysicsFloat("Friction", friction, 0.01f, 0.0f, std::numeric_limits<float>::max()))
+                if (DrawFloatField("Friction", friction, 0.01f, 0.0f, std::numeric_limits<float>::max(), ImGuiSliderFlags_AlwaysClamp))
                     rigidBody->SetFriction(friction);
 
                 float restitution = rigidBody->GetRestitution();
-                if (DrawPhysicsFloat("Restitution", restitution, 0.01f, 0.0f, 1.0f))
+                if (DrawFloatField("Restitution", restitution, 0.01f, 0.0f, 1.0f, ImGuiSliderFlags_AlwaysClamp))
                     rigidBody->SetRestitution(restitution);
             });
     }
@@ -795,7 +751,7 @@ namespace
                     Pitaya::Editor::AttachScript(scene, entity, script.FullName);
                     ImGui::CloseCurrentPopup();
                 }
-                ImGui::SetItemTooltip("%s", script.FullName.c_str());
+                Pitaya::Editor::ShowItemTooltip(script.FullName.c_str());
             }
         }
     }
@@ -822,9 +778,7 @@ namespace
 
                 const bool remove = DrawComponentSection(header.c_str(), true, [&]
                     {
-                        ImGui::AlignTextToFramePadding();
-                        ImGui::TextUnformatted("Script");
-                        ImGui::SameLine();
+                        DrawPropertyLabel("Script");
                         ImGui::SetNextItemWidth(-1.0f);
                         if (ImGui::BeginCombo("##Script", preview))
                         {
@@ -833,13 +787,17 @@ namespace
                             {
                                 if (ImGui::Selectable(GetScriptLabel(scripts, i), i == selected))
                                     attached->SetScriptTypeName(scripts[i].FullName, index);
-                                ImGui::SetItemTooltip("%s", scripts[i].FullName.c_str());
+                                Pitaya::Editor::ShowItemTooltip(scripts[i].FullName.c_str());
                                 if (i == selected) { ImGui::SetItemDefaultFocus(); }
                             }
                             ImGui::EndCombo();
                         }
                         if (missing)
+                        {
+                            ImGui::PushTextWrapPos();
                             ImGui::TextDisabled("Missing script. Check the last build.");
+                            ImGui::PopTextWrapPos();
+                        }
                     });
                 ImGui::PopID();
 

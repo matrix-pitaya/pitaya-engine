@@ -1,5 +1,6 @@
 #include<Editor/GUI/Panel/HierarchyPanel.h>
 #include<Editor/Editor.h>
+#include<Editor/GUI/Utils/Layout.h>
 #include<Editor/GUI/Utils/ScriptDragDrop.h>
 #include<algorithm>
 
@@ -107,6 +108,8 @@ void Pitaya::Editor::HierarchyPanel::DrawEntityNode(Pitaya::Runtime::GameScene* 
 
     // 绘制完 Label 立即还原颜色，避免颜色污染子节点列表
     if (pushedColor) { ImGui::PopStyleColor(); }
+    if (ImGui::IsItemHovered() && ImGui::CalcTextSize(name).x + ImGui::GetTreeNodeToLabelSpacing() > ImGui::GetItemRectSize().x)
+        ShowItemTooltip(name);
 
     // 拖拽源 (Drag Source
     if (ImGui::BeginDragDropSource())
@@ -140,7 +143,7 @@ void Pitaya::Editor::HierarchyPanel::DrawEntityNode(Pitaya::Runtime::GameScene* 
 
                 ImDrawList* drawList = ImGui::GetWindowDrawList();
                 float lineX = ImGui::GetItemRectMin().x;
-                float lineW = ImGui::GetContentRegionAvail().x;
+                float lineW = ImGui::GetItemRectSize().x;
 
                 // A. 顶部区域：插在当前节点之前 (Sibling)
                 if (mouseY < itemRectMinY + itemHeight * 0.25f)

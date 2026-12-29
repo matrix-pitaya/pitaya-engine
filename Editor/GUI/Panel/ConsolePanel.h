@@ -4,11 +4,13 @@
 #include<Core/Container/ThreadSafe/ThreadSafeQueue.h>
 #include<Core/Utils/Time.h>
 #include<Core/Utils/String.h>
+#include<Editor/GUI/IconFontCppHeaders/IconsFontAwesome6.h>
 #include<Editor/GUI/Panel/Panel.h>
 #include<Editor/GUI/Utils/Color.h>
 #include<Log/Common/LogLevel.h>
 #include<Thread/Common/FuncTable.h>
 #include<eastl/string_view.h>
+#include<algorithm>
 #include<array>
 #include<deque>
 #include<queue>
@@ -89,31 +91,44 @@ namespace Pitaya::Editor
                 history.pop_front();
             }
 
-            float windowWidth = ImGui::GetWindowWidth();
-            ImGuiStyle& style = ImGui::GetStyle();
-            ImGui::SetCursorPosX(style.WindowPadding.x + 8.0f);
-            if (ImGui::Button("Clear")) { history.clear(); }
+            const auto& style = ImGui::GetStyle();
+            const float checkboxWidth = ImGui::GetFrameHeight() + style.ItemInnerSpacing.x + ImGui::CalcTextSize("Auto-Scroll").x;
+            const bool compact = ImGui::GetContentRegionAvail().x < checkboxWidth + 2.0f * style.WindowPadding.x;
+            const float padding = compact ? style.ItemSpacing.x : style.WindowPadding.x;
+            ImGui::SetCursorPosX(padding);
+            if (ImGui::Button(compact ? ICON_FA_TRASH_CAN : "Clear")) { history.clear(); }
+            if (compact) { ImGui::SetItemTooltip("Clear"); }
 
             ImGui::SameLine();
-            ImGui::Checkbox("Auto-Scroll", &autoScroll);
+            if (ImGui::GetContentRegionAvail().x < (compact ? ImGui::GetFrameHeight() : checkboxWidth) + padding)
+            {
+                ImGui::NewLine();
+                ImGui::SetCursorPosX(padding);
+            }
+            ImGui::Checkbox(compact ? "###Auto-Scroll" : "Auto-Scroll###Auto-Scroll", &autoScroll);
+            if (compact) { ImGui::SetItemTooltip("Auto-Scroll"); }
 
-            float filterInputWidth = 350.0f;
-            float filterTotalWidth = filterInputWidth + style.ItemInnerSpacing.x + ImGui::CalcTextSize("Filter").x;
-            float rightX = windowWidth - filterTotalWidth - style.WindowPadding.x;
-            float afterCheckboxX = ImGui::GetCursorPosX() + style.ItemSpacing.x;
-            if (rightX < afterCheckboxX) { rightX = afterCheckboxX; }
             ImGui::SameLine();
-            ImGui::SetCursorPosX(rightX);
-            textFilter.Draw("Filter", filterInputWidth);
+            const float labelWidth = compact ? 0.0f : style.ItemInnerSpacing.x + ImGui::CalcTextSize("Filter").x;
+            if (ImGui::GetContentRegionAvail().x < ImGui::GetFontSize() * 6.0f + labelWidth + padding)
+            {
+                ImGui::NewLine();
+                ImGui::SetCursorPosX(padding);
+            }
+            const float available = ImGui::GetContentRegionAvail().x - labelWidth - padding;
+            const float filterWidth = std::clamp(available, 1.0f, 350.0f);
+            if (available > filterWidth)
+                ImGui::SetCursorPosX(ImGui::GetCursorPosX() + available - filterWidth);
+            textFilter.Draw(compact ? "###Filter" : "Filter###Filter", filterWidth);
+            if (compact) { ImGui::SetItemTooltip("Filter"); }
 
             ImGui::Separator();
-            const float footerHeightToReserve = ImGui::GetStyle().ItemSpacing.y + ImGui::GetFrameHeightWithSpacing();
 
             ImGuiWindowFlags childFlags = ImGuiWindowFlags_HorizontalScrollbar;
             if (!isFocused) { childFlags |= ImGuiWindowFlags_NoScrollWithMouse; }
 
             ImGui::PushStyleColor(ImGuiCol_ChildBg, ImGui::GetStyle().Colors[ImGuiCol_FrameBg]);
-            if (ImGui::BeginChild("ScrollingRegion", ImVec2(0, -footerHeightToReserve), false, childFlags))
+            if (ImGui::BeginChild("ScrollingRegion", ImVec2(0, 0), false, childFlags))
             {
                 for (const auto& msg : history)
                 {

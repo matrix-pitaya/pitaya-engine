@@ -1,6 +1,7 @@
 #pragma once
 
 #include<Editor/GUI/Panel/Panel.h>
+#include<Editor/GUI/Utils/Layout.h>
 
 #include<eastl/string_view.h>
 #include<array>
@@ -34,69 +35,18 @@ namespace Pitaya::Editor
     private:
         void OnImGuiRender() override
         {
-            ImGui::SetNextWindowSizeConstraints(ImVec2(600, 400), ImVec2(FLT_MAX, FLT_MAX));
-
-            ImVec2 standardPadding = ImGui::GetStyle().WindowPadding;
-            if (standardPadding.x == 0 && standardPadding.y == 0) { standardPadding = ImVec2(8.0f, 8.0f); }
-            ImGui::PushStyleVar(ImGuiStyleVar_WindowPadding, standardPadding);
-
-            // ImGuiTableFlags_ScrollY: 允许外层处理滚动（可选）
-            ImGuiTableFlags tableFlags = ImGuiTableFlags_Resizable | ImGuiTableFlags_BordersInnerV;
-
-            if (ImGui::BeginTable("PreferencesSplit", 2, tableFlags, ImGui::GetContentRegionAvail()))
-            {
-                // 配置第 0 列 (左侧)：使用拉伸模式，初始权重设为 0.25 (即代表默认占总宽度的 25%)
-                ImGui::TableSetupColumn("LeftPane", ImGuiTableColumnFlags_WidthStretch, 0.25f);
-                // 配置第 1 列 (右侧)：使用拉伸模式，初始权重设为 0.75 (默认占 75%)
-                ImGui::TableSetupColumn("RightPane", ImGuiTableColumnFlags_WidthStretch, 0.75f);
-
-                ImGui::TableNextRow();
-
-                // 渲染左侧列
-                ImGui::TableSetColumnIndex(0);
-                ImGui::BeginChild("LeftChild", ImVec2(0, 0), false, 0); // 在单元格内部使用 Child 填满高度 左侧菜单项多的时候可以独立滚动
-                if (ImGui::Selectable("General", selectedTab == SettingsTab::General)) { selectedTab = SettingsTab::General; }
-                if (ImGui::Selectable("Scripting", selectedTab == SettingsTab::Scripting)) { selectedTab = SettingsTab::Scripting; }
-                if (ImGui::Selectable("External Tools", selectedTab == SettingsTab::ExternalTools)) { selectedTab = SettingsTab::ExternalTools; }
-                if (ImGui::Selectable("Theme & Colors", selectedTab == SettingsTab::Theme)) { selectedTab = SettingsTab::Theme; }
-                if (ImGui::Selectable("Physics", selectedTab == SettingsTab::Physics)) { selectedTab = SettingsTab::Physics; }
-                ImGui::EndChild();
-
-                // 渲染右侧列
-                ImGui::TableSetColumnIndex(1);
-                ImGui::BeginChild("RightChild", ImVec2(0, 0), false, 0);
-                ImGui::Dummy(ImVec2(0, 2.0f));  // 人为制造一点边距 让文字不要贴着表格线
-                ImGui::Indent(4.0f);
-                switch (selectedTab)
+            constexpr const char* tabs[] = { "General", "Scripting", "External Tools", "Theme & Colors", "Physics" };
+            DrawSettingsLayout("PreferencesSplit", tabs, selectedTab, [this]
                 {
-                    case SettingsTab::General:
-                        DrawGeneralSettingsTab();
-                        break;
-
-                    case SettingsTab::Scripting:
-                        DrawScriptingSettingsTab();
-                        break;
-
-                    case SettingsTab::ExternalTools:
-                        DrawExternalToolsSettingsTab();
-                        break;
-
-
-                    case SettingsTab::Theme:
-                        DrawThemeSettingsTab();
-                        break;
-
-                    case SettingsTab::Physics:
-                        DrawPhysicsSettingsTab();
-                        break;
-                }
-                ImGui::Unindent(4.0f);
-                ImGui::EndChild();
-
-                ImGui::EndTable();
-            }
-
-            ImGui::PopStyleVar();
+                    switch (selectedTab)
+                    {
+                        case SettingsTab::General:       DrawGeneralSettingsTab(); break;
+                        case SettingsTab::Scripting:     DrawScriptingSettingsTab(); break;
+                        case SettingsTab::ExternalTools: DrawExternalToolsSettingsTab(); break;
+                        case SettingsTab::Theme:         DrawThemeSettingsTab(); break;
+                        case SettingsTab::Physics:       DrawPhysicsSettingsTab(); break;
+                    }
+                });
         }
         ImGuiWindowFlags GetWindowFlags() override
         {
@@ -115,7 +65,9 @@ namespace Pitaya::Editor
             ImGui::Checkbox("Enable Auto Save", &m_AutoSave);
 
             ImGui::BeginDisabled(!m_AutoSave);
-            ImGui::SliderInt("Auto Save Interval (Mins)", &m_AutoSaveInterval, 1, 60);
+            DrawFieldLabel("Auto Save Interval (Mins)", ImGui::GetFontSize() * 7.0f);
+            ImGui::SetNextItemWidth(-1.0f);
+            ImGui::SliderInt("##AutoSaveInterval", &m_AutoSaveInterval, 1, 60);
             ImGui::EndDisabled();
 
             ImGui::Spacing();
@@ -133,7 +85,9 @@ namespace Pitaya::Editor
             ImGui::Spacing();
 
             const char* themes[] = { "Dark" };
-            if (ImGui::Combo("Theme", &m_CurrentTheme, themes, IM_ARRAYSIZE(themes)))
+            DrawFieldLabel("Theme", ImGui::GetFontSize() * 6.0f);
+            ImGui::SetNextItemWidth(-1.0f);
+            if (ImGui::Combo("##Theme", &m_CurrentTheme, themes, IM_ARRAYSIZE(themes)))
             {
                 if (m_CurrentTheme == 0) { ImGui::StyleColorsDark(); }
                 if (m_CurrentTheme == 1) { ImGui::StyleColorsLight(); }
@@ -145,7 +99,9 @@ namespace Pitaya::Editor
             ImGui::Separator();
             ImGui::Spacing();
 
-            ImGui::DragFloat3("Gravity", m_DefaultGravity.data(), 0.1f);
+            DrawFieldLabel("Gravity", ImGui::GetFontSize() * 10.0f);
+            ImGui::SetNextItemWidth(-1.0f);
+            ImGui::DragFloat3("##Gravity", m_DefaultGravity.data(), 0.1f);
         }
 
     private:

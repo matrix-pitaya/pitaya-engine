@@ -114,6 +114,9 @@
     <ClInclude Include="GUI\Utils\InputText.h">
       <Filter>头文件</Filter>
     </ClInclude>
+    <ClInclude Include="GUI\Utils\Layout.h">
+      <Filter>头文件</Filter>
+    </ClInclude>
     <ClInclude Include="GUI\Utils\ScriptDragDrop.h">
       <Filter>头文件</Filter>
     </ClInclude>

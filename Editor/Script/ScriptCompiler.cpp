@@ -98,6 +98,8 @@ void Pitaya::Editor::ScriptCompiler::Update(ScriptRegistry* registry)
 				nextCheck = std::chrono::steady_clock::now() + std::chrono::seconds(5);
 				Pitaya::Log::Error("Script refresh failed: {}", error.what());
 			}
+			if (result != State::Waiting)
+				compiling.store(false, std::memory_order_relaxed);
 			state.store(result, std::memory_order_release);
 			state.notify_one();
 		}, "ScriptCompiler", trace);
@@ -225,7 +227,7 @@ Pitaya::Editor::ScriptCompiler::State Pitaya::Editor::ScriptCompiler::Start(bool
 	}
 	CloseHandle(worker.hThread);
 	process = worker.hProcess;
-	compiling = compile;
+	compiling.store(compile, std::memory_order_relaxed);
 	nextCheck = std::chrono::steady_clock::now() + std::chrono::milliseconds(33);
 	return State::Waiting;
 #else
@@ -264,7 +266,7 @@ Pitaya::Editor::ScriptCompiler::State Pitaya::Editor::ScriptCompiler::Poll()
 
 	if (!success)
 	{
-		Pitaya::Log::Error("Script {} failed. Keeping the last successful build.", compiling ? "compilation" : "scan");
+		Pitaya::Log::Error("Script {} failed. Keeping the last successful build.", IsCompiling() ? "compilation" : "scan");
 		return State::Idle;
 	}
 
@@ -293,7 +295,7 @@ Pitaya::Editor::ScriptCompiler::State Pitaya::Editor::ScriptCompiler::Publish()
 		return Start(false);
 	}
 
-	if (compiling)
+	if (IsCompiling())
 	{
 		std::error_code error;
 		std::filesystem::rename(output / "GameLogic.dll", assembly, error);
@@ -350,6 +352,7 @@ void Pitaya::Editor::ScriptCompiler::Release()
 
 	compileRequested = false;
 	projectRequested = false;
+	compiling.store(false, std::memory_order_relaxed);
 	retries = 0;
 	scanned = false;
 	workspace.clear();

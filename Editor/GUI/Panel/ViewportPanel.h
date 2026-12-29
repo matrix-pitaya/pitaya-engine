@@ -25,40 +25,29 @@ namespace Pitaya::Editor
     protected:
         void OnImGuiRender() override
         {
-            ImVec2 availSize = ImGui::GetContentRegionAvail();
-            if (availSize.x <= 0 || availSize.y <= 0) { return; }
+            viewportSize = ImVec2(0, 0);
+            const ImVec2 available = ImGui::GetContentRegionAvail();
+            if (available.x <= 0.0f || available.y <= 0.0f)
+                return;
 
-            ImVec2 renderSize;
-            float windowAspect = availSize.x / availSize.y;
-            if (windowAspect > aspectRatio)
+            const ImVec2 origin = ImGui::GetCursorScreenPos();
+            if (!textureId)
             {
-                renderSize.y = availSize.y;
-                renderSize.x = renderSize.y * aspectRatio;
-            }
-            else
-            {
-                renderSize.x = availSize.x;
-                renderSize.y = renderSize.x / aspectRatio;
+                constexpr const char* message = "No Framebuffer Texture";
+                const ImVec2 size = ImGui::CalcTextSize(message, nullptr, false, available.x);
+                const ImVec2 pos(origin.x + ImMax(0.0f, (available.x - size.x) * 0.5f),
+                    origin.y + ImMax(0.0f, (available.y - size.y) * 0.5f));
+                ImGui::GetWindowDrawList()->AddText(ImGui::GetFont(), ImGui::GetFontSize(), pos,
+                    ImGui::GetColorU32(ImGuiCol_TextDisabled), message, nullptr, available.x);
+                return;
             }
 
-            viewportSize = renderSize;
-            float offsetX = (availSize.x - renderSize.x) * 0.5f;
-            float offsetY = (availSize.y - renderSize.y) * 0.5f;
-
-            viewportPos = ImGui::GetCursorScreenPos();
-            viewportBoundsMin = ImVec2(viewportPos.x + offsetX, viewportPos.y + offsetY);
-
-            ImVec2 cursorPos = ImGui::GetCursorPos();
-            if (textureId)
-            {
-                ImGui::SetCursorPos(ImVec2(cursorPos.x + offsetX, cursorPos.y + offsetY));
-                ImGui::Image(textureId, renderSize, ImVec2(0, 1), ImVec2(1, 0));
-            }
-            else
-            {
-                ImGui::SetCursorPos(ImVec2(cursorPos.x + availSize.x * 0.5f - 80.0f, cursorPos.y + availSize.y * 0.5f));
-                ImGui::Text("No Framebuffer Texture");
-            }
+            const float width = ImMin(available.x, available.y * aspectRatio);
+            const ImVec2 size(width, width / aspectRatio);
+            ImGui::SetCursorScreenPos(ImVec2(origin.x + (available.x - size.x) * 0.5f, origin.y + (available.y - size.y) * 0.5f));
+            ImGui::Image(textureId, size, ImVec2(0, 1), ImVec2(1, 0));
+            viewportBoundsMin = ImGui::GetItemRectMin();
+            viewportSize = ImGui::GetItemRectSize();
         }
         ImGuiWindowFlags GetWindowFlags() override
         {
@@ -68,7 +57,6 @@ namespace Pitaya::Editor
     protected:
         void* textureId = nullptr;
         float aspectRatio = 16.0f / 9.0f;
-        ImVec2 viewportPos = ImVec2(0, 0);
         ImVec2 viewportSize = ImVec2(0, 0);
         ImVec2 viewportBoundsMin = ImVec2(0, 0);
     };

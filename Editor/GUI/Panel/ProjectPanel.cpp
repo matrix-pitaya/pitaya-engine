@@ -1,6 +1,7 @@
 #include<Editor/GUI/Panel/ProjectPanel.h>
 #include<Editor/Editor.h>
 #include<Editor/GUI/Utils/InputText.h>
+#include<Editor/GUI/Utils/Layout.h>
 #include<Editor/GUI/Utils/ScriptDragDrop.h>
 #include<Core/Utils/File.h>
 #include<Core/Utils/String.h>
@@ -16,6 +17,15 @@ namespace
     {
         const auto text = path.generic_u8string();
         return { reinterpret_cast<const char*>(text.data()), text.size() };
+    }
+    void DrawPathLabel(const std::string& label, ImVec2 pos)
+    {
+        const auto end = ImGui::GetItemRectMax();
+        const auto size = ImGui::CalcTextSize(label.c_str());
+        if (pos.x < end.x)
+            ImGui::RenderTextEllipsis(ImGui::GetWindowDrawList(), pos, end, end.x, label.c_str(), label.data() + label.size(), &size);
+        if (pos.x + size.x > end.x)
+            Pitaya::Editor::ShowItemTooltip(label.c_str());
     }
     const char* GetIcon(bool directory, bool script, bool opened)
     {
@@ -79,6 +89,7 @@ void Pitaya::Editor::ProjectPanel::OnImGuiRender()
         SetDirectory(assetRoot.path);
     }
 
+    bool create = false;
     const bool treeMode = ImGui::GetContentRegionAvail().x < 350.0f;
     if (ImGui::BeginChild(treeMode ? "FolderTreeMode" : "GridContentMode"))
     {
@@ -95,9 +106,12 @@ void Pitaya::Editor::ProjectPanel::OnImGuiRender()
         }
 
         revealScript = false;
-        DrawScriptMenu();
+        create = DrawScriptMenu();
     }
     ImGui::EndChild();
+
+    // Keep the modal ID stable when resizing switches between the tree and grid.
+    DrawCreateScriptDialog(create);
 }
 
 void Pitaya::Editor::ProjectPanel::SetDirectory(const std::filesystem::path& directory)
@@ -132,7 +146,7 @@ void Pitaya::Editor::ProjectPanel::DrawDirectoryTree(const FileNode& node)
         const float iconX = start.x + ImGui::GetTreeNodeToLabelSpacing();
         auto* drawList = ImGui::GetWindowDrawList();
         drawList->AddText(ImVec2(iconX, start.y), GetIconColor(node.isDirectory, node.isScript), GetIcon(node.isDirectory, node.isScript, opened));
-        drawList->AddText(ImVec2(iconX + ImGui::GetFontSize() + 4.0f, start.y), ImGui::GetColorU32(ImGuiCol_Text), node.name.c_str());
+        DrawPathLabel(node.name, ImVec2(iconX + ImGui::GetFontSize() + ImGui::GetStyle().ItemInnerSpacing.x, start.y));
     }
 
     if (ImGui::IsItemClicked() || ImGui::IsItemClicked(ImGuiMouseButton_Right))
@@ -166,7 +180,9 @@ void Pitaya::Editor::ProjectPanel::DrawDirectoryContents()
         SetDirectory(currentDirectory.parent_path());
     ImGui::EndDisabled();
     ImGui::SameLine();
-    ImGui::TextUnformatted(directoryLabel.c_str());
+    const ImVec2 pathPos = ImGui::GetCursorScreenPos();
+    ImGui::Dummy(ImVec2(ImGui::GetContentRegionAvail().x, ImGui::GetFrameHeight()));
+    DrawPathLabel(directoryLabel, ImVec2(pathPos.x, pathPos.y + ImGui::GetStyle().FramePadding.y));
     ImGui::Separator();
 
     const float iconSize = ImGui::GetFontSize() * 2.5f;
@@ -263,22 +279,26 @@ const eastl::vector<Pitaya::Editor::ProjectPanel::FileNode>& Pitaya::Editor::Pro
     return cache.nodes;
 }
 
-void Pitaya::Editor::ProjectPanel::DrawScriptMenu()
+bool Pitaya::Editor::ProjectPanel::DrawScriptMenu()
 {
+    ContextMenuStyle style;
+    if (!ImGui::BeginPopupContextWindow("ProjectMenu"))
+        return false;
+
     auto& editor = Pitaya::Editor::Editor::Instance();
     auto& compiler = editor.GetScriptCompiler();
-    bool create = false;
-    {
-        ContextMenuStyle style;
-        if (ImGui::BeginPopupContextWindow("ProjectMenu"))
-        {
-            create = ImGui::MenuItemEx("Create C# Script", ICON_FA_FILE_CODE);
-            if (ImGui::MenuItemEx("Compile Scripts", ICON_FA_GEARS, nullptr, false,
-                !compiler.IsRefreshing() && !editor.GetStateMachine().IsGameplayActive()))
-                compiler.RequestCompile();
-            ImGui::EndPopup();
-        }
-    }
+    const bool create = ImGui::MenuItemEx("Create C# Script", ICON_FA_FILE_CODE);
+    if (ImGui::MenuItemEx("Compile Scripts", ICON_FA_GEARS, nullptr, false,
+        !compiler.IsRefreshing() && !editor.GetStateMachine().IsGameplayActive()))
+        compiler.RequestCompile();
+    ImGui::EndPopup();
+    return create;
+}
+
+void Pitaya::Editor::ProjectPanel::DrawCreateScriptDialog(bool create)
+{
+    if (!create && !ImGui::IsPopupOpen("Create C# Script"))
+        return;
     if (create)
     {
         std::error_code error;
@@ -293,13 +313,20 @@ void Pitaya::Editor::ProjectPanel::DrawScriptMenu()
     }
 
     ImGui::PushStyleVar(ImGuiStyleVar_WindowPadding, ImVec2(12.0f, 12.0f));
-    if (ImGui::BeginPopupModal("Create C# Script", nullptr, ImGuiWindowFlags_AlwaysAutoResize))
+    const auto* viewport = ImGui::GetMainViewport();
+    const float width = std::clamp(viewport->WorkSize.x - 16.0f, 1.0f, ImGui::GetFontSize() * 20.0f + 24.0f);
+    ImGui::SetNextWindowPos(viewport->GetWorkCenter(), ImGuiCond_Always, ImVec2(0.5f, 0.5f));
+    ImGui::SetNextWindowSize(ImVec2(width, 0));
+    if (ImGui::BeginPopupModal("Create C# Script", nullptr, ImGuiWindowFlags_AlwaysAutoResize | ImGuiWindowFlags_NoMove))
     {
+        auto& editor = Pitaya::Editor::Editor::Instance();
+        auto& compiler = editor.GetScriptCompiler();
+        ImGui::PushTextWrapPos(0.0f);
         ImGui::TextDisabled("%s", scriptDirectoryLabel.c_str());
         ImGui::Spacing();
         if (ImGui::IsWindowAppearing())
             ImGui::SetKeyboardFocusHere();
-        ImGui::SetNextItemWidth(320.0f);
+        ImGui::SetNextItemWidth(-1.0f);
         const bool enter = InputText("##ScriptName", scriptName, "Class name", ImGuiInputTextFlags_EnterReturnsTrue);
         if (ImGui::IsItemEdited())
             scriptError = nullptr;
@@ -322,6 +349,7 @@ void Pitaya::Editor::ProjectPanel::DrawScriptMenu()
             ImGui::CloseCurrentPopup();
         if (scriptError)
             ImGui::TextColored(ImVec4(1.0f, 0.45f, 0.35f, 1.0f), "%s", scriptError);
+        ImGui::PopTextWrapPos();
         ImGui::EndPopup();
     }
     ImGui::PopStyleVar();

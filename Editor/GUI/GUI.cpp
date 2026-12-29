@@ -23,6 +23,7 @@
 
 #include<eastl/string.h>
 #include<mimalloc.h>
+#include<cmath>
 #include<exception>
 #include<stdexcept>
 #include<thread>
@@ -396,8 +397,9 @@ void Pitaya::Editor::GUI::SetupDockSpace()
 			ImGui::DockBuilderSetNodeSize(dockspaceId, ImGui::GetMainViewport()->WorkSize);
 			ImGui::DockBuilderFinish(dockspaceId);
 		}
-		ImGui::DockSpace(dockspaceId, ImVec2(0.0f, 0.0f), dockspaceFlags);
+		ImGui::DockSpace(dockspaceId, ImVec2(0.0f, -ImGui::GetFrameHeight()), dockspaceFlags);
 	}
+	DrawStatusBar();
 
 	if (styleColorPushCount > 0)
 	{
@@ -457,21 +459,30 @@ void Pitaya::Editor::GUI::DrawToolbar()
 	ImGui::PushStyleColor(ImGuiCol_ChildBg, toolbarBgColor);
 	ImGui::PushStyleVar(ImGuiStyleVar_WindowPadding, ImVec2(0.0f, 0.0f));
 
-	float toolbarHeight = 24.0f;
-	ImGui::BeginChild("##EditorToolbar", ImVec2(0, toolbarHeight), false, ImGuiWindowFlags_NoScrollbar | ImGuiWindowFlags_NoScrollWithMouse);
+	const float windowWidth = ImGui::GetContentRegionAvail().x;
+	const float buttonSize = ImGui::GetFontSize() + 4.0f;
+	const ImVec2 btnSize(buttonSize, buttonSize);
+	constexpr float sidePadding = 8.0f;
+	constexpr float spacing = 6.0f;
+	const float leftEnd = sidePadding + 4.0f * buttonSize + 3.0f * 2.0f;
+	const float centerGroupWidth = 3.0f * buttonSize + 2.0f * spacing;
+	const float centerX = (windowWidth - centerGroupWidth) * 0.5f;
+	const bool wrap = centerX < leftEnd + spacing;
+	const float rowHeight = buttonSize + 4.0f;
+	const float rightWidth = ImMax(66.0f, ImGui::CalcTextSize(ICON_FA_GLOBE " Global").x + 4.0f);
+	const float rightSpace = windowWidth - sidePadding - spacing - (wrap ? leftEnd : centerX + centerGroupWidth);
+	const bool iconOnly = rightSpace < rightWidth;
+	const float rightBtnWidth = iconOnly ? buttonSize : rightWidth;
+	const float rightX = windowWidth - rightBtnWidth - sidePadding;
+	const bool extraRow = rightSpace < rightBtnWidth;
+	const float toolbarHeight = rowHeight * (extraRow ? 3.0f : wrap ? 2.0f : 1.0f);
+	constexpr float centerY = 2.0f;
 
+	ImGui::BeginChild("##EditorToolbar", ImVec2(0, toolbarHeight), false, ImGuiWindowFlags_NoScrollbar | ImGuiWindowFlags_NoScrollWithMouse);
 	ImGui::PushStyleVar(ImGuiStyleVar_FrameBorderSize, 1.0f);
 	ImGui::PushStyleVar(ImGuiStyleVar_FrameRounding, 3.0f);
-	ImGui::PushStyleVar(ImGuiStyleVar_FramePadding, ImVec2(2.0f, 2.0f));	//强制缩小内部边距 使16px的图标在20x20的按钮中完美居中(16 + 2x2 = 20)
+	ImGui::PushStyleVar(ImGuiStyleVar_FramePadding, ImVec2(2.0f, 2.0f));
 	ImGui::PushStyleColor(ImGuiCol_Border, style.Colors[ImGuiCol_BorderShadow]);
-
-	//布局基础参数 
-	float buttonSize = 20.0f;
-	ImVec2 btnSize(buttonSize, buttonSize);
-	float centerY = (toolbarHeight - buttonSize) * 0.5f; //Y轴动态居中
-	float sidePadding = 8.0f;
-	float windowWidth = ImGui::GetWindowWidth();	//获取整个工具栏真正的总宽度
-
 	ImVec4 bgNormal = style.Colors[ImGuiCol_Button];
 	ImVec4 bgHover = style.Colors[ImGuiCol_ButtonHovered];
 	ImVec4 bgActiveClick = style.Colors[ImGuiCol_ButtonActive];
@@ -507,11 +518,7 @@ void Pitaya::Editor::GUI::DrawToolbar()
 	ImGui::PopStyleVar();
 
 	//中间区域 
-	float spacing = 6.0f;
-	float centerGroupWidth = (buttonSize * 3.0f) + (spacing * 2.0f); //精确计算3个正方形按钮加间距的总宽度 (3 * 20) + (2 * 6) = 72
-	float centerX = (windowWidth - centerGroupWidth) * 0.5f; //居中公式 = (屏幕总宽 - 组总宽) / 2
-
-	ImGui::SetCursorPosY(centerY);
+	ImGui::SetCursorPosY(wrap ? rowHeight + centerY : centerY);
 	ImGui::SetCursorPosX(centerX);
 	ImGui::PushStyleVar(ImGuiStyleVar_ItemSpacing, ImVec2(spacing, 0.0f));
 
@@ -567,23 +574,19 @@ void Pitaya::Editor::GUI::DrawToolbar()
 	if (!gameplayActive) { ImGui::EndDisabled(); }
 
 	ImGui::PopStyleVar(); //弹出中部的间距
-	if (compiling && windowWidth > 540.0f)
+	const float textEnd = wrap ? windowWidth - sidePadding : rightX - spacing;
+	if (compiling && centerX + centerGroupWidth + 10.0f + ImGui::CalcTextSize("Refreshing scripts...").x <= textEnd)
 	{
 		ImGui::SameLine(0.0f, 10.0f);
 		ImGui::TextDisabled("Refreshing scripts...");
 	}
 
-	//右侧区域
-	float rightBtnWidth = 66.0f;
-
-	//核心定位：总宽度 - 按钮本身宽度 - 要求的右边距
-	float rightX = windowWidth - rightBtnWidth - sidePadding;
-
-	ImGui::SetCursorPosY(centerY);
+	const char* local = iconOnly ? ICON_FA_CUBE : ICON_FA_CUBE " Local";
+	const char* global = iconOnly ? ICON_FA_GLOBE : ICON_FA_GLOBE " Global";
+	ImGui::SetCursorPosY(extraRow ? rowHeight * 2.0f + centerY : centerY);
 	ImGui::SetCursorPosX(rightX);
-	if (ImGui::Button(context.ToolState.IsLocal ? ICON_FA_CUBE " Local" : ICON_FA_GLOBE " Global", ImVec2(rightBtnWidth, buttonSize))) { context.ToolState.IsLocal = !context.ToolState.IsLocal; }
+	if (ImGui::Button(context.ToolState.IsLocal ? local : global, ImVec2(rightBtnWidth, buttonSize))) { context.ToolState.IsLocal = !context.ToolState.IsLocal; }
 	if (ImGui::IsItemHovered()) { ImGui::SetTooltip("Toggle Gizmo Coordinate Space"); }
-
 	ImGui::PopStyleColor(); //ImGuiCol_Border
 	ImGui::PopStyleVar(3);
 
@@ -600,6 +603,37 @@ void Pitaya::Editor::GUI::DrawToolbar()
 
 	ImGui::PopStyleVar();	//背景Padding
 	ImGui::PopStyleColor(); //ChildBg颜色
+}
+void Pitaya::Editor::GUI::DrawStatusBar()
+{
+	const float height = ImGui::GetFrameHeight();
+	const ImVec2 pos = ImGui::GetWindowPos();
+	const ImVec2 size = ImGui::GetWindowSize();
+	const ImVec2 bottomRight(pos.x + size.x, pos.y + size.y);
+	const ImVec2 topLeft(pos.x, bottomRight.y - height);
+	auto* drawList = ImGui::GetWindowDrawList();
+	drawList->AddRectFilled(topLeft, bottomRight, ImGui::GetColorU32(ImGuiCol_MenuBarBg));
+	drawList->AddLine(topLeft, ImVec2(bottomRight.x, topLeft.y), ImGui::GetColorU32(ImGuiCol_Separator));
+
+	const bool compiling = Pitaya::Editor::Editor::Instance().GetScriptCompiler().IsCompiling();
+	const float radius = height * 0.33f;
+	const ImVec2 center(bottomRight.x - ImGui::GetStyle().WindowPadding.x - radius, topLeft.y + height * 0.5f);
+	if (compiling)
+	{
+		const float angle = static_cast<float>(std::fmod(ImGui::GetTime(), 1.0)) * 2.0f * IM_PI;
+		drawList->AddCircle(center, radius, ImGui::GetColorU32(ImGuiCol_Text, 0.2f), 0, 2.0f);
+		drawList->PathArcTo(center, radius - 0.5f, angle, angle + 1.4f * IM_PI, 24);
+		drawList->PathStroke(ImGui::GetColorU32(ImGuiCol_SliderGrab), ImDrawFlags_None, 2.0f);
+	}
+	else
+	{
+		const auto color = ImGui::GetColorU32(ImGuiCol_Text, 0.85f);
+		drawList->AddCircle(center, radius, color, 0, 1.5f);
+		ImGui::RenderCheckMark(drawList, ImVec2(center.x - radius * 0.5f, center.y - radius * 0.5f), color, radius);
+	}
+
+	if (ImGui::IsWindowHovered() && ImGui::IsMouseHoveringRect(ImVec2(center.x - height * 0.5f, topLeft.y), bottomRight))
+		ImGui::SetTooltip(compiling ? "Compiling scripts..." : "Script compiler idle");
 }
 void Pitaya::Editor::GUI::DrawPanels()
 {

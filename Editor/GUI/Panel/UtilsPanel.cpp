@@ -1,4 +1,5 @@
 #include<Editor/GUI/Panel/UtilsPanel.h>
+#include<Editor/GUI/Utils/Layout.h>
 #include<Editor/GUI/FileDialog/Tinyfiledialogs/tinyfiledialogs.h>
 #include<Editor/Editor.h>
 #include<Log/Common/FuncTable.h>
@@ -79,50 +80,11 @@ namespace
 
 void Pitaya::Editor::UtilsPanel::OnImGuiRender()
 {
-    ImGui::SetNextWindowSizeConstraints(ImVec2(600, 400), ImVec2(FLT_MAX, FLT_MAX));
-    ImVec2 standardPadding = ImGui::GetStyle().WindowPadding;
-    if (standardPadding.x == 0 && standardPadding.y == 0) { standardPadding = ImVec2(8.0f, 8.0f); }
-    ImGui::PushStyleVar(ImGuiStyleVar_WindowPadding, standardPadding);
-    ImGuiTableFlags tableFlags = ImGuiTableFlags_Resizable | ImGuiTableFlags_BordersInnerV;
-
-    // 创建充满可用区域的二列表格 
-    if (ImGui::BeginTable("UtilsSplit", 2, tableFlags, ImGui::GetContentRegionAvail()))
-    {
-        ImGui::TableSetupColumn("LeftPane", ImGuiTableColumnFlags_WidthStretch, 0.25f);   // 配置第 0 列 (左侧)，比例约占 25% (0.25f)
-        ImGui::TableSetupColumn("RightPane", ImGuiTableColumnFlags_WidthStretch, 0.75f);   // 配置第 1 列 (右侧)，比例约占 75% (0.75f)
-
-        ImGui::TableNextRow();
-
-        // 左侧列：工具列表
-        ImGui::TableSetColumnIndex(0);
-        ImGui::BeginChild("LeftChild", ImVec2(0, 0), false, 0); // 在单元格内开启子窗口以支持独立滚动
-        if (ImGui::Selectable("Offline PreBaking Tool", selectedSettingsTab == SettingsTab::OfflinePreBaking)) { selectedSettingsTab = SettingsTab::OfflinePreBaking; }
-        ImGui::EndChild();
-
-        // 右侧列：具体面板 
-        ImGui::TableSetColumnIndex(1);
-        ImGui::BeginChild("RightChild", ImVec2(0, 0), false, 0);
-        ImGui::Dummy(ImVec2(0, 2.0f));  // 制造一点垂直上边距，不让文字死死贴在一起
-        ImGui::Indent(4.0f);            // 往右缩进，提供留白空间
-
-        switch (selectedSettingsTab)
+    constexpr const char* tabs[] = { "Offline PreBaking Tool" };
+    DrawSettingsLayout("UtilsSplit", tabs, selectedSettingsTab, [this]
         {
-            case SettingsTab::OfflinePreBaking:
-                DrawOfflinePreBakingTool();
-                break;
-
-            default:
-                ImGui::Text("Error tab, there is nothing here yet.");
-                break;
-        }
-
-        ImGui::Unindent(4.0f);
-        ImGui::EndChild();
-
-        ImGui::EndTable();
-    }
-
-    ImGui::PopStyleVar();
+            DrawOfflinePreBakingTool();
+        });
 }
 void Pitaya::Editor::UtilsPanel::DrawOfflinePreBakingTool()
 {
@@ -133,12 +95,25 @@ void Pitaya::Editor::UtilsPanel::DrawOfflinePreBakingTool()
     ImGui::Separator();
     ImGui::Spacing();
 
-    ImGui::AlignTextToFramePadding();
-    ImGui::Text("Input Hdr File:");
-    ImGui::SameLine();
-    ImGui::InputText("##Input", inputObjPath, sizeof(inputObjPath));
-    ImGui::SameLine();
-    if (ImGui::Button("Browse...##InputBtn"))
+    const auto drawPath = []<std::size_t N>(const char* label, char (&path)[N])
+        {
+            const auto& style = ImGui::GetStyle();
+            const float browseWidth = ImGui::CalcTextSize("Browse...").x + 2.0f * style.FramePadding.x;
+            const float minWidth = ImGui::GetFontSize() * 6.0f + style.ItemSpacing.x + browseWidth;
+            DrawFieldLabel(label, minWidth, ImGui::CalcTextSize("Output War File").x + style.ItemSpacing.x);
+
+            ImGui::PushID(label);
+            const bool sameLine = ImGui::GetContentRegionAvail().x >= minWidth;
+            ImGui::SetNextItemWidth(sameLine ? -browseWidth - style.ItemSpacing.x : -1.0f);
+            ImGui::InputText("##Path", path, sizeof(path));
+            if (sameLine)
+                ImGui::SameLine();
+            const bool browse = ImGui::Button("Browse...");
+            ImGui::PopID();
+            return browse;
+        };
+
+    if (drawPath("Input Hdr File", inputObjPath))
     {
         const char* filterPatterns[1] = { "*.hdr" };
         const char* selectedPath = tinyfd_openFileDialog(
@@ -148,12 +123,7 @@ void Pitaya::Editor::UtilsPanel::DrawOfflinePreBakingTool()
 
     ImGui::Spacing();
 
-    ImGui::AlignTextToFramePadding();
-    ImGui::Text("Output War Dir:");
-    ImGui::SameLine();
-    ImGui::InputText("##Output", outputPath, sizeof(outputPath));
-    ImGui::SameLine();
-    if (ImGui::Button("Browse...##OutputBtn"))
+    if (drawPath("Output War File", outputPath))
     {
         const char* filterPatterns[1] = { "*.war" };
         const char* savedPath = tinyfd_saveFileDialog(
@@ -165,7 +135,7 @@ void Pitaya::Editor::UtilsPanel::DrawOfflinePreBakingTool()
     ImGui::Separator();
     ImGui::Spacing();
 
-    if (ImGui::Button("Offline PreBaking", ImVec2(240, 30)))
+    if (ImGui::Button("Offline PreBaking", ImVec2(std::min(240.0f, ImGui::GetContentRegionAvail().x), ImGui::GetFrameHeight() + 8.0f)))
     {
         if (inputObjPath[0] != '\0' && outputPath[0] != '\0')
         {

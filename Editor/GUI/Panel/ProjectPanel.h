@@ -48,7 +48,8 @@ namespace Pitaya::Editor
         const eastl::vector<FileNode>& GetCachedDirectoryNodes(const std::filesystem::path& directory);
 
     private:
-        void DrawScriptMenu();
+        bool DrawScriptMenu();
+        void DrawCreateScriptDialog(bool create);
         const char* CreateScript();
 
     private:

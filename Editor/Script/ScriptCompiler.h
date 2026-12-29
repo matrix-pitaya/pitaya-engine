@@ -51,6 +51,10 @@ namespace Pitaya::Editor
 			const auto current = state.load(std::memory_order_acquire);
 			return compileRequested || projectRequested || (current != State::Idle && current != State::Checking);
 		}
+		inline bool IsCompiling() const noexcept
+		{
+			return compiling.load(std::memory_order_relaxed);
+		}
 		inline void RequestCompile() noexcept
 		{
 			compileRequested = true;
@@ -82,6 +86,7 @@ namespace Pitaya::Editor
 		bool compileRequested = false;
 		bool projectRequested = false;
 		std::atomic<State> state = State::Idle;
+		std::atomic<bool> compiling = false;
 
 		// One scheduler job owns this data until it publishes its state.
 		ScriptRegistry pending;
@@ -93,7 +98,6 @@ namespace Pitaya::Editor
 		eastl::vector<Source> sources;
 		void* process = nullptr;
 		unsigned retries = 0;
-		bool compiling = false;
 		bool scanned = false;
 	};
 }
