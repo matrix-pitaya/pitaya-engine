@@ -34,15 +34,24 @@ namespace
     }
 }
 
-bool Pitaya::Import::StbImageTextureImporter::Import(Pitaya::Core::GUID guid, const std::filesystem::path& file, bool isFlipVerticallyOnLoad, bool isGenerateMipmap, Pitaya::Import::Texture2DImportResult& out)
+bool Pitaya::Import::StbImageTextureImporter::Import(Pitaya::Core::GUID guid, const std::filesystem::path& file, bool isFlipVerticallyOnLoad, const TextureImportSettings& settings, Pitaya::Import::Texture2DImportResult& out)
 {
     stbi_set_flip_vertically_on_load_thread(isFlipVerticallyOnLoad);
     if (!DecodeRGBA(file, out.Width, out.Height, out.Usage, out.Data))
         return false;
 
+    // The decoder identifies HDR pixels. Only byte textures use the configured color space.
+    if (out.Usage != Pitaya::Asset::TextureUsage::HDR)
+    {
+        if (settings.Usage != Pitaya::Asset::TextureUsage::Color && settings.Usage != Pitaya::Asset::TextureUsage::Linear)
+            return false;
+        out.Usage = settings.Usage;
+    }
+
     out.Channels = 4;
-    out.isNearest = false;
-    out.IsGenerateMipmap = isGenerateMipmap;
+    out.isNearest = settings.Nearest;
+    out.IsGenerateMipmap = settings.GenerateMipmap;
+    out.AddressMode = settings.AddressMode;
     out.GUID = guid;
     return true;
 }

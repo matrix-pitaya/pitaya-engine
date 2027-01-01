@@ -165,6 +165,7 @@
     <ClInclude Include="Common\ImportResult.h" />
     <ClInclude Include="Common\MeshAPI.h" />
     <ClInclude Include="Common\TextureAPI.h" />
+    <ClInclude Include="Common\TextureImportSettings.h" />
     <ClInclude Include="MeshImporter\Backend\AssimpMeshImporter.h" />
     <ClInclude Include="MeshImporter\Frontend\MeshImporter.h" />
     <ClInclude Include="ShaderImporter\ShaderImporter.h" />

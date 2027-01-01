@@ -64,7 +64,6 @@ namespace
         read(0, aiTextureType_BASE_COLOR);
         read(0, aiTextureType_DIFFUSE);
         read(1, aiTextureType_NORMALS);
-        read(1, aiTextureType_HEIGHT);
         read(2, aiTextureType_METALNESS);
         read(3, aiTextureType_DIFFUSE_ROUGHNESS);
         read(4, aiTextureType_AMBIENT_OCCLUSION);

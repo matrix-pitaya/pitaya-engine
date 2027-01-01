@@ -47,7 +47,7 @@ if (Pitaya::Asset::GetAssetGUIDByPath("project:/Models/Chair.obj", id))
 
 `AssetHub` 内部的 `AssetRegistry` 维护路径和 GUID 的映射，解析模型引用的材质。`AssetSourceIndex` 记录已加载资产使用的源文件，重导入时据此找出受影响的资产。`AssetRequests` 负责在主线程派发请求回调。
 
-1. 主线程向 `AssetHub` 发起加载，内部的 `AssetCache` 按类型和 GUID 合并重复请求。
+1. 主线程向 `AssetHub` 发起加载，内部的 `AssetCache` 按类型和 GUID 合并重复请求。同一纹理在不同材质槽中共享同一个条目。
 2. TaskScheduler 执行文件读取、解码、依赖解析和缓存读写。计算源文件指纹和读写缓存产物的代码封装在 `AssetHub.cpp` 的 `AssetLoader` 内。工作线程只投递 CPU 结果。
 3. Engine 在 BeginFrame 收取渲染回执并调用 AssetHub 的 Synchronize。此阶段独立于 Play 和暂停。CPU 结果按约 2 ms 的软预算接入，单项任务不能中途打断。
 4. Engine 在 EndFrame 提交资源命令。AssetHub 的提交缓冲区和 ResourceDispatcher 的待处理、执行缓冲区各预留 64 条命令。待处理区为空时直接交换存储，有积压时按顺序移动追加，容量不足时自动扩容。渲染线程只在上一批执行完后接收下一批。
@@ -60,7 +60,26 @@ if (Pitaya::Asset::GetAssetGUIDByPath("project:/Models/Chair.obj", id))
 
 模型优先使用同目录下与材质同名的 `.mat`。缺失时按模型描述创建当前版本的内存材质，不会写回用户的文件。Shader 是材质的必需依赖。网格和贴图可以分批就绪，贴图按 PBR 槽位回退到白、黑或平面法线贴图。
 
-`Library/Artifacts` 保存可重建的本地 CPU 产物，涵盖纹理、Cubemap、Shader、静态和蒙皮模型、天空盒。材质与渲染目标直接读取描述文件。缓存按 GUID、资源类型和源文件内容指纹区分，格式版本、校验和或长度验证失败会重新导入。单个产物超过 512 MiB 时跳过缓存。旧指纹文件当前不会自动清理。关闭引擎后可删除该缓存目录来释放空间。
+## 贴图用途与导入缓存
+
+二维纹理统一使用 `LoadAsset<Texture>(id)` 加载。每个 GUID 对应一套导入设置，材质槽只保存引用。新建贴图的 `.meta` 会写入默认设置。原有两行格式仍然有效，按默认设置导入。修改已有文件时，保留 `PitayaAsset 1` 和原 GUID 行，在后面添加下面的配置即可。
+
+```yaml
+Texture:
+  Usage: Color
+  GenerateMipmap: true
+  Filter: Linear
+  AddressMode: Repeat
+```
+
+- 底色和自发光贴图通常使用 `Color`（sRGB）。法线、金属度、粗糙度、环境遮蔽等数据贴图应设为 `Linear`。HDR 图像由解码器识别并保留浮点格式。
+- `GenerateMipmap` 可选 `true` 或 `false`，`Filter` 可选 `Linear` 或 `Nearest`，`AddressMode` 可选 `Repeat` 或 `ClampToEdge`。
+- 导入模型时，只有显式声明的法线槽会自动绑定法线。高度图不会当作切线空间法线使用。若 OBJ 将实际法线图写入 `map_Bump`，可在同名 `.mat` 的 `Textures.uNormalMap.GUID` 中指定该贴图，并将贴图的 `Usage` 设为 `Linear`。缺少法线贴图时使用平面法线。
+- 贴图源文件和 `.meta` 都参与缓存指纹计算。启用监听后，修改配置会触发已加载贴图的重载。配置错误时保留上次成功发布的纹理，修正并保存即可重试。
+
+`Library/Artifacts` 保存可重建的本地 CPU 产物，涵盖纹理、Cubemap、Shader、静态和蒙皮模型、天空盒。材质与渲染目标直接读取描述文件。缓存按 GUID、资源类型和输入内容指纹区分，版本、校验和或长度验证失败时自动重新导入。单个产物超过 512 MiB 时跳过缓存。旧指纹文件当前不会自动清理。关闭引擎后可删除该缓存目录来释放空间。
+
+只有当缓存二进制布局不兼容，或导入逻辑改变导致相同输入的旧结果失效时，才需要由引擎开发者提升 `ArtifactCodec::Version`。修改源文件、贴图设置、渲染逻辑或普通业务代码都不需要改这个数字。它与 `.meta` 文件头的格式版本和运行时重载的 `Revision` 各自独立。
 
 ## 常驻材质池
 

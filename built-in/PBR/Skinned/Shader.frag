@@ -239,11 +239,9 @@ void main()
 
     vec3 V = normalize(Position.xyz - v2f.fragPos);
     vec3 albedoLinear = albedo.rgb;
+    vec3 F0 = mix(vec3(0.04), albedoLinear, metallic);
 
     // Ambient (IBL or fallback AmbientColor)
-    vec3 F0 = mix(vec3(0.04), albedoLinear, metallic);
-    vec3 kS = FresnelSchlick(F0, max(dot(N, V), 0.0));
-    vec3 kD_ibl = (1.0 - kS) * (1.0 - metallic);
     vec3 ambient;
 
     vec3 fallbackAmbient = AmbientColor.rgb * albedoLinear * ao;
@@ -254,15 +252,18 @@ void main()
     }
     else
     {
+        // The BRDF LUT already integrates Schlick Fresnel into a scale and bias for F0.
+        vec2 brdf = texture(sampler2D(BRDFLUTHandle), vec2(max(dot(N, V), 0.0), roughness)).rg;
+        vec3 specularWeight = F0 * brdf.x + brdf.y;
+        vec3 diffuseWeight = max(vec3(1.0) - specularWeight, vec3(0.0)) * (1.0 - metallic);
         vec3 irradiance = texture(samplerCube(IrradianceHandle), N).rgb;
-        vec3 diffuseIBL = kD_ibl * albedoLinear * irradiance / PI;
+        vec3 diffuseIBL = diffuseWeight * albedoLinear * irradiance / PI;
 
         vec3 R = reflect(-V, N);
         const float MAX_MIP = 5.0;
         float lod = roughness * MAX_MIP;
         vec3 prefilteredColor = textureLod(samplerCube(PrefilteredHandle), R, lod).rgb;
-        vec2 brdf = texture(sampler2D(BRDFLUTHandle), vec2(max(dot(N, V), 0.0), roughness)).rg;
-        vec3 specularIBL = prefilteredColor * (kS * brdf.x + brdf.y);
+        vec3 specularIBL = prefilteredColor * specularWeight;
 
         ambient = (diffuseIBL + specularIBL) * ao;
     }
@@ -308,7 +309,6 @@ void main()
         float NdotH = max(dot(N, H), 0.0);
 
         // Cook-Torrance
-        vec3 F0 = mix(vec3(0.04), albedoLinear, metallic);
         vec3 F = FresnelSchlick(F0, max(dot(H, V), 0.0));
         float D = DistributionGGX(N, H, roughness);
         float G = GeometrySmith(N, V, L, roughness);

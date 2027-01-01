@@ -4,7 +4,7 @@
 
 namespace Pitaya::Graphic
 {
-    class Texture2D;
+    struct Texture2D;
     class Texture2DArray;
     class TextureCubemap;
 

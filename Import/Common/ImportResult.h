@@ -11,6 +11,7 @@
 #include<Graphic/Layout/BufferLayout.h>
 #include<Graphic/Layout/BufferElement.h>
 #include<Graphic/Frontend/Buffer/FrameBuffer.h>
+#include<Graphic/Frontend/Texture/Texture2D.h>
 #include<Asset/Common/TextureUsage.h>
 
 #include<array>
@@ -29,6 +30,7 @@ namespace Pitaya::Import
 		bool IsGenerateMipmap = true;
 		bool isNearest = false;
 		Pitaya::Asset::TextureUsage Usage = Pitaya::Asset::TextureUsage::Color;
+		Pitaya::Graphic::Texture2D::AddressMode AddressMode = Pitaya::Graphic::Texture2D::AddressMode::Repeat;
 		eastl::vector<uint8_t> Data; // Pixel data decoded by stb_image
 		Pitaya::Core::GUID GUID;
 	};

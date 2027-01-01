@@ -111,6 +111,9 @@ bool Pitaya::Asset::AssetHub::AssetLoader::SourceFingerprint::VisitFolder(const 
 template<typename Visitor>
 bool Pitaya::Asset::AssetHub::AssetLoader::SourceFingerprint::VisitDependencies(const std::filesystem::path& source, Visitor&& visit)
 {
+    if (AssetLoader::IsTexture2D(source))
+        return visit(AssetRegistry::MetadataPath(source));
+
     const auto extension = Pitaya::Core::ToLower(Pitaya::Core::ToUTF8(source.extension()));
     if (IsShader(extension) || extension == ".cubemap")
         return VisitFolder(source, extension == ".cubemap", visit);
@@ -373,7 +376,8 @@ bool Pitaya::Asset::AssetHub::AssetLoader::ArtifactCodec::Archive<Reading>::Payl
         const size_t stride = data.Usage == TextureUsage::HDR ? 4 * sizeof(float) : 4;
         if constexpr (std::is_same_v<T, Pitaya::Import::Texture2DImportResult>)
         {
-            return data.Channels == 4 && Pixels(data.Data, data.Width, data.Height, stride);
+            return Fields(data.AddressMode) && data.AddressMode <= Pitaya::Graphic::Texture2D::AddressMode::ClampToEdge &&
+                data.Channels == 4 && Pixels(data.Data, data.Width, data.Height, stride);
         }
         else
         {
@@ -591,7 +595,12 @@ bool Pitaya::Asset::AssetHub::AssetLoader::IsTexture2D(const std::filesystem::pa
 }
 bool Pitaya::Asset::AssetHub::AssetLoader::Load(Pitaya::Core::GUID guid, const std::filesystem::path& path, Pitaya::Import::Texture2DImportResult& out)
 {
-    return IsTexture2D(path) && Pitaya::IO::IsFile(path) && Pitaya::Import::Import(guid, path, true, true, out);
+    Pitaya::Core::GUID id;
+    Pitaya::Import::TextureImportSettings settings;
+    if (!AssetRegistry::ReadMetadata(AssetRegistry::MetadataPath(path), id, &settings) || id != guid)
+        throw std::runtime_error("Invalid texture metadata: " + Pitaya::Core::ToUTF8(path) + ".meta");
+
+    return Pitaya::IO::IsFile(path) && Pitaya::Import::Import(guid, path, true, settings, out);
 }
 bool Pitaya::Asset::AssetHub::AssetLoader::Load(Pitaya::Core::GUID guid, const std::filesystem::path& path, Pitaya::Import::TextureCubemapImportResult& out)
 {

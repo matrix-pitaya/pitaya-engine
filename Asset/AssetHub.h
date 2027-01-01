@@ -16,6 +16,7 @@
 #include<Asset/Common/RenderTarget.h>
 #include<Asset/Common/SkyBox.h>
 #include<Import/Common/ImportResult.h>
+#include<Import/Common/TextureImportSettings.h>
 #include<Render/Command/ResourceCommand.h>
 
 #include<eastl/string_view.h>
@@ -138,7 +139,7 @@ namespace Pitaya::Asset
             {
             private:
                 inline static constexpr uint32_t Magic = 0x41544950; // PITA
-                inline static constexpr uint32_t Version = 1;
+                inline static constexpr uint32_t Version = 3;   // Bump only when the stored layout or import semantics invalidate existing artifacts.
                 inline static constexpr size_t MaxBytes = 512 * 1024 * 1024;
 
             private:
@@ -204,10 +205,10 @@ namespace Pitaya::Asset
         public:
             static bool Load(const std::filesystem::path& path, Pitaya::Render::ResourceCommand& command, eastl::vector<std::filesystem::path>* dependencies = nullptr);
             static bool IsFolderDependency(const std::filesystem::path& source, const std::filesystem::path& changed);
+            static bool IsTexture2D(const std::filesystem::path& path);
 
         private:
             static std::filesystem::path GetArtifactPath(Pitaya::Core::GUID id, Pitaya::Render::ResourceType type, uint64_t fingerprint);
-            static bool IsTexture2D(const std::filesystem::path& path);
             template<typename Visitor>
             static bool ScanFolder(const std::filesystem::path& path, Visitor&& visit);
 
@@ -256,7 +257,7 @@ namespace Pitaya::Asset
 
                     std::filesystem::path path;
                     Pitaya::Core::GUID id;
-                    if (!RegisterFile(file, project, path, id, true))
+                    if (!RegisterAssetFile(file, project, path, id, true))
                         std::fprintf(stderr, "Cannot register asset or conflicting metadata: %s\n",
                             reinterpret_cast<const char*>(file.generic_u8string().c_str()));
                     return true;
@@ -264,7 +265,7 @@ namespace Pitaya::Asset
             }
             inline bool RegisterAssetFile(const std::filesystem::path& inputPath, const std::filesystem::path& basePath, std::filesystem::path& out_virtualpath, Pitaya::Core::GUID& out_guid)
             {
-                return RegisterFile(inputPath, basePath, out_virtualpath, out_guid, false);
+                return RegisterAssetFile(inputPath, basePath, out_virtualpath, out_guid, false);
             }
             inline bool GetAssetGUIDByPath(const std::filesystem::path& path, Pitaya::Core::GUID& out_guid) const
             {
@@ -334,7 +335,7 @@ namespace Pitaya::Asset
             }
 
         private:
-            inline bool RegisterFile(const std::filesystem::path& inputPath, const std::filesystem::path& basePath, std::filesystem::path& out_virtualpath, Pitaya::Core::GUID& out_guid, bool discovering)
+            inline bool RegisterAssetFile(const std::filesystem::path& inputPath, const std::filesystem::path& basePath, std::filesystem::path& out_virtualpath, Pitaya::Core::GUID& out_guid, bool discovering)
             {
                 out_guid = {};
                 if (IsMetadata(inputPath) || !Pitaya::IO::TransformToVirtualPath(inputPath, basePath, out_virtualpath) ||
@@ -413,29 +414,30 @@ namespace Pitaya::Asset
             static inline bool IsAsset(const std::filesystem::path& file)
             {
                 const auto extension = Pitaya::Core::PathKey(file.extension());
-                return extension == ".png" || extension == ".jpg" || extension == ".jpeg" ||
-                    extension == ".bmp" || extension == ".tga" || extension == ".gif" || extension == ".hdr" ||
+                return AssetLoader::IsTexture2D(file) ||
                     extension == ".cubemap" || extension == ".shader" || extension == ".vert" ||
                     extension == ".frag" || extension == ".geom" || extension == ".obj" || extension == ".fbx" ||
                     extension == ".gltf" || extension == ".glb" || extension == ".dae" || extension == ".mat" || extension == ".rt";
-            }
-            static inline std::filesystem::path MetadataPath(std::filesystem::path path)
-            {
-                path += ".meta";
-                return path;
             }
             static inline bool IsMissing(const std::filesystem::path& path)
             {
                 std::error_code error;
                 return std::filesystem::symlink_status(path, error).type() == std::filesystem::file_type::not_found;
             }
-            static inline bool ReadMetadata(const std::filesystem::path& path, Pitaya::Core::GUID& id)
+
+        public:
+            static inline std::filesystem::path MetadataPath(std::filesystem::path path)
+            {
+                path += ".meta";
+                return path;
+            }
+            static inline bool ReadMetadata(const std::filesystem::path& path, Pitaya::Core::GUID& id, Pitaya::Serialize::Serializable* settings = nullptr)
             {
                 std::error_code error;
                 if (!std::filesystem::is_regular_file(std::filesystem::symlink_status(path, error))) { return false; }
                 std::ifstream file;
                 if (Pitaya::IO::OpenRead(path, file) != Pitaya::IO::FileResult::Success) { return false; }
-                char buffer[80];
+                char buffer[1024];
                 file.read(buffer, sizeof(buffer));
                 if (!file.eof() || file.bad()) { return false; }
                 std::string_view text(buffer, static_cast<size_t>(file.gcount()));
@@ -443,21 +445,39 @@ namespace Pitaya::Asset
                 if (text.starts_with(MetadataHeader)) { text.remove_prefix(MetadataHeader.size()); }
                 else if (text.starts_with(windowsHeader)) { text.remove_prefix(windowsHeader.size()); }
                 else { return false; }
-                if (text.ends_with("\r\n")) { text.remove_suffix(2); }
-                else if (text.ends_with('\n')) { text.remove_suffix(1); }
-                if (text.size() != 36) { return false; }
-                for (size_t i = 0; i < text.size(); ++i)
+                const auto end = text.find('\n');
+                auto guid = text.substr(0, end);
+                if (guid.ends_with('\r')) { guid.remove_suffix(1); }
+                if (guid.size() != 36) { return false; }
+                for (size_t i = 0; i < guid.size(); ++i)
                 {
                     const bool separator = i == 8 || i == 13 || i == 18 || i == 23;
-                    if (separator ? text[i] != '-' : !std::isxdigit(static_cast<unsigned char>(text[i]))) { return false; }
+                    if (separator ? guid[i] != '-' : !std::isxdigit(static_cast<unsigned char>(guid[i]))) { return false; }
                 }
                 // Generated project UUIDs use the RFC variant. Built-ins occupy a different range.
-                id = Pitaya::Core::GUID(text);
-                return (id[1] & 0xc0) == 0x80;
+                id = Pitaya::Core::GUID(guid);
+                if ((id[1] & 0xc0) != 0x80) { return false; }
+
+                // Legacy records contain only the header and GUID.
+                if (end == text.npos || end + 1 == text.size()) { return true; }
+                text.remove_prefix(end + 1);
+                // Discovery reads the identity only. Importers parse their own settings on a cache miss.
+                if (settings)
+                    return settings->DeserializeFromString(std::string(text));
+                return AssetLoader::IsTexture2D(path.stem()) && text.starts_with("Texture:");
             }
+
+        private:
             static inline bool CreateMetadata(const std::filesystem::path& path, Pitaya::Core::GUID id)
             {
-                const auto text = std::string(MetadataHeader) + id.ToString<std::string>() + "\n";
+                auto text = std::string(MetadataHeader) + id.ToString<std::string>() + "\n";
+                if (AssetLoader::IsTexture2D(path.stem()))
+                {
+                    std::string settings;
+                    if (!Pitaya::Import::TextureImportSettings{}.SerializeToString(settings)) { return false; }
+                    text += settings;
+                    text += '\n';
+                }
                 return Pitaya::IO::WriteText(path, text, Pitaya::IO::FileWriteMode::CreateNew) == Pitaya::IO::FileResult::Success;
             }
 

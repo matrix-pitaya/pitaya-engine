@@ -42,6 +42,9 @@
     <ClInclude Include="Common\TextureAPI.h">
       <Filter>头文件</Filter>
     </ClInclude>
+    <ClInclude Include="Common\TextureImportSettings.h">
+      <Filter>头文件</Filter>
+    </ClInclude>
     <ClInclude Include="Common\MeshAPI.h">
       <Filter>头文件</Filter>
     </ClInclude>

@@ -42,9 +42,9 @@ namespace
     }
 }
 
-bool Pitaya::Import::Import(Pitaya::Core::GUID guid, const std::filesystem::path& file, bool isFlipVerticallyOnLoad, bool isGenerateMipmap, Pitaya::Import::Texture2DImportResult& out, Pitaya::Import::TextureAPI api)
+bool Pitaya::Import::Import(Pitaya::Core::GUID guid, const std::filesystem::path& file, bool isFlipVerticallyOnLoad, const TextureImportSettings& settings, Texture2DImportResult& out, TextureAPI api)
 {
-    return CreateTextureImporter(api)->Import(guid, file, isFlipVerticallyOnLoad, isGenerateMipmap, out);
+    return CreateTextureImporter(api)->Import(guid, file, isFlipVerticallyOnLoad, settings, out);
 }
 bool Pitaya::Import::Import(Pitaya::Core::GUID guid, const std::filesystem::path& file, const eastl::vector<std::filesystem::path>& paths, bool isFlipVerticallyOnLoad, bool isGenerateMipmap, Pitaya::Import::TextureCubemapImportResult& out, Pitaya::Import::TextureAPI api)
 {

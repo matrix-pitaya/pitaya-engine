@@ -405,7 +405,7 @@ namespace Pitaya::Render
                 {
                     // Allocate an empty RG16F texture for the BRDF lookup table.
                     IBL.BRDFLUTHandle = Pitaya::Graphic::CreateTexture2D(
-                        nullptr, 512, 512, Pitaya::Graphic::PixelFormat::RG16F, false, true); PITAYA_CHECK(IBL.BRDFLUTHandle)
+                        nullptr, 512, 512, Pitaya::Graphic::PixelFormat::RG16F, false, false, Pitaya::Graphic::Texture2D::AddressMode::ClampToEdge); PITAYA_CHECK(IBL.BRDFLUTHandle)
                     PITAYA_CHECK(renderer->Bake({ IBL.BRDFLUTHandle, 512 })) // Bake the LUT into the texture.
                 }
 
@@ -1112,7 +1112,7 @@ namespace Pitaya::Render
                     return false;
 
                 handles.Texture2DHandle = Pitaya::Graphic::CreateTexture2D(data.Data.data(), data.Width, data.Height,
-                    format, data.IsGenerateMipmap, data.isNearest);
+                    format, data.IsGenerateMipmap, data.isNearest, data.AddressMode);
                 return static_cast<bool>(handles.Texture2DHandle);
             }
             static inline bool Upload(const Pitaya::Import::TextureCubemapImportResult& data, ResourceHandles& handles)

@@ -36,8 +36,11 @@ namespace
 	}
     bool OfflinePreBaking_HDR(const std::filesystem::path& hdrPath, const std::filesystem::path& warPath)
     {
+        Pitaya::Import::TextureImportSettings settings;
+        settings.GenerateMipmap = false;
+
         Pitaya::Import::Texture2DImportResult result;
-        if (!Pitaya::Import::Import(Pitaya::Core::GUID(), hdrPath, true, false, result))
+        if (!Pitaya::Import::Import(Pitaya::Core::GUID(), hdrPath, true, settings, result))
         {
             Pitaya::Log::Error("offline prebaking HDR fail, path:{}", Pitaya::Core::ToUTF8(hdrPath));
             return false;

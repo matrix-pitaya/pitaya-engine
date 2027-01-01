@@ -408,8 +408,7 @@ namespace Pitaya::IO
 
                 const auto ignored = [](const std::filesystem::path& file)
                 {
-                    const auto extension = Pitaya::Core::PathKey(file.extension());
-                    return extension == ".tmp" || extension == ".meta";
+                    return Pitaya::Core::PathKey(file.extension()) == ".tmp";
                 };
                 if (change.Type == FileChangeType::Renamed)
                 {

@@ -6,6 +6,7 @@
 #include<Graphic/Layout/BufferLayout.h>
 #include<Graphic/Common/GraphicResource.h>
 #include<Graphic/Common/FrameBufferSpecification.h>
+#include<Graphic/Frontend/Texture/Texture2D.h>
 #include<stdexcept>
 #include<cstddef>
 
@@ -143,9 +144,9 @@ namespace Pitaya::Engine
 		{
 			return OnCreateShaderVFG(vertexSource, vertexSize, fragmentSource, fragmentSize, geometrySource, geometrySize);
 		}
-		inline auto InvokeOnCreateTexture2D(const void* data, int width, int height, Pitaya::Graphic::PixelFormat format, bool isGenerateMipmap, bool isNearest) const
+		inline auto InvokeOnCreateTexture2D(const void* data, int width, int height, Pitaya::Graphic::PixelFormat format, bool isGenerateMipmap, bool isNearest, Pitaya::Graphic::Texture2D::AddressMode addressMode) const
 		{
-			return OnCreateTexture2D(data, width, height, format, isGenerateMipmap, isNearest);
+			return OnCreateTexture2D(data, width, height, format, isGenerateMipmap, isNearest, addressMode);
 		}
 		inline auto InvokeOnCreateTextureCubemap(const void** datas, const int* widths, const int* heights, Pitaya::Graphic::PixelFormat format, bool isGenerateMipmap, bool isNearest) const
 		{
@@ -268,7 +269,7 @@ namespace Pitaya::Engine
 		Pitaya::Core::SlotMap<Pitaya::Graphic::IndexBuffer>::Handle (ENGINE_CALL *OnCreateIndexBuffer)(const uint32_t*, uint32_t) = nullptr;
 		Pitaya::Core::SlotMap<Pitaya::Graphic::Shader>::Handle (ENGINE_CALL *OnCreateShaderVF)(const char*, size_t, const char*, size_t) = nullptr;
 		Pitaya::Core::SlotMap<Pitaya::Graphic::Shader>::Handle  (ENGINE_CALL *OnCreateShaderVFG)(const char*, size_t, const char*, size_t, const char*, size_t) = nullptr;
-		Pitaya::Core::SlotMap<Pitaya::Graphic::Texture2D>::Handle (ENGINE_CALL *OnCreateTexture2D)(const void*, int, int, Pitaya::Graphic::PixelFormat, bool, bool) = nullptr;
+		Pitaya::Core::SlotMap<Pitaya::Graphic::Texture2D>::Handle (ENGINE_CALL *OnCreateTexture2D)(const void*, int, int, Pitaya::Graphic::PixelFormat, bool, bool, Pitaya::Graphic::Texture2D::AddressMode) = nullptr;
 		Pitaya::Core::SlotMap<Pitaya::Graphic::TextureCubemap>::Handle (ENGINE_CALL *OnCreateTextureCubemap)(const void**, const int*, const int*, Pitaya::Graphic::PixelFormat, bool, bool) = nullptr;
 		Pitaya::Core::SlotMap<Pitaya::Graphic::TextureCubemap>::Handle (ENGINE_CALL *OnCreateEmptyTextureCubemap)(int, int, Pitaya::Graphic::PixelFormat) = nullptr;
 		Pitaya::Core::SlotMap<Pitaya::Graphic::Texture2DArray>::Handle (ENGINE_CALL *OnCreateTexture2DArray)(int, int, int, Pitaya::Graphic::PixelFormat) = nullptr;
@@ -333,9 +334,9 @@ namespace Pitaya::Graphic
 	{
 		return Pitaya::Engine::Context::Instance().GetFuncTable<Pitaya::Graphic::GraphicsDevice>().InvokeOnCreateShaderVFG(vertexSource, vertexSize, fragmentSource, fragmentSize, geometrySource, geometrySize);
 	}
-	inline auto CreateTexture2D(const void* data, int width, int height, Pitaya::Graphic::PixelFormat format, bool isGenerateMipmap, bool isNearest)
+	inline auto CreateTexture2D(const void* data, int width, int height, Pitaya::Graphic::PixelFormat format, bool isGenerateMipmap, bool isNearest, Pitaya::Graphic::Texture2D::AddressMode addressMode = Pitaya::Graphic::Texture2D::AddressMode::Repeat)
 	{
-		return Pitaya::Engine::Context::Instance().GetFuncTable<Pitaya::Graphic::GraphicsDevice>().InvokeOnCreateTexture2D(data, width, height, format, isGenerateMipmap, isNearest);
+		return Pitaya::Engine::Context::Instance().GetFuncTable<Pitaya::Graphic::GraphicsDevice>().InvokeOnCreateTexture2D(data, width, height, format, isGenerateMipmap, isNearest, addressMode);
 	}
 	inline auto CreateTextureCubemap(const void** datas, const int* widths, const int* heights, Pitaya::Graphic::PixelFormat format, bool isGenerateMipmap, bool isNearest)
 	{
