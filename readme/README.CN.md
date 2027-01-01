@@ -1,6 +1,8 @@
 [English](./README.EN.md) · **简体中文**
 
-<img src="./icon/default.png" alt="Pitaya" width="176" />
+<p align="center">
+  <img src="../icon/default.png" alt="Pitaya" width="176" />
+</p>
 
 # 🐉 Pitaya Engine 火龙果引擎
 
@@ -34,7 +36,7 @@ Pitaya 采用严格的分层架构，确保核心逻辑与底层实现解耦：
 - ⚡ **全局事件系统 (Event System):** 基于消息总线的解耦通信机制，简化模块间交互。
 - ⌨️ **输入系统 (Input System):** 支持状态轮询与事件回调，抽象了键盘、鼠标的底层输入。
 - 🕒 **高精度时间系统 (Time System):** 毫秒级 deltaTime 计算与全局时钟管理。
-- 📥 **异步资源管理系统(Async Asset System):** 多线程分层加载 / 释放资源，主线程提交请求、任务线程加载 CPU 数据、渲染线程创建 GPU 资源，结合引用计数保障生命周期安全。 [使用与验证](docs/asset-pipeline.md)
+- 📥 **异步资源管理系统(Async Asset System):** 多线程分层加载 / 释放资源，主线程提交请求、任务线程加载 CPU 数据、渲染线程创建 GPU 资源，结合引用计数保障生命周期安全。 [使用与验证](../docs/asset-pipeline.md)
 - 🚦 **资源状态原子控制(Atomic State Flags):** CPU/GPU 双端原子标志位管控资源全生命周期，规避多线程竞态与访问异常。
 - 🧩 **线程池任务系统(Thread Pool):** 轻量级线程池实现任务异步调度与优先级管理，最大化多核 CPU 利用率，减少线程创建 / 销毁开销。
 - 🔒 **线程安全容器(Thread Safe Container):** 封装线程安全的队列、哈希表、双向表等容器，简化多线程场景下的并发编程。
@@ -96,7 +98,7 @@ Pitaya 采用严格的分层架构，确保核心逻辑与底层实现解耦：
 
 ## 📂 目录导航 (Project Map)
 
-工作区目录映射、写入方式和自动刷新规则见[文件系统说明](docs/file-system.md)。
+工作区目录映射、写入方式和自动刷新规则见[文件系统说明](../docs/file-system.md)。
 
 ```text
 Pitaya/
@@ -114,9 +116,10 @@ Pitaya/
 ├── built-in/					# 内置资源文件
 ├── thirdparty/					# 第三方依赖与库文件
 ├── docs/						# 项目文档
+├── readme/						# 多语言说明文档
+│   ├── README.EN.md			# 英文
+│   └── README.CN.md			# 简体中文
 ├── README.md					# 仓库首页（默认英文）
-├── README.EN.md				# 英文说明文档
-├── README.CN.md				# 简体中文说明文档
 └── Pitaya.sln					# VS Solution 解决方案文件
 ```
 

@@ -1,6 +1,8 @@
-**English** · [简体中文](./README.CN.md)
+**English** · [简体中文](./readme/README.CN.md)
 
-<img src="./icon/default.png" alt="Pitaya" width="176" />
+<p align="center">
+  <img src="./icon/default.png" alt="Pitaya" width="176" />
+</p>
 
 # 🐉 Pitaya Engine
 
@@ -120,9 +122,10 @@ pitaya-engine/
 ├── built-in/           # Built-in resources
 ├── thirdparty/         # Third-party dependencies
 ├── docs/               # Project documentation
+├── readme/             # README translations
+│   ├── README.EN.md    # English
+│   └── README.CN.md    # Simplified Chinese
 ├── README.md           # Repository home page (English)
-├── README.EN.md        # English README
-├── README.CN.md        # Simplified Chinese README
 └── Pitaya.sln          # Visual Studio solution
 ```
 

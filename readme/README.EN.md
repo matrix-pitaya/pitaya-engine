@@ -1,6 +1,8 @@
 **English** · [简体中文](./README.CN.md)
 
-<img src="./icon/default.png" alt="Pitaya" width="176" />
+<p align="center">
+  <img src="../icon/default.png" alt="Pitaya" width="176" />
+</p>
 
 # 🐉 Pitaya Engine
 
@@ -34,7 +36,7 @@ Pitaya separates the application entry point, the engine loop, and the implement
 - ⚡ **Event system** — A shared event bus lets modules publish and handle events without calling one another directly.
 - ⌨️ **Input** — Keyboard and mouse input supports both state polling and event callbacks.
 - 🕒 **Timekeeping** — A shared high-resolution clock tracks elapsed time and frame deltas.
-- 📥 **Asynchronous assets** — The main thread requests assets by GUID, worker threads load CPU data, and the render thread creates GPU resources. See the [asset pipeline guide (Chinese)](./docs/asset-pipeline.md).
+- 📥 **Asynchronous assets** — The main thread requests assets by GUID, worker threads load CPU data, and the render thread creates GPU resources. See the [asset pipeline guide (Chinese)](../docs/asset-pipeline.md).
 - 🚦 **Asset lifetime** — Atomic reference counts track ownership. Separate CPU and GPU states let the engine keep the current asset available while a replacement loads.
 - 🧩 **Task scheduling** — A shared worker pool runs background jobs and adjusts its thread count as demand changes.
 - 🔒 **Thread-safe containers** — Synchronized queues, hash maps, and bidirectional maps support data exchange between threads.
@@ -96,7 +98,7 @@ Pitaya separates the application entry point, the engine loop, and the implement
 
 ## 📂 Project Map
 
-The runtime modules and tools live in their own directories at the repository root. See the [file system guide (Chinese)](./docs/file-system.md) for workspace paths, file writes, and automatic refresh.
+The runtime modules and tools live in their own directories at the repository root. See the [file system guide (Chinese)](../docs/file-system.md) for workspace paths, file writes, and automatic refresh.
 
 ```text
 pitaya-engine/
@@ -120,9 +122,10 @@ pitaya-engine/
 ├── built-in/           # Built-in resources
 ├── thirdparty/         # Third-party dependencies
 ├── docs/               # Project documentation
+├── readme/             # README translations
+│   ├── README.EN.md    # English
+│   └── README.CN.md    # Simplified Chinese
 ├── README.md           # Repository home page (English)
-├── README.EN.md        # English README
-├── README.CN.md        # Simplified Chinese README
 └── Pitaya.sln          # Visual Studio solution
 ```
 
