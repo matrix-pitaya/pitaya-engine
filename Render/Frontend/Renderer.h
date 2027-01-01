@@ -1059,13 +1059,11 @@ namespace Pitaya::Render
                 ResourceResult result{ command.Id, command.Revision, command.Type };
                 result.Success = std::visit([&]<typename T>(T & data) -> bool
                 {
-                    if constexpr (std::is_same_v<T, Pitaya::Import::Texture2DImportResult> ||
-                        std::is_same_v<T, Pitaya::Import::TextureCubemapImportResult>)
+                    if constexpr (std::is_same_v<T, Pitaya::Import::Texture2DImportResult> || std::is_same_v<T, Pitaya::Import::TextureCubemapImportResult>)
                         return command.Type == ResourceType::Texture && Upload(data, result.Handles);
                     else if constexpr (std::is_same_v<T, Pitaya::Import::ShaderImportResult>)
                         return command.Type == ResourceType::Shader && Upload(data, result.Handles);
-                    else if constexpr (std::is_same_v<T, Pitaya::Import::StaticMeshImportResult> ||
-                        std::is_same_v<T, Pitaya::Import::SkinnedMeshImportResult>)
+                    else if constexpr (std::is_same_v<T, Pitaya::Import::StaticMeshImportResult> || std::is_same_v<T, Pitaya::Import::SkinnedMeshImportResult>)
                         return command.Type == ResourceType::Mesh && UploadMesh(data, result.Handles);
                     else if constexpr (std::is_same_v<T, Pitaya::Import::RenderTargetImportResult>)
                         return command.Type == ResourceType::RenderTarget && Upload(data, result.Handles);

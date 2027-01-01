@@ -11,10 +11,10 @@ namespace Pitaya::Asset
 {
     struct Material : public Pitaya::Serialize::Serializable
     {
-        Pitaya::Asset::AssetRef<Pitaya::Asset::Shader> Shader = nullptr;
+        Pitaya::Asset::AssetRef<Shader> Shader = nullptr;
         eastl::vector<float> FloatParams;
         eastl::vector<glm::vec4> VectorParams;
-        eastl::vector<Pitaya::Asset::AssetRef<Pitaya::Asset::Texture>> Textures;
+        eastl::vector<AssetRef<Texture>> Textures;
 
         Pitaya::Render::RenderQueue RenderQueue = Pitaya::Render::RenderQueue::Geometry;
         const uint32_t SortId = Next();
@@ -24,7 +24,7 @@ namespace Pitaya::Asset
         bool CullFace = true;
 
         // An optional texture can become resident independently of its material.
-        std::array<Pitaya::Asset::AssetRef<Texture>, 6> FallbackTextures;
+        std::array<AssetRef<Texture>, 6> FallbackTextures;
 
     public:
         inline static constexpr const Pitaya::Core::GUID PBR = Pitaya::Core::GUID("00000000-0000-0001-0000-000000000001");

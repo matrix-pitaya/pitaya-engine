@@ -21,7 +21,7 @@ namespace Pitaya::Asset
 
 		eastl::vector<Pitaya::Graphic::SubMesh> SubMeshs;
 
-		eastl::vector<Pitaya::Asset::AssetRef<Pitaya::Asset::Material>> Materials;
+		eastl::vector<AssetRef<Material>> Materials;
 		Pitaya::Graphic::MeshType Type = Pitaya::Graphic::MeshType::Static;
 
 		// Bone data for skinned meshes only
