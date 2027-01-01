@@ -64,35 +64,48 @@ Pitaya 采用严格的分层架构，确保核心逻辑与底层实现解耦：
 ## 🚀 快速开始 (Getting Started)
 
 ### 环境依赖
-*   **操作系统:** Windows 10/11
+*   **操作系统:** Windows 10/11，需有 Windows PowerShell 5.1 和 `curl.exe`
 *   **显卡和驱动** 需支持 OpenGL 4.6 Core。
 *   **IDE:** Visual Studio 2022 (至少支持 MSVC v143)
 *   **SDK:** Windows 10 SDK (10.0.xxxxx.x)
 *   **C# 脚本:** .NET SDK 和 .NET Framework 4.7.2 目标包
 
 ### 编译运行
-1.  **克隆仓库:**
 
-    ```bash
-    git clone --recursive https://github.com/matrix-pitaya/pitaya-engine.git
-    ```
+1. **克隆仓库**，在 PowerShell 中进入项目根目录。
 
-    下载GitHub仓库Release中的 `Pitaya-Engine-third-mono-editor-vx.x.x.zip` 压缩包并解压缩 `thirdparty` 文件夹到`Pitaya.sln`目录。
+   ```powershell
+   git clone --recursive https://github.com/matrix-pitaya/pitaya-engine.git
+   cd pitaya-engine
+   ```
 
-2.  **打开工程:**
-    使用 Visual Studio 2022 打开根目录下的 `Pitaya.sln`。
+2. **编译前先安装依赖。** 在根目录双击 `Setup.bat`，也可以在 PowerShell 中执行以下命令。
 
-3.  **配置环境:**
-    确保构建配置设为`Release` (x64)。
+   ```powershell
+   .\Setup.bat
+   ```
 
-4.  **运行项目:**
-    将 `mono` 文件夹和以下 `dll` 放到 `exe/x64/Release`。重新生成解决方案时，`Application` 会把 `mono/bin` 中的原生 DLL 复制到 `Pitaya.exe` 旁边。将 `Application` 设为启动项目并按 `F5` 运行。
+   脚本从 `Dependencies.json` 分别读取两个依赖包的版本，按需从 [GitHub Releases](https://github.com/matrix-pitaya/pitaya-engine/releases) 下载缺失或需要更新的包。通过 SHA-256 校验后，脚本将第三方库安装到 `thirdparty/`，将 Mono 安装到 `exe/x64/Release/mono/`，并自动把运行所需的 DLL 复制到 `exe/x64/Release/`。此步骤无需安装 GitHub CLI。
 
-    ```
-    thirdparty/mimalloc/dll  中的  mimalloc.dll 和 mimalloc-redirect.dll
-    thirdparty/GLEW/dll      中的  glew32.dll
-    thirdparty/GLFW/dll      中的  glfw3.dll
-    ```
+3. **打开工程。** 用 Visual Studio 2022 打开 `Pitaya.sln`，选择 **Release** 和 **x64**，执行 **生成 → 重新生成解决方案**。
+
+4. **运行引擎。** 将 `Application` 设为启动项目，按 **F5** 启动。
+
+### 校验和更新依赖
+
+执行 `.\Setup.bat --verify` 可离线校验本地依赖，整个过程只读。拉取代码后，如果 `Dependencies.json` 有变化，再运行一次 `.\Setup.bat`。与清单一致的包可以离线复用。如果本地依赖目录与清单不符，脚本会先校验新包，再将原目录备份到 `intermediate/Setup/` 后替换。
+
+### 发布依赖（仅维护者）
+
+只有依赖发生变化时才需要发布。使用有仓库写入权限的账号执行 `gh auth login` 登录 [GitHub CLI](https://cli.github.com/)。更新 `thirdparty/` 或 `exe/x64/Release/mono/` 中的文件后，选一个尚未使用的版本号。
+
+```powershell
+.\Setup.bat --publish 0.1.6
+```
+
+脚本只打包发生变化的目录，自动创建 GitHub Release 并上传压缩包。上传成功后，脚本会更新 `Dependencies.json`。检查并提交这份清单，其他开发者即可获取相同版本的依赖。
+
+例如，假设 `deps-v0.1.5` 包含 `Pitaya-ThirdParty-v0.1.5.zip` 和 `Pitaya-Mono-v0.1.5.zip`。如果只更新了第三方库，`deps-v0.1.6` 只需上传 `Pitaya-ThirdParty-v0.1.6.zip`，清单中的 Mono 依赖包版本仍为 0.1.5。
 
 ---
 
@@ -111,10 +124,14 @@ Pitaya/
 ├── ScriptCore/					# C# 引擎 API
 ├── Samples/Scripts/			# 默认工作区的 C# 示例源码
 ├── exe/						# 可执行程序输出目录
+│   └── x64/Release/
+│       └── mono/				# Mono 运行时与脚本编译工具
 ├── intermediate/				# 中间产物，如编译文件、临时文件等
 ├── library/					# 项目库文件
 ├── built-in/					# 内置资源文件
-├── thirdparty/					# 第三方依赖与库文件
+├── thirdparty/					# 第三方头文件和库文件
+├── Dependencies.json			# 各依赖包的版本和校验值
+├── Setup.bat					# 安装、校验和发布依赖
 ├── docs/						# 项目文档
 ├── readme/						# 多语言说明文档
 │   ├── README.EN.md			# 英文

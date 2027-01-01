@@ -65,7 +65,7 @@ Pitaya separates the application entry point, the engine loop, and the implement
 
 ### Prerequisites
 
-- Windows 10 or 11
+- Windows 10 or 11 with Windows PowerShell 5.1 and `curl.exe`
 - A graphics card and driver that support the OpenGL 4.6 core profile
 - Visual Studio 2022 with the MSVC v143 C++ toolset
 - Windows 10 SDK (10.0.x)
@@ -73,26 +73,40 @@ Pitaya separates the application entry point, the engine loop, and the implement
 
 ### Build and run
 
-1. **Clone the repository** and switch to its directory.
+1. **Clone the repository** and open its root directory in PowerShell.
 
-   ```bash
+   ```powershell
    git clone --recursive https://github.com/matrix-pitaya/pitaya-engine.git
    cd pitaya-engine
    ```
 
-2. **Download the dependency archive** from [GitHub Releases](https://github.com/matrix-pitaya/pitaya-engine/releases). Look for `Pitaya-Engine-third-mono-editor-vX.Y.Z.zip`. Extract the `thirdparty` directory beside `Pitaya.sln`.
+2. **Install the dependencies before building.** Double-click `Setup.bat` or run it from PowerShell.
 
-3. **Prepare the runtime files** in `exe/x64/Release/`. Create the directory if necessary. Copy the entire `mono` directory from the archive into it, then copy the following DLLs into the same output directory.
+   ```powershell
+   .\Setup.bat
+   ```
 
-   | Source directory | Files to copy |
-   | --- | --- |
-   | `thirdparty/mimalloc/dll/` | `mimalloc.dll`, `mimalloc-redirect.dll` |
-   | `thirdparty/GLEW/dll/` | `glew32.dll` |
-   | `thirdparty/GLFW/dll/` | `glfw3.dll` |
+   Setup reads the version of each package from `Dependencies.json`. It downloads missing or outdated packages from [GitHub Releases](https://github.com/matrix-pitaya/pitaya-engine/releases), verifies each archive's SHA-256 checksum, and installs the native libraries in `thirdparty/` and Mono in `exe/x64/Release/mono/`. It also copies the required DLLs into `exe/x64/Release/`. Installation does not require GitHub CLI.
 
-4. **Open `Pitaya.sln` in Visual Studio 2022.** Select **Release** and **x64**, then choose **Build → Rebuild Solution**. The `Application` project copies the native DLLs from `mono/bin/` next to `Pitaya.exe`.
+3. **Open `Pitaya.sln` in Visual Studio 2022.** Select **Release** and **x64**, then choose **Build → Rebuild Solution**.
 
-5. **Set `Application` as the startup project** and press **F5** to launch the engine.
+4. **Set `Application` as the startup project** and press **F5** to launch the engine.
+
+### Check or update dependencies
+
+Run `.\Setup.bat --verify` for a read-only, offline check. After pulling changes to `Dependencies.json`, run `.\Setup.bat` again. Setup reuses matching packages offline. If a local directory differs, Setup verifies the new package first, then backs up the old directory under `intermediate/Setup/` before replacing it.
+
+### Publish dependencies (maintainers only)
+
+Only publish when a dependency changes. Sign in to [GitHub CLI](https://cli.github.com/) with `gh auth login` using an account with write access to the repository. Update the files in `thirdparty/` or `exe/x64/Release/mono/`, then choose an unused version.
+
+```powershell
+.\Setup.bat --publish 0.1.6
+```
+
+Setup packages only the changed directories, uploads the archives to a new GitHub Release, and updates `Dependencies.json` after the upload succeeds. Review and commit the updated manifest so other developers get the same versions.
+
+For example, if `deps-v0.1.5` contains `Pitaya-ThirdParty-v0.1.5.zip` and `Pitaya-Mono-v0.1.5.zip`, updating only the native libraries uploads just `Pitaya-ThirdParty-v0.1.6.zip` to `deps-v0.1.6`. The manifest keeps the Mono package at 0.1.5.
 
 ---
 
@@ -117,10 +131,14 @@ pitaya-engine/
 ├── ScriptCore/         # C# engine API
 ├── Samples/Scripts/    # Example scripts for the default workspace
 ├── exe/                # Executables and runtime files
+│   └── x64/Release/
+│       └── mono/       # Mono runtime and script compiler
 ├── intermediate/       # Intermediate build files
 ├── library/            # Compiled libraries
 ├── built-in/           # Built-in resources
-├── thirdparty/         # Third-party dependencies
+├── thirdparty/         # Third-party headers and libraries
+├── Dependencies.json   # Package versions and checksums
+├── Setup.bat           # Install, verify, and publish dependencies
 ├── docs/               # Project documentation
 ├── readme/             # README translations
 │   ├── README.EN.md    # English

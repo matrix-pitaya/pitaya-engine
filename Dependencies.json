@@ -1,0 +1,12 @@
+{
+  "ThirdParty": {
+    "Version": "0.1.5",
+    "SHA256": "82d4e4afb1394075db7ee5141524dd2602987f209e19e88f467e75a4ab06bac5",
+    "ContentSHA256": "959efa6af402fae53ad5a099ee87ce25ebdfbf6c3323e9a45df4598c69234a39"
+  },
+  "Mono": {
+    "Version": "0.1.5",
+    "SHA256": "6e35df451a37cf614774c8bf23610b39d2d9af4f2c442c3203877cfb74f224a9",
+    "ContentSHA256": "8c1700ec33db1260a617aed185e1a27aae0ae07af726a9790179ee2b0af993a0"
+  }
+}
