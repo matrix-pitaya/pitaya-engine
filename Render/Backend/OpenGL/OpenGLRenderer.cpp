@@ -30,25 +30,25 @@ bool Pitaya::Render::Renderer::InitializeRenderContext(void* nativeWindow)
     auto glfwWindow = reinterpret_cast<GLFWwindow*>(nativeWindow);
     PITAYA_CHECK(glfwWindow)
 
-    //创建OpenGL上下文
+    // Bind the window's OpenGL context to the render thread.
     glfwMakeContextCurrent(glfwWindow);
     glfwSwapInterval(1);
 
-    //初始化GLEW
+    // Initialize GLEW after binding the context.
     PITAYA_CHECK(glewInit() == GLEW_OK)
 
-    glEnable(GL_DEPTH_TEST);					//开启深度测试
+    glEnable(GL_DEPTH_TEST);					// Enable depth testing.
     glDepthFunc(GL_LEQUAL);
     glDepthMask(GL_TRUE);
-    glEnable(GL_CULL_FACE);						//开启面剔除
-    glCullFace(GL_BACK);						//剔除背面看不见的多边形
-    glEnable(GL_STENCIL_TEST);					//开启模板测试
-    glStencilFunc(GL_ALWAYS, 1, 0xFF);			//设置总是通过模板测试
-    glStencilOp(GL_KEEP, GL_KEEP, GL_REPLACE);	//设置更新模板缓冲区方式
-    glStencilMask(0xFF);						//设置允许写入模板缓冲区
-    glEnable(GL_MULTISAMPLE);					//启用多重采样抗锯齿
-    glEnable(GL_TEXTURE_CUBE_MAP_SEAMLESS);		//cubemap 跨面双线性
-    //glEnable(GL_FRAMEBUFFER_SRGB);			//开启SRGB帧缓冲区进行Gamma矫正（通过后处理进行矫正）
+    glEnable(GL_CULL_FACE);						// Enable face culling.
+    glCullFace(GL_BACK);						// Cull back faces.
+    glEnable(GL_STENCIL_TEST);					// Enable stencil testing.
+    glStencilFunc(GL_ALWAYS, 1, 0xFF);			// Always pass the stencil test.
+    glStencilOp(GL_KEEP, GL_KEEP, GL_REPLACE);	// Replace the stencil value only when both tests pass.
+    glStencilMask(0xFF);						// Allow writes to all stencil bits.
+    glEnable(GL_MULTISAMPLE);					// Enable multisample anti-aliasing.
+    glEnable(GL_TEXTURE_CUBE_MAP_SEAMLESS);		// Filter across cubemap face boundaries.
+    //glEnable(GL_FRAMEBUFFER_SRGB);			// Post-processing handles gamma correction, so leave framebuffer sRGB conversion disabled.
 
     std::construct_at(&backendStorage.Cast<OpenGLGraphicsContext>(), OpenGLGraphicsContext{ glfwWindow });
     return true;
@@ -62,7 +62,7 @@ void Pitaya::Render::Renderer::NewRenderFrame()
 {
     Pitaya::Graphic::ShaderStorageBuffer shaderStorageBuffer;
 
-    // 动态扩容/上传 Transform SSBO
+    // Grow the transform SSBO as needed and upload the instance transforms.
     size_t uploadTransformCount = renderPacket.GetReadBuffer().InstanceInfo.size();
     if (uploadTransformCount > 0)
     {
@@ -72,19 +72,19 @@ void Pitaya::Render::Renderer::NewRenderFrame()
             static_cast<uint32_t>(Pitaya::Graphic::SSBOBindPoint::InstanceModelTransform),
             shaderStorageBuffer.Id);
 
-        // 检查预申请的显存能不能装下当前帧的数据
+        // Check whether the existing allocation can hold all transforms for this frame.
         if (requiredSize > renderKit.InstanceModelTransformSSBO.Capacity)
         {
-            // 1.5 倍扩容策略
+            // Reserve 50% more than the required size.
             renderKit.InstanceModelTransformSSBO.Capacity = requiredSize + (requiredSize / 2);
-            glNamedBufferData(shaderStorageBuffer.Id, renderKit.InstanceModelTransformSSBO.Capacity, nullptr, GL_DYNAMIC_DRAW);	// 使用 glNamedBufferData 重新分配显存块
+            glNamedBufferData(shaderStorageBuffer.Id, renderKit.InstanceModelTransformSSBO.Capacity, nullptr, GL_DYNAMIC_DRAW);	// Replace the GPU buffer storage.
         }
 
-        // 将最新推算好的数据安全更新到 SSBO 中
+        // Upload the current frame's transforms.
         glNamedBufferSubData(shaderStorageBuffer.Id, 0, requiredSize, renderPacket.GetReadBuffer().InstanceInfo.data());
     }
 
-    // 动态扩容/上传 Bone SSBO
+    // Grow the bone SSBO as needed and upload the inverse bone matrices.
     size_t uploadBoneCount = renderPacket.GetReadBuffer().BoneMatrices.size();
     if (uploadBoneCount > 0)
     {
@@ -96,7 +96,7 @@ void Pitaya::Render::Renderer::NewRenderFrame()
 
         if (requiredBoneSize > renderKit.BoneInverseMatriceSSBO.Capacity)
         {
-            // 1.5倍扩容
+            // Reserve 50% more than the required size.
             renderKit.BoneInverseMatriceSSBO.Capacity = requiredBoneSize + (requiredBoneSize / 2);
             glNamedBufferData(shaderStorageBuffer.Id, renderKit.BoneInverseMatriceSSBO.Capacity, nullptr, GL_DYNAMIC_DRAW);
         }
@@ -151,7 +151,7 @@ void Pitaya::Render::Renderer::NewRenderFrame()
         glNamedBufferSubData(shaderStorageBuffer.Id, update.Offset, update.Data.size(), update.Data.data());
     }
 
-    // 动态扩容 Light SSBO（仅扩容，不在此处上传数据，由 ExecuteCommand(BeginPassCommand) 每 Pass 上传）
+    // Reserve space in the light SSBO here. BeginPass uploads the light data for each pass.
     size_t totalLightCount = renderPacket.GetReadBuffer().Lights.size();
     size_t headerSize = 4 * sizeof(uint32_t);
     size_t maxRequiredSize = headerSize + totalLightCount * sizeof(Pitaya::Render::LightInfo);
@@ -166,7 +166,7 @@ void Pitaya::Render::Renderer::NewRenderFrame()
         glNamedBufferData(shaderStorageBuffer.Id, renderKit.SceneLightsSSBO.Capacity, nullptr, GL_DYNAMIC_DRAW);
     }
 
-    // 动态扩容/上传 Shadow Atlas
+    // Grow the shadow atlases to fit the required layers.
     auto EnsureAtlas = [](RenderKit::ShadowAtlas& atlas, uint32_t requiredLayers, uint32_t resolution)
         {
             if (requiredLayers <= atlas.LayerCapacity)
@@ -223,7 +223,7 @@ void Pitaya::Render::Renderer::NewRenderFrame()
     BindShadowAtlas(renderKit.SpotShadowAtlas, static_cast<uint32_t>(Pitaya::Graphic::TextureSlot::SPOT));
     BindShadowAtlas(renderKit.PointShadowAtlas, static_cast<uint32_t>(Pitaya::Graphic::TextureSlot::POINT));
 
-    // 上传 SceneInfo UBO
+    // Upload the scene parameters to the SceneInfo UBO.
     Pitaya::Render::SceneInfo sceneInfo = {};
     const auto& setup = renderPacket.GetReadBuffer().SceneInfoSetup;
     sceneInfo.AmbientColor = setup.AmbientColor;
@@ -257,7 +257,7 @@ void Pitaya::Render::Renderer::WaitFence() const
 
 void Pitaya::Render::Renderer::ExecuteCommand(const Pitaya::Render::BeginShadowPassCommand* command) const
 {
-    // 选择 atlas
+    // Select the shadow atlas for this light type.
     Pitaya::Core::SlotMap<Pitaya::Graphic::Texture2DArray>::Handle atlasTextureHandle;
     uint32_t layerCapacity = 0;
     switch (command->LightType)
@@ -282,12 +282,12 @@ void Pitaya::Render::Renderer::ExecuteCommand(const Pitaya::Render::BeginShadowP
     }
     PITAYA_CHECK(command->Layer < layerCapacity)
 
-    // 通过 Handle 获取 Texture2DArray 和 Shadow FBO
+    // Resolve the texture array and shadow framebuffer handles.
     Pitaya::Graphic::Texture2DArray texArray;
     Pitaya::Graphic::FrameBuffer shadowFbo;
     PITAYA_CHECK(Pitaya::Graphic::GetTexture2DArray(atlasTextureHandle, texArray))
     PITAYA_CHECK(Pitaya::Graphic::GetFrameBuffer(renderKit.Specific.ShadowFBO, shadowFbo))
-    // 绑定 Shadow FBO + 挂指定 layer 为 depth attachment
+    // Attach the selected atlas layer as the depth attachment of the shadow framebuffer.
     glBindFramebuffer(GL_FRAMEBUFFER, shadowFbo.Id);
     glFramebufferTextureLayer(GL_FRAMEBUFFER, GL_DEPTH_ATTACHMENT,
         texArray.Id, 0, static_cast<GLint>(command->Layer));
@@ -298,7 +298,7 @@ void Pitaya::Render::Renderer::ExecuteCommand(const Pitaya::Render::BeginShadowP
     glViewport(0, 0, static_cast<GLsizei>(command->Resolution), static_cast<GLsizei>(command->Resolution));
     glClear(GL_DEPTH_BUFFER_BIT);
 
-    // 渲染状态：深度写入，无颜色写入，front-face culling
+    // Write only depth and cull front faces.
     glEnable(GL_DEPTH_TEST);
     glDepthFunc(GL_LESS);
     glDepthMask(GL_TRUE);
@@ -306,10 +306,10 @@ void Pitaya::Render::Renderer::ExecuteCommand(const Pitaya::Render::BeginShadowP
     glEnable(GL_CULL_FACE);
     glCullFace(GL_FRONT);
 
-    // 禁用模板（shadow pass 不需要）
+    // Shadow passes do not use the stencil buffer.
     glDisable(GL_STENCIL_TEST);
 
-    // 上传 shadow VP 到 CameraSnapshot UBO
+    // Upload the shadow view-projection matrix to the CameraSnapshot UBO.
     struct ShadowCameraBlock
     {
         glm::mat4 View;
@@ -346,7 +346,7 @@ void Pitaya::Render::Renderer::ExecuteCommand(const Pitaya::Render::DrawSkyboxCo
 }
 void Pitaya::Render::Renderer::ExecuteCommand(const Pitaya::Render::BeginPassCommand* command) const
 {
-    // 恢复可能被 shadow pass 修改的状态
+    // Restore the render state changed by the shadow pass.
     glColorMask(GL_TRUE, GL_TRUE, GL_TRUE, GL_TRUE);
     glCullFace(GL_BACK);
     glEnable(GL_STENCIL_TEST);
@@ -354,23 +354,23 @@ void Pitaya::Render::Renderer::ExecuteCommand(const Pitaya::Render::BeginPassCom
     glStencilOp(GL_KEEP, GL_KEEP, GL_REPLACE);
     glStencilMask(0xFF);
 
-    // 更新 Camera UBO
+    // Update the camera UBO.
     Pitaya::Graphic::UniformBuffer cameraUbo;
     PITAYA_CHECK(Pitaya::Graphic::GetUniformBuffer(renderKit.CameraSnapshotUBO.Handle, cameraUbo))
     glNamedBufferSubData(cameraUbo.Id, 0, sizeof(Pitaya::Core::CameraSnapshot), &command->CameraSnapshot);
 
-    // 每 Pass 刷新光源 SSBO
+    // Refresh the light SSBO for this pass.
     Pitaya::Graphic::ShaderStorageBuffer lightsSSBO;
     PITAYA_CHECK(Pitaya::Graphic::GetShaderStorageBuffer(renderKit.SceneLightsSSBO.Handle, lightsSSBO))
     glBindBufferBase(GL_SHADER_STORAGE_BUFFER,
         static_cast<uint32_t>(Pitaya::Graphic::SSBOBindPoint::SceneLights),
         lightsSSBO.Id);
 
-    // 写入 Header (16 字节对齐：1个有效uint + 3个padding)
+    // Pad the light count with three uints to form a 16-byte header.
     uint32_t lightHeader[4] = { command->LightCount, 0, 0, 0 };
     glNamedBufferSubData(lightsSSBO.Id, 0, sizeof(lightHeader), lightHeader);
 
-    // 写入该 Pass 对应的光源数据段
+    // Upload the range of lights for this pass.
     if (command->LightCount > 0)
     {
         size_t headerSize = 4 * sizeof(uint32_t);
@@ -381,7 +381,7 @@ void Pitaya::Render::Renderer::ExecuteCommand(const Pitaya::Render::BeginPassCom
         glNamedBufferSubData(lightsSSBO.Id, headerSize, dataSize, passLights);
     }
 
-    // FBO 切换与 Clear
+    // Bind and clear the target framebuffer.
     Pitaya::Graphic::FrameBuffer fbo;
     PITAYA_CHECK(Pitaya::Graphic::GetFrameBuffer(command->SceneFrameBufferHandle, fbo))
     glBindFramebuffer(GL_FRAMEBUFFER, fbo.Id);
@@ -445,20 +445,20 @@ void Pitaya::Render::Renderer::ExecuteCommand(const Pitaya::Render::InstancedDra
     glUseProgram(shader.Id);
     glBindVertexArray(vertexArray.Id);
 
-    //计算EBO偏移
+    // Convert the first index to a byte offset in the element buffer.
     void* indicesOffset = (void*)(uintptr_t)(command->BaseIndex * sizeof(uint32_t));
     glDrawElementsInstancedBaseVertexBaseInstance(
         GL_TRIANGLES,           // mode
-        command->IndexCount,    // count (每个物体的索引数)
+        command->IndexCount,    // count (indices per instance)
         GL_UNSIGNED_INT,        // type
-        indicesOffset,          // indices (EBO 偏移)
-        command->InstanceCount, // instancecount (这次画多少个)
-        command->BaseVertex,    // basevertex (VBO 偏移)
-        command->BaseInstance); // baseinstance (矩阵数组在 SSBO 里的起始位置)
+        indicesOffset,          // indices (byte offset in the EBO)
+        command->InstanceCount, // instancecount (instances in this draw)
+        command->BaseVertex,    // basevertex (vertex offset in the VBO)
+        command->BaseInstance); // baseinstance (first instance in the SSBO)
 }
 void Pitaya::Render::Renderer::ExecuteCommand(const Pitaya::Render::PostProcessCommand* command) const
 {
-    // 更新后处理 Uniform 参数
+    // Update the uniforms for this post-processing step.
     if (command->PostProcessStep.Size > 0)
     {
         PITAYA_CHECK(command->PostProcessStep.Size <= command->PostProcessStep.ShaderParams.size())
@@ -467,18 +467,18 @@ void Pitaya::Render::Renderer::ExecuteCommand(const Pitaya::Render::PostProcessC
         glNamedBufferSubData(ubo.Id, 0, command->PostProcessStep.Size, command->PostProcessStep.ShaderParams.data());
     }
 
-    // 执行 MSAA Resolve 从多采样 FBO 解析到普通纹理 FBO
+    // Resolve the multisampled color buffer into a single-sample texture.
     if (command->ResolveMSAA)
     {
         Pitaya::Graphic::FrameBuffer resolveFbo;
         PITAYA_CHECK(Pitaya::Graphic::GetFrameBuffer(command->ResolveFrameBufferHandle, resolveFbo))
         PITAYA_CHECK(resolveFbo.InternalId)
-        //读：MSAA FBO
+        // Read from the multisampled framebuffer.
         glBindFramebuffer(GL_READ_FRAMEBUFFER, resolveFbo.Id);
-        //写：普通 FBO (Intermediate)
+        // Write to the single-sample intermediate framebuffer.
         glBindFramebuffer(GL_DRAW_FRAMEBUFFER, resolveFbo.InternalId);
 
-        // 执行 Blit (拷贝并合并像素)
+        // Combine the samples into one color per pixel.
         glBlitFramebuffer(
             0, 0, command->ResolveSize.x, command->ResolveSize.y,
             0, 0, command->ResolveSize.x, command->ResolveSize.y,
@@ -486,17 +486,17 @@ void Pitaya::Render::Renderer::ExecuteCommand(const Pitaya::Render::PostProcessC
             GL_NEAREST);
     }
 
-    // 执行后处理着色器渲染
+    // Set up the post-processing shader and framebuffers.
     Pitaya::Graphic::Shader shader;
     Pitaya::Graphic::FrameBuffer readFbo;
     Pitaya::Graphic::FrameBuffer writeFbo;
     PITAYA_CHECK(Pitaya::Graphic::GetShader(command->ProcessShaderHandle, shader))
     PITAYA_CHECK(Pitaya::Graphic::GetFrameBuffer(command->ReadFrameBufferHandle, readFbo))
     PITAYA_CHECK(Pitaya::Graphic::GetFrameBuffer(command->WriteFrameBufferHandle, writeFbo))
-    // 绑定写入目标
+    // Bind the destination framebuffer.
     glBindFramebuffer(GL_FRAMEBUFFER, writeFbo.Id);
 
-    // 设置后处理状态
+    // Configure render state for post-processing.
     glDisable(GL_DEPTH_TEST);
     glDepthMask(GL_FALSE);
     glDisable(GL_CULL_FACE);
@@ -510,13 +510,13 @@ void Pitaya::Render::Renderer::ExecuteCommand(const Pitaya::Render::PostProcessC
     glActiveTexture(GL_TEXTURE0);
     glBindTexture(GL_TEXTURE_2D, textureToRead);
 
-    // 绘制全屏三角形
+    // Draw a full-screen triangle.
     Pitaya::Graphic::VertexArray emptyVao;
     PITAYA_CHECK(Pitaya::Graphic::GetVertexArray(renderKit.Specific.EmptyVAOHandle, emptyVao))
     glBindVertexArray(emptyVao.Id);
     glDrawArrays(GL_TRIANGLES, 0, 3);
 
-    // 恢复状态
+    // Restore depth testing and writes, then unbind the VAO and texture.
     glEnable(GL_DEPTH_TEST);
     glDepthMask(GL_TRUE);
     glBindVertexArray(0);
@@ -524,7 +524,7 @@ void Pitaya::Render::Renderer::ExecuteCommand(const Pitaya::Render::PostProcessC
 }
 void Pitaya::Render::Renderer::ExecuteCommand(const Pitaya::Render::BlitToScreenCommand* command) const
 {
-    glBindFramebuffer(GL_FRAMEBUFFER, 0); // 绑定回屏幕默认缓冲
+    glBindFramebuffer(GL_FRAMEBUFFER, 0); // Bind the default framebuffer for presentation.
     glViewport(0, 0, command->Size.x, command->Size.y);
     glClear(GL_COLOR_BUFFER_BIT | GL_DEPTH_BUFFER_BIT | GL_STENCIL_BUFFER_BIT);
 
@@ -537,7 +537,7 @@ void Pitaya::Render::Renderer::ExecuteCommand(const Pitaya::Render::BlitToScreen
     glUseProgram(blitShader.Id);
     glActiveTexture(GL_TEXTURE0);
 
-    // 最终渲染出的 FBO 总是采样 ColorAttachmentId 因为 Final 为非 MSAA
+    // The final framebuffer is single-sampled, so its color attachment can be sampled directly.
     glBindTexture(GL_TEXTURE_2D, finalFbo.ColorAttachmentId);
 
     glBindVertexArray(vao.Id);
@@ -584,7 +584,7 @@ bool Pitaya::Render::Renderer::Bake(const Pitaya::Render::IBLBakeInput& input) c
             glDrawArrays(GL_TRIANGLES, 0, 3);
         }
 
-        // GGX Prefilter 需要按 PDF 自适应采样 envCubemap 不同 mip 才能压住 firefly
+        // GGX prefiltering uses the sampling PDF to select cubemap mip levels and suppress fireflies.
         glBindTexture(GL_TEXTURE_CUBE_MAP, envCubemap.Id);
         glGenerateMipmap(GL_TEXTURE_CUBE_MAP);
     }

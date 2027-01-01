@@ -68,7 +68,7 @@ namespace Pitaya::Runtime
 				if (childId == parentId || !ecsRegistry.valid(childId)) { return; }
 				if (parentId != entt::null && IsDescendant(parentId, childId)) { return; }
 
-				// 记录当前的世界矩阵 用于保持世界坐标不变
+				// Save the world matrix so reparenting can preserve the child's world transform.
 				glm::mat4 currentWorldMatrix = glm::mat4(1.0f);
 				auto* childTransform = GetComponent<Transform>(childId);
 				if (childTransform && keepWorldTransform)
@@ -78,7 +78,7 @@ namespace Pitaya::Runtime
 
 				UnlinkFromCurrent(childId);
 
-				// 建立新链接
+				// Link the child to its new parent or insert it into the root list.
 				if (parentId != entt::null)
 				{
 					AddComponent<Parent>(childId).SetId(parentId);
@@ -91,7 +91,7 @@ namespace Pitaya::Runtime
 					InsertIntoRootList(childId, afterSibling);
 				}
 
-				// 重算 Transform 属性
+				// Recompute the local transform relative to the new parent.
 				if (childTransform)
 				{
 					if (keepWorldTransform)
@@ -108,11 +108,11 @@ namespace Pitaya::Runtime
 						childTransform->SetLocalFromMatrix(newLocalMatrix);
 					}
 
-					// 层级变化标记脏逻辑
+					// Invalidate the cached world transform after reparenting.
 					childTransform->MarkDirty();
 				}
 
-				// 改变层级时立刻标记 Metadata 为脏 强制 UpdateHierarchy 在下一帧重刷它的 Active 状态
+				// Mark metadata dirty so the next hierarchy update recomputes the inherited active state.
 				if (auto* metadata = GetComponent<Metadata>(childId))
 				{
 					metadata->MarkDirty(Pitaya::Core::PassKey<GameScene>());
@@ -184,7 +184,7 @@ namespace Pitaya::Runtime
 					entt::entity entity = delayDestroyQueue[i];
 					if (!ecsRegistry.valid(entity)) { continue; }
 
-					// 销毁前先把子节点从当前实体的链表上摘除——否则子节点后续 UnlinkFromCurrent 会访问已销毁的父实体
+					// Detach children before destruction so UnlinkFromCurrent cannot access a destroyed parent.
 					if (auto* link = GetComponent<ChildLink>(entity))
 					{
 						entt::entity currChild = link->GetFirstChild();
@@ -217,7 +217,7 @@ namespace Pitaya::Runtime
 		private:
 			inline void UpdateHierarchy(entt::entity entity, const glm::mat4& parentWorldMatrix, bool parentChanged, bool parentActive, bool parentActiveChanged)
 			{
-				// 处理 Transform 系统
+				// Update the world transform when this entity or an ancestor changes.
 				auto* trans = ecsRegistry.try_get<Transform>(entity);
 				bool transformNeedsUpdate = false;
 				glm::mat4 currWorldMatrix = parentWorldMatrix;
@@ -227,7 +227,7 @@ namespace Pitaya::Runtime
 					if (transformNeedsUpdate)
 					{
 						currWorldMatrix = parentWorldMatrix * trans->GetLocalMatrix();
-						trans->SetWorldMatrix(currWorldMatrix); // 内部执行了 ClearDirty
+						trans->SetWorldMatrix(currWorldMatrix); // SetWorldMatrix also clears the dirty flag.
 					}
 					else
 					{
@@ -235,7 +235,7 @@ namespace Pitaya::Runtime
 					}
 				}
 
-				// 处理 Active 系统
+				// Combine the local active state with the inherited state.
 				auto* metadata = ecsRegistry.try_get<Metadata>(entity);
 				bool selfActive = true;
 				bool activeDirty = false;
@@ -268,16 +268,16 @@ namespace Pitaya::Runtime
 					if (metadata && activeDirty) { metadata->MarkClear(Pitaya::Core::PassKey<GameScene>()); }
 				}
 
-				// 递归处理子节点
+				// Update each child recursively.
 				if (auto* link = ecsRegistry.try_get<ChildLink>(entity))
 				{
 					entt::entity currChild = link->GetFirstChild();
 					while (currChild != entt::null)
 					{
-						// 获取下一个兄弟节点缓存，防止子节点销毁影响遍历
+						// Save the next sibling in case the current child is destroyed during traversal.
 						entt::entity nextChild = ecsRegistry.get<ChildLink>(currChild).GetNextSibling();
 
-						// 下传 parentDirty(transformNeedsUpdate) 和 activeDirty(activeNeedsUpdate)
+						// Propagate transform and active state changes to the child.
 						UpdateHierarchy(currChild, currWorldMatrix, transformNeedsUpdate, isHierarchyActive, activeNeedsUpdate);
 
 						currChild = nextChild;

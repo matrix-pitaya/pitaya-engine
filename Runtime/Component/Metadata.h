@@ -58,7 +58,7 @@ namespace Pitaya::Runtime
 
 	private:
 		eastl::string name;
-		bool active = true;	// 处理物体是否激活
-		bool dirty = true;	// 活性脏标记
+		bool active = true;	// Local active state before applying the parent's state.
+		bool dirty = true;	// Recompute the effective active state on the next hierarchy update.
 	};
 }

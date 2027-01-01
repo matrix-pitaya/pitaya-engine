@@ -170,7 +170,7 @@ namespace Pitaya::Render
     public:
         inline void NewPipeline(Pitaya::Core::PassKey<Pitaya::Engine::Engine>) noexcept
         {
-            //清空上一帧残留数据
+            // Clear data left over from the previous frame.
             graph.Clear();
         }
         inline void AddRenderPass(Pitaya::Core::PassKey<Pitaya::Engine::Engine>, const Pitaya::Core::CameraSnapshot& cameraSnapshot,  const Pitaya::Render::PostProcessSetting& setting, Pitaya::Render::RenderLayer cullingMask, Pitaya::Asset::RenderTarget* rt, float nearClip, float farClip)

@@ -55,7 +55,7 @@ void Pitaya::Log::Logger::LogThread()
 		frontMessageCount = 0;
 		lock.unlock();
 
-		//解锁打印日志
+		// Write the back buffer outside the lock so producers can keep logging.
 		if (!back.empty())
 		{
 			ParseBuffer(back);
@@ -63,7 +63,7 @@ void Pitaya::Log::Logger::LogThread()
 			ofs.flush();
 		}
 
-		//剩余日志由主线程打印
+		// The main thread flushes any remaining messages after shutdown.
 		if (!isRunning.load(std::memory_order_acquire)) { break; }
 	}
 }

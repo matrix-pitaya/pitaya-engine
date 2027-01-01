@@ -8,7 +8,7 @@ Pitaya::Graphic::UniformBuffer Pitaya::Graphic::UniformBuffer::Factory::Create(u
 	GLuint UBO = 0;
 	glGenBuffers(1, &UBO);
 	glBindBuffer(GL_UNIFORM_BUFFER, UBO);
-	glBufferData(GL_UNIFORM_BUFFER, size, NULL, GL_DYNAMIC_DRAW); // 动态更新
+	glBufferData(GL_UNIFORM_BUFFER, size, NULL, GL_DYNAMIC_DRAW); // The uniform data changes frequently.
 	glBindBufferBase(GL_UNIFORM_BUFFER, bindingPoint, UBO);
 	glBindBuffer(GL_UNIFORM_BUFFER, 0);
 	return { UBO, size, bindingPoint };

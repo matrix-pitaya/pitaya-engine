@@ -107,9 +107,9 @@ namespace Pitaya::Editor
     private:
         SettingsTab selectedTab = SettingsTab::General;
 
-        // ============ 模拟的配置数据 (实战中应从 Config 系统读取) ============
+        // Placeholder settings to load from the configuration system.
         bool  m_AutoSave = true;
-        int   m_AutoSaveInterval = 5; // 分钟
+        int   m_AutoSaveInterval = 5; // Minutes
         int   m_CurrentTheme = 0;     // 0: Dark, 1: Light
         int   m_ExternalScriptEditor = 0; // 0: VS, 1: VS Code, 2: Rider
         std::array<float, 3> m_DefaultGravity = { 0.0f, -9.81f, 0.0f };

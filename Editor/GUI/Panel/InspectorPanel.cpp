@@ -534,7 +534,7 @@ namespace
         DrawComponentUI<Pitaya::Runtime::MeshRenderer>(e, ICON_FA_CUBES " Mesh Renderer",
             [&labels](Pitaya::Runtime::GameScene*, Pitaya::Runtime::MeshRenderer* meshRenderer)
             {
-                {   // Mesh切换
+                {   // Switch meshes.
                     DrawPropertyLabel("Mesh", ImGui::GetFontSize() * 9.0f);
 
                     DrawAssetField(meshRenderer->GetMesh(), labels.Mesh, ICON_FA_CUBE " None (Mesh)",
@@ -566,7 +566,7 @@ namespace
                     // Shadow
                     ImGui::Spacing();
 
-                    // Cast Shadows 勾选框
+                    // Cast Shadows checkbox
                     DrawPropertyLabel("Cast Shadows", ImGui::GetFrameHeight());
 
                     bool castShadow = meshRenderer->GetEnableShadowCast();
@@ -575,7 +575,7 @@ namespace
                         meshRenderer->SetEnableShadowCast(castShadow);
                     }
 
-                    // Receive Shadows 勾选框
+                    // Receive Shadows checkbox
                     DrawPropertyLabel("Receive Shadows", ImGui::GetFrameHeight());
 
                     bool receiveShadow = meshRenderer->GetReceiveShadow();
@@ -956,5 +956,5 @@ void Pitaya::Editor::InspectorPanel::DrawEntity()
 }
 void Pitaya::Editor::InspectorPanel::DrawFile()
 {
-    //TODO 显示文件信息
+    // TODO Display file details.
 }

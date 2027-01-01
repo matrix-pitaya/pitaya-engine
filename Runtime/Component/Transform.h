@@ -96,7 +96,7 @@ namespace Pitaya::Runtime
         {
             if (glm::abs(glm::dot(localRotation, rot)) > 0.9999f) { return; }
             localRotation = rot;
-            localEulerAngles = glm::eulerAngles(rot);   //旋转四元数 同步更新欧拉角
+            localEulerAngles = glm::eulerAngles(rot);   // Keep the cached Euler angles in sync with the quaternion.
             localdirty = true;
             worlddirty = true;
         }
@@ -104,7 +104,7 @@ namespace Pitaya::Runtime
         {
             if (glm::all(glm::epsilonEqual(localEulerAngles, eulerRadians, 0.0001f))) { return; }
             localEulerAngles = eulerRadians;
-            localRotation = glm::quat(eulerRadians);    // 设置欧拉角 同步更新四元数
+            localRotation = glm::quat(eulerRadians);    // Rebuild the quaternion from the new Euler angles.
             localdirty = true;
             worlddirty = true;
         }
@@ -130,7 +130,7 @@ namespace Pitaya::Runtime
             glm::vec3 skew;
             glm::vec4 perspective;
             glm::decompose(matrix, localScale, localRotation, localPosition, skew, perspective);
-            localEulerAngles = glm::eulerAngles(localRotation); // 同步更新缓存
+            localEulerAngles = glm::eulerAngles(localRotation); // Refresh the cached Euler angles.
             localdirty = true;
             worlddirty = true;
         }
@@ -153,7 +153,7 @@ namespace Pitaya::Runtime
     private:
         glm::vec3 localPosition = glm::vec3(0.0f);
         glm::quat localRotation = glm::quat(1.0f, 0.0f, 0.0f, 0.0f);
-        glm::vec3 localEulerAngles = glm::vec3(0.0f);   //欧拉角 弧度制
+        glm::vec3 localEulerAngles = glm::vec3(0.0f);   // Euler angles in radians
         glm::vec3 localScale = glm::vec3(1.0f);
 
         mutable glm::mat4 localMatrix = glm::mat4(1.0f);

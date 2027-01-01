@@ -5,11 +5,11 @@
 
 namespace Pitaya::Asset
 {
-	// 纹理用途 决定加载到 GPU 时的 PixelFormat 与颜色空间
+	// Texture usage determines the pixel format and color space for GPU uploads.
 	enum class TextureUsage : uint32_t
 	{
-		Color,		// sRGB 8-bit  → SRGB8_A8       (Albedo / Emission / UI 等颜色类)
-		Linear,		// Linear 8-bit → RGBA8         (Metallic / Roughness / AO / Normal / Mask 等数据类)
+		Color,		// sRGB 8-bit   → SRGB8_A8      (color textures such as albedo, emission and UI)
+		Linear,		// Linear 8-bit → RGBA8         (data textures such as metallic, roughness, AO, normals and masks)
 		HDR,		// 16-bit float → RGBA16F       (HDR equirect / LUT)
 
 		Invalid

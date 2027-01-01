@@ -291,28 +291,28 @@ bool Pitaya::Import::AssimpMeshImporter::ReadMesh(Pitaya::Core::GUID guid, const
     out.GUID = guid;
     out.SubMeshs.reserve(preload.SubMeshCount);
 
-    // Shader 中统一写: layout(location=0) in vec3 Pos; ... layout(location=3) in vec4 Tan;
+    // Match the shader's vertex input locations from position at 0 to tangent at 3.
     out.VertexLayout = {
         { Pitaya::Graphic::ShaderVariableType::Float3, 0 },     // Position
         { Pitaya::Graphic::ShaderVariableType::Float3, 1 },     // Normal
         { Pitaya::Graphic::ShaderVariableType::Float2, 2 },     // UV
         { Pitaya::Graphic::ShaderVariableType::Float4, 3 }};    // Tangent
 
-    // 计算包围盒初始值
+    // Initialize the bounds to an empty box.
     out.BoundingBox.Min = glm::vec3(FLT_MAX);
     out.BoundingBox.Max = glm::vec3(-FLT_MAX);
 
-    // StaticMeshVertex 大小为 12 个 float
+    // Each StaticMeshVertex occupies 12 floats.
     const uint32_t strideFloats = sizeof(StaticMeshVertex) / sizeof(float);
 
     out.Vertices.resize(preload.TotalVertexCount * strideFloats);
     out.Indices.resize(preload.TotalIndexCount);
 
-    // 获取强类型指针，方便操作
+    // Use typed pointers to write directly into the output buffers.
     StaticMeshVertex* vertexBufferPtr = reinterpret_cast<StaticMeshVertex*>(out.Vertices.data());
     uint32_t* indexBufferPtr = out.Indices.data();
 
-    // 填充数据
+    // Pack the submeshes into shared vertex and index buffers.
     uint32_t globalVertexOffset = 0;
     uint32_t globalIndexOffset = 0;
     for (uint32_t i = 0; i < preload.SubMeshCount; i++)
@@ -320,10 +320,10 @@ bool Pitaya::Import::AssimpMeshImporter::ReadMesh(Pitaya::Core::GUID guid, const
         const auto& currentSubPreload = preload.SubMeshPreloadResults[i];
         const auto& currentNodeInfo = preload.MeshNodeInfos[i];
 
-        // 安全检查：索引是否越界
+        // MatchesPreload has already checked this mesh index.
         const aiMesh* currentAiMesh = scene->mMeshes[currentNodeInfo.MeshIndex];
 
-        // 填充 SubMesh 信息
+        // Record the submesh offsets, material and bounds.
         Pitaya::Graphic::SubMesh subInfo;
         subInfo.BaseVertex = globalVertexOffset;
         subInfo.BaseIndex = globalIndexOffset;
@@ -334,7 +334,7 @@ bool Pitaya::Import::AssimpMeshImporter::ReadMesh(Pitaya::Core::GUID guid, const
         glm::mat3 normalMatrix = glm::transpose(glm::inverse(glm::mat3(meshGlobalTransform)));
         for (uint32_t v = 0; v < currentSubPreload.VertexCount; v++)
         {
-            // 当前顶点引用
+            // Write directly to this vertex's slot in the shared buffer.
             StaticMeshVertex& vert = vertexBufferPtr[globalVertexOffset + v];
 
             // Position
@@ -342,15 +342,15 @@ bool Pitaya::Import::AssimpMeshImporter::ReadMesh(Pitaya::Core::GUID guid, const
             glm::vec4 localPos(aiPos.x, aiPos.y, aiPos.z, 1.0f);
             vert.Position = glm::vec3(meshGlobalTransform * localPos);
 
-            // 更新包围盒
+            // Expand the mesh bounds to include this vertex.
             out.BoundingBox.Min = glm::min(out.BoundingBox.Min, vert.Position);
             out.BoundingBox.Max = glm::max(out.BoundingBox.Max, vert.Position);
 
-            // Normal (若无，默认指向上方)
+            // Use an upward normal when the mesh has no normals.
             if (currentAiMesh->HasNormals())
             {
                 const aiVector3D& aiNorm = currentAiMesh->mNormals[v];
-                // 变换并归一化
+                // Transform the normal and restore unit length.
                 vert.Normal = glm::normalize(normalMatrix * glm::vec3(aiNorm.x, aiNorm.y, aiNorm.z));
             }
             else
@@ -358,7 +358,7 @@ bool Pitaya::Import::AssimpMeshImporter::ReadMesh(Pitaya::Core::GUID guid, const
                 vert.Normal = glm::vec3(0.0f, 1.0f, 0.0f);
             }
 
-            // UV (只取第一层 UV，若无则填 0)
+            // Use the first UV channel or zero if none is available.
             if (currentAiMesh->HasTextureCoords(0))
             {
                 vert.UV = glm::vec2(currentAiMesh->mTextureCoords[0][v].x, currentAiMesh->mTextureCoords[0][v].y);
@@ -368,20 +368,20 @@ bool Pitaya::Import::AssimpMeshImporter::ReadMesh(Pitaya::Core::GUID guid, const
                 vert.UV = glm::vec2(0.0f, 0.0f);
             }
 
-            // Tangent (若无，默认填 0)
+            // Default to a zero tangent with positive handedness.
             if (currentAiMesh->HasTangentsAndBitangents() && currentAiMesh->HasNormals())
             {
                 const aiVector3D& aiTan = currentAiMesh->mTangents[v];
                 const aiVector3D& aiBiTan = currentAiMesh->mBitangents[v];
-                const aiVector3D& aiNorm = currentAiMesh->mNormals[v]; // 原始法线用于计算手性
+                const aiVector3D& aiNorm = currentAiMesh->mNormals[v]; // Use the source normal to determine handedness.
 
-                // 变换到世界空间
+                // Transform the tangent frame into world space.
                 glm::vec3 T = glm::normalize(normalMatrix * glm::vec3(aiTan.x, aiTan.y, aiTan.z));
                 glm::vec3 B = glm::normalize(normalMatrix * glm::vec3(aiBiTan.x, aiBiTan.y, aiBiTan.z));
-                glm::vec3 N = glm::normalize(normalMatrix * glm::vec3(aiNorm.x, aiNorm.y, aiNorm.z)); // 重新计算一次N以确保系一致
+                glm::vec3 N = glm::normalize(normalMatrix * glm::vec3(aiNorm.x, aiNorm.y, aiNorm.z)); // Use the same coordinate space for N, T and B.
 
-                // 计算 Handedness (W 分量)
-                // Det(T, B, N) < 0 表示由左手系变成了右手系(或反之)，通常用于处理镜像 UV
+                // Store the handedness of the tangent frame in the W component.
+                // A negative determinant indicates a flipped frame, as with mirrored UVs.
                 float handedness = (glm::dot(glm::cross(N, T), B) < 0.0f) ? -1.0f : 1.0f;
 
                 vert.Tangent = glm::vec4(T, handedness);
@@ -425,7 +425,7 @@ bool Pitaya::Import::AssimpMeshImporter::ReadMesh(Pitaya::Core::GUID guid, const
     if (preload.Type != Pitaya::Graphic::MeshType::SkinnedMesh || !MatchesPreload(*scene, preload, sizeof(SkinnedMeshVertex)))
         return false;
 
-    // 定义固定布局 (Fixed Layout) - Skinned
+    // Use the fixed vertex layout for skinned meshes.
     out.GUID = guid;
     out.VertexLayout = {
         { Pitaya::Graphic::ShaderVariableType::Float3, 0 },         // Position
@@ -433,23 +433,23 @@ bool Pitaya::Import::AssimpMeshImporter::ReadMesh(Pitaya::Core::GUID guid, const
         { Pitaya::Graphic::ShaderVariableType::Float2, 2 },         // UV
         { Pitaya::Graphic::ShaderVariableType::Float4, 3 },         // Tangent
         { Pitaya::Graphic::ShaderVariableType::Float4, 4, true },   // Weights (Normalized)
-        { Pitaya::Graphic::ShaderVariableType::Float4, 5 }};          // Indices (存储在float buffer中)
-        // 注意：如果是 Int4，通常需要单独的整数 Buffer，但这里复用 Vertices(float vector)，
-        // 所以 Layout 建议配合 Float4 使用，或者 Shader 侧做 float->int 转换。
+        { Pitaya::Graphic::ShaderVariableType::Float4, 5 }};          // Bone indices stored as floats
+        // Bone indices share the float vertex buffer with the other attributes.
+        // Read them as Float4 and convert them to integers in the shader.
 
-    // 计算包围盒初始值
+    // Initialize the bounds to an empty box.
     out.BoundingBox.Min = glm::vec3(FLT_MAX);
     out.BoundingBox.Max = glm::vec3(-FLT_MAX);
 
-    // SkinnedVertex 大小为 20 floats
+    // Each SkinnedMeshVertex occupies 20 floats.
     const uint32_t strideFloats = sizeof(SkinnedMeshVertex) / sizeof(float);
     out.Vertices.resize(preload.TotalVertexCount * strideFloats);
     out.Indices.resize(preload.TotalIndexCount);
 
     out.SubMeshs.reserve(preload.SubMeshCount);
-    out.BoneInverseMatrices.reserve(100); // 预估骨骼数量
+    out.BoneInverseMatrices.reserve(100); // Reserve space for the estimated bone count.
 
-    // 获取指针方便操作
+    // Use typed pointers to write directly into the output buffers.
     SkinnedMeshVertex* vertexBufferPtr = reinterpret_cast<SkinnedMeshVertex*>(out.Vertices.data());
     uint32_t* indexBufferPtr = out.Indices.data();
 
@@ -465,21 +465,21 @@ bool Pitaya::Import::AssimpMeshImporter::ReadMesh(Pitaya::Core::GUID guid, const
 
         const aiMesh* currentAiMesh = scene->mMeshes[currentNodeInfo.MeshIndex];
 
-        // 填充 SubMesh 信息
+        // Record the submesh offsets, index count and material.
         Pitaya::Graphic::SubMesh currentSubMesh;
         currentSubMesh.IndexCount = currentSubPreload.IndexCount;
         currentSubMesh.BaseIndex = globalIndexOffset;
         currentSubMesh.BaseVertex = globalVertexOffset;
         currentSubMesh.MaterialIndex = currentAiMesh->mMaterialIndex;
-        // 先重置当前 SubMesh 包围盒
+        // Start each submesh with empty bounds.
         currentSubMesh.BoundingBox.Min = glm::vec3(FLT_MAX);
         currentSubMesh.BoundingBox.Max = glm::vec3(-FLT_MAX);
 
-        // 准备变换矩阵 (将 Mesh 变换烘焙进顶点)
+        // Prepare to bake the node transform into the vertex data.
         const glm::mat4& meshGlobalTransform = currentNodeInfo.GlobalTransform;
         glm::mat3 normalMatrix = glm::transpose(glm::inverse(glm::mat3(meshGlobalTransform)));
 
-        // 填充基础几何数据
+        // Write the vertex attributes before assigning bone influences.
         for (uint32_t v = 0; v < currentSubPreload.VertexCount; v++)
         {
             SkinnedMeshVertex& vert = vertexBufferPtr[globalVertexOffset + v];
@@ -489,7 +489,7 @@ bool Pitaya::Import::AssimpMeshImporter::ReadMesh(Pitaya::Core::GUID guid, const
             glm::vec4 localPos(aiPos.x, aiPos.y, aiPos.z, 1.0f);
             vert.Position = glm::vec3(meshGlobalTransform * localPos);
 
-            // 更新包围盒 (SubMesh & Total)
+            // Expand both the submesh bounds and the overall mesh bounds.
             currentSubMesh.BoundingBox.Min = glm::min(currentSubMesh.BoundingBox.Min, vert.Position);
             currentSubMesh.BoundingBox.Max = glm::max(currentSubMesh.BoundingBox.Max, vert.Position);
             out.BoundingBox.Min = glm::min(out.BoundingBox.Min, vert.Position);
@@ -531,23 +531,23 @@ bool Pitaya::Import::AssimpMeshImporter::ReadMesh(Pitaya::Core::GUID guid, const
                 vert.Tangent = glm::vec4(0.0f, 0.0f, 0.0f, 1.0f);
             }
 
-            // 初始化权重 index 为 0
+            // Clear all bone weights and indices.
             vert.BoneWeights = glm::vec4(0.0f);
             vert.BoneIndices = glm::vec4(0.0f);
         }
 
-        // 填充骨骼权重 (Weights & Indices)
+        // Assign bone weights and indices to the vertices.
         for (uint32_t b = 0; b < currentAiMesh->mNumBones; b++)
         {
             const aiBone* currentBone = currentAiMesh->mBones[b];
             const eastl::string_view boneName(currentBone->mName.C_Str(), currentBone->mName.length);
 
-            // 注册/查找骨骼 ID
+            // Reuse the existing bone ID or assign one on first encounter.
             const auto [bone, inserted] = boneNameToIdMap.try_emplace(boneName, static_cast<uint32_t>(out.BoneInverseMatrices.size()));
             const uint32_t boneId = bone->second;
             if (inserted)
             {
-                // 转换 Offset Matrix (Assimp 格式 -> GLM)
+                // Convert the Assimp offset matrix to a GLM matrix.
                 const aiMatrix4x4& aiOffset = currentBone->mOffsetMatrix;
                 glm::mat4 offsetMat;
                 offsetMat[0][0] = aiOffset.a1; offsetMat[0][1] = aiOffset.b1; offsetMat[0][2] = aiOffset.c1; offsetMat[0][3] = aiOffset.d1;
@@ -555,29 +555,29 @@ bool Pitaya::Import::AssimpMeshImporter::ReadMesh(Pitaya::Core::GUID guid, const
                 offsetMat[2][0] = aiOffset.a3; offsetMat[2][1] = aiOffset.b3; offsetMat[2][2] = aiOffset.c3; offsetMat[2][3] = aiOffset.d3;
                 offsetMat[3][0] = aiOffset.a4; offsetMat[3][1] = aiOffset.b4; offsetMat[3][2] = aiOffset.c4; offsetMat[3][3] = aiOffset.d4;
 
-                // Assimp 矩阵是 Row-Major，GLM 是 Column-Major，通常 ReadFile 时已经是 Row-Major 内存布局，
-                // 但 aiMatrix4x4 成员通常需要转置才能直接对应 glm::mat4 的内存构造。
-                // 上面的逐个赋值实际上是在做转置操作 (aiOffset.a1 是 Row1Col1)。
-                // 如果需要严格转置，请使用 glm::transpose。上面赋值是按行赋给GLM(列主序)，所以结果是转置后的。
-                // 修正：aiMatrix4x4 访问成员就是 Row 1 Col 1。
-                // GLM [col][row]。
-                // 如果我们写 mat[0][0] = a1 ... 这是把行数据直接填入，等同于没有转置。
-                // 此时 mat * vec 行为正确。
+                // Assimp stores matrices by row. GLM indexes elements by [column][row].
+                // The assignments above preserve each element's row and column.
+                // For example, the first column maps as follows.
+                //     aiOffset.a1 -> offsetMat[0][0]
+                //     aiOffset.b1 -> offsetMat[0][1]
+                //     aiOffset.c1 -> offsetMat[0][2]
+                //     aiOffset.d1 -> offsetMat[0][3]
+                // The explicit transpose below turns this column into the first stored row.
                 out.BoneInverseMatrices.push_back(glm::transpose(offsetMat));
             }
 
-            // 填充受影响的顶点
+            // Apply this bone's weights to the vertices it influences.
             for (uint32_t w = 0; w < currentBone->mNumWeights; w++)
             {
                 const aiVertexWeight& aiWeight = currentBone->mWeights[w];
                 uint32_t vertexId = aiWeight.mVertexId;
 
-                // 确保不越界
+                // Skip vertex IDs outside the current submesh.
                 if (vertexId >= currentSubPreload.VertexCount) continue;
 
                 SkinnedMeshVertex& vert = vertexBufferPtr[globalVertexOffset + vertexId];
 
-                // 找到第一个空闲的权重槽 (Weight == 0)
+                // Use the first slot with a zero weight.
                 if (vert.BoneWeights.x == 0.0f)
                 {
                     vert.BoneWeights.x = aiWeight.mWeight;
@@ -598,11 +598,11 @@ bool Pitaya::Import::AssimpMeshImporter::ReadMesh(Pitaya::Core::GUID guid, const
                     vert.BoneWeights.w = aiWeight.mWeight;
                     vert.BoneIndices.w = static_cast<float>(boneId);
                 }
-                // 如果4个都满了 已经设置aiProcess_LimitBoneWeights 直接忽略多余的
+                // Ignore any excess influences after aiProcess_LimitBoneWeights.
             }
         }
 
-        // 索引填充
+        // Write the triangle indices.
         for (uint32_t f = 0; f < currentAiMesh->mNumFaces; f++)
         {
             const aiFace& face = currentAiMesh->mFaces[f];
@@ -613,7 +613,7 @@ bool Pitaya::Import::AssimpMeshImporter::ReadMesh(Pitaya::Core::GUID guid, const
             indexBufferPtr[globalIndexOffset + f * 3 + 2] = face.mIndices[2];
         }
 
-        // 权重归一化 确保每个顶点的权重和为 1.0
+        // Normalize nonzero weights so each vertex's weights sum to one.
         for (uint32_t v = 0; v < currentSubPreload.VertexCount; v++)
         {
             SkinnedMeshVertex& vert = vertexBufferPtr[globalVertexOffset + v];

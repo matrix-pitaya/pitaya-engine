@@ -12,7 +12,7 @@ namespace Pitaya::Graphic
         BufferElement(Pitaya::Graphic::ShaderVariableType type, uint32_t Location, bool normalized = false, bool instanced = false)
             : Type(type), Location(Location), Size(Pitaya::Graphic::GetShaderVariableTypeSize(type)), Offset(0), Normalized(normalized), Instanced(instanced){ }
 
-        //获取向量维度
+        // Number of components per vector or matrix column.
         inline uint32_t GetComponentCount() const noexcept
         {
             switch (Type)

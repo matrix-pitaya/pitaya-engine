@@ -3,7 +3,7 @@
 
 void Pitaya::Editor::ProfilerPanel::OnImGuiRender()
 {
-    // 帧率分析器
+    // Frame timing and frame rate
     if (ImGui::CollapsingHeader("CPU Time", ImGuiTreeNodeFlags_DefaultOpen))
     {
         Pitaya::Editor::TimeState state = Pitaya::Editor::Editor::Instance().GetProfiler().GetTimeState();
@@ -33,39 +33,39 @@ void Pitaya::Editor::ProfilerPanel::OnImGuiRender()
         if (ImGui::IsItemVisible())
         {
             ImDrawList* drawList = ImGui::GetWindowDrawList();
-            ImVec2 p0 = ImGui::GetItemRectMin(); // 图表左上角坐标
-            ImVec2 p1 = ImGui::GetItemRectMax(); // 图表右下角坐标
+            ImVec2 p0 = ImGui::GetItemRectMin(); // Top-left graph corner
+            ImVec2 p1 = ImGui::GetItemRectMax(); // Bottom-right graph corner
 
-            // 绘制图表背景
+            // Draw the graph background.
             drawList->AddRectFilled(p0, p1, IM_COL32(40, 40, 40, 255));
-            drawList->AddRect(p0, p1, IM_COL32(100, 100, 100, 255)); // 边框
+            drawList->AddRect(p0, p1, IM_COL32(100, 100, 100, 255)); // Graph border
 
-            float maxMs = 33.3f; // Y轴的最高值 (图表顶部的最大毫秒数)，固定成33ms
+            float maxMs = 33.3f; // Fixed upper limit of the time axis in milliseconds
             const float barWidth = graphSize.x / frameCount;
             const float gap = barWidth >= 2.0f ? 1.0f : 0.0f;
             for (int i = 0; i < frameCount; ++i)
             {
-                // 注意循环缓冲区的数据读取顺序 从最老的数据开始读到最新的数据
+                // Read the ring buffer from the oldest sample to the newest.
                 int index = (valueOffset + i) % frameCount;
                 float v = values[index];
 
                 float barHeight = (v / maxMs) * graphSize.y;
-                if (barHeight > graphSize.y) barHeight = graphSize.y; // 截断超过顶部的部分
+                if (barHeight > graphSize.y) barHeight = graphSize.y; // Clip bars to the top of the graph.
 
-                // 计算具体坐标
+                // Compute the corners of this bar.
                 ImVec2 barP0 = ImVec2(p0.x + i * barWidth, p1.y - barHeight);
                 ImVec2 barP1 = ImVec2(p0.x + (i + 1) * barWidth - gap, p1.y);
 
-                // 根据当前这单个像素（这一帧）的耗时决定它的颜色
-                // 绿色：50帧以上       黄色：30-50帧       红色：低于30帧（严重掉帧）
+                // Color each bar by its frame time.
+                // Green up to 20 ms, yellow up to 33.4 ms, red above 33.4 ms.
                 ImU32 barColor = v <= 20.0f ? IM_COL32(50, 205, 50, 255) :
                     (v <= 33.4f ? IM_COL32(255, 215, 0, 255) : IM_COL32(220, 20, 60, 255));
 
-                // 画出这个柱体（单帧线）
+                // Draw one bar per frame.
                 if (barHeight > 1.0f) { drawList->AddRectFilled(barP0, barP1, barColor); }
             }
 
-            // 在 20.0ms 的位置画一条辅助横线
+            // Draw the 20 ms reference line for 50 FPS.
             float line50y = p1.y - (20.0f / maxMs) * graphSize.y;
             drawList->AddLine(ImVec2(p0.x, line50y), ImVec2(p1.x, line50y), IM_COL32(255, 255, 255, 100));
         }
@@ -75,23 +75,23 @@ void Pitaya::Editor::ProfilerPanel::OnImGuiRender()
 
     if (ImGui::CollapsingHeader("GPU Time", ImGuiTreeNodeFlags_DefaultOpen))
     {
-        //TODO 完成GPU时间间隔分析
+        // TODO Measure GPU frame time.
     }
 
     ImGui::Separator();
 
-    // 渲染器状态
+    // Renderer statistics
     if (ImGui::CollapsingHeader("Renderer", ImGuiTreeNodeFlags_DefaultOpen))
     {
-        //TODO 记录渲染的三角形面数等
+        // TODO Track rendered triangle counts and other draw statistics.
 
-        //TODO 移动到首选项监视面板
+        // TODO Move these settings to the monitoring section in Preferences.
 
     }
 
     ImGui::Separator();
 
-    // 系统状态
+    // System information
     if (ImGui::CollapsingHeader("System", ImGuiTreeNodeFlags_DefaultOpen))
     {
         ImGui::TextWrapped("Hardware: Pitaya Engine Core");

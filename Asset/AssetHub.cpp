@@ -1184,7 +1184,7 @@ void Pitaya::Asset::AssetHub::InitializeBuiltIns()
         result.IsGenerateMipmap = false;
         result.Usage = Pitaya::Asset::TextureUsage::Color;
         result.isNearest = true;
-        result.Data = { 255, 255, 255, 255 };	//纯白贴图
+        result.Data = { 255, 255, 255, 255 };	// Solid white texture
         result.GUID = Pitaya::Asset::Texture::White;
         Prepare(&entry, { std::move(result) });
     } while (false);
@@ -1269,37 +1269,37 @@ void Pitaya::Asset::AssetHub::InitializeBuiltIns()
         result.IsValid = true;
         eastl::vector<Pitaya::Import::StaticMeshVertex> vertices =
         {
-            // 前面 (+Z)
+            // Front face (+Z)
             {{-0.5f, -0.5f,  0.5f}, {0.0f, 0.0f, 1.0f}, {0.0f, 0.0f}, {1.0f, 0.0f, 0.0f, 1.0f}},
             {{ 0.5f, -0.5f,  0.5f}, {0.0f, 0.0f, 1.0f}, {1.0f, 0.0f}, {1.0f, 0.0f, 0.0f, 1.0f}},
             {{ 0.5f,  0.5f,  0.5f}, {0.0f, 0.0f, 1.0f}, {1.0f, 1.0f}, {1.0f, 0.0f, 0.0f, 1.0f}},
             {{-0.5f,  0.5f,  0.5f}, {0.0f, 0.0f, 1.0f}, {0.0f, 1.0f}, {1.0f, 0.0f, 0.0f, 1.0f}},
 
-            // 后面 (-Z)
+            // Back face (-Z)
             {{ 0.5f, -0.5f, -0.5f}, {0.0f, 0.0f, -1.0f}, {0.0f, 0.0f}, {-1.0f, 0.0f, 0.0f, 1.0f}},
             {{-0.5f, -0.5f, -0.5f}, {0.0f, 0.0f, -1.0f}, {1.0f, 0.0f}, {-1.0f, 0.0f, 0.0f, 1.0f}},
             {{-0.5f,  0.5f, -0.5f}, {0.0f, 0.0f, -1.0f}, {1.0f, 1.0f}, {-1.0f, 0.0f, 0.0f, 1.0f}},
             {{ 0.5f,  0.5f, -0.5f}, {0.0f, 0.0f, -1.0f}, {0.0f, 1.0f}, {-1.0f, 0.0f, 0.0f, 1.0f}},
 
-            // 左面 (-X)
+            // Left face (-X)
             {{-0.5f, -0.5f, -0.5f}, {-1.0f, 0.0f, 0.0f}, {0.0f, 0.0f}, {0.0f, 0.0f, 1.0f, 1.0f}},
             {{-0.5f, -0.5f,  0.5f}, {-1.0f, 0.0f, 0.0f}, {1.0f, 0.0f}, {0.0f, 0.0f, 1.0f, 1.0f}},
             {{-0.5f,  0.5f,  0.5f}, {-1.0f, 0.0f, 0.0f}, {1.0f, 1.0f}, {0.0f, 0.0f, 1.0f, 1.0f}},
             {{-0.5f,  0.5f, -0.5f}, {-1.0f, 0.0f, 0.0f}, {0.0f, 1.0f}, {0.0f, 0.0f, 1.0f, 1.0f}},
 
-            // 右面 (+X)
+            // Right face (+X)
             {{ 0.5f, -0.5f,  0.5f}, {1.0f, 0.0f, 0.0f}, {0.0f, 0.0f}, {0.0f, 0.0f, -1.0f, 1.0f}},
             {{ 0.5f, -0.5f, -0.5f}, {1.0f, 0.0f, 0.0f}, {1.0f, 0.0f}, {0.0f, 0.0f, -1.0f, 1.0f}},
             {{ 0.5f,  0.5f, -0.5f}, {1.0f, 0.0f, 0.0f}, {1.0f, 1.0f}, {0.0f, 0.0f, -1.0f, 1.0f}},
             {{ 0.5f,  0.5f,  0.5f}, {1.0f, 0.0f, 0.0f}, {0.0f, 1.0f}, {0.0f, 0.0f, -1.0f, 1.0f}},
 
-            // 上面 (+Y)
+            // Top face (+Y)
             {{-0.5f,  0.5f,  0.5f}, {0.0f, 1.0f, 0.0f}, {0.0f, 0.0f}, {1.0f, 0.0f, 0.0f, 1.0f}},
             {{ 0.5f,  0.5f,  0.5f}, {0.0f, 1.0f, 0.0f}, {1.0f, 0.0f}, {1.0f, 0.0f, 0.0f, 1.0f}},
             {{ 0.5f,  0.5f, -0.5f}, {0.0f, 1.0f, 0.0f}, {1.0f, 1.0f}, {1.0f, 0.0f, 0.0f, 1.0f}},
             {{-0.5f,  0.5f, -0.5f}, {0.0f, 1.0f, 0.0f}, {0.0f, 1.0f}, {1.0f, 0.0f, 0.0f, 1.0f}},
 
-            // 下面 (-Y)
+            // Bottom face (-Y)
             {{-0.5f, -0.5f, -0.5f}, {0.0f, -1.0f, 0.0f}, {0.0f, 0.0f}, {1.0f, 0.0f, 0.0f, 1.0f}},
             {{ 0.5f, -0.5f, -0.5f}, {0.0f, -1.0f, 0.0f}, {1.0f, 0.0f}, {1.0f, 0.0f, 0.0f, 1.0f}},
             {{ 0.5f, -0.5f,  0.5f}, {0.0f, -1.0f, 0.0f}, {1.0f, 1.0f}, {1.0f, 0.0f, 0.0f, 1.0f}},
@@ -1309,10 +1309,10 @@ void Pitaya::Asset::AssetHub::InitializeBuiltIns()
         for (uint32_t i = 0; i < 6; ++i)
         {
             uint32_t start = i * 4;
-            result.Indices.push_back(start + 0);	// 三角形1
+            result.Indices.push_back(start + 0);	// First triangle
             result.Indices.push_back(start + 1);
             result.Indices.push_back(start + 2);
-            result.Indices.push_back(start + 2);	// 三角形2
+            result.Indices.push_back(start + 2);	// Second triangle
             result.Indices.push_back(start + 3);
             result.Indices.push_back(start + 0);
         }
@@ -1378,20 +1378,20 @@ void Pitaya::Asset::AssetHub::InitializeBuiltIns()
         result.GUID = Pitaya::Asset::Mesh::Sphere;
         result.IsValid = true;
 
-        // 算法生成 CCW 球体
+        // Generate a UV sphere with counterclockwise winding.
         eastl::vector<Pitaya::Import::StaticMeshVertex> vertices;
-        constexpr const float radius = 0.5f;           // 球体半径
-        constexpr const uint32_t sectorCount = 36;     // 经线段数
-        constexpr const uint32_t stackCount = 18;      // 纬线段数
+        constexpr const float radius = 0.5f;           // Sphere radius
+        constexpr const uint32_t sectorCount = 36;     // Longitudinal segments
+        constexpr const uint32_t stackCount = 18;      // Latitudinal segments
         constexpr const float PI = 3.14159265359f;
 
         float sectorStep = 2.0f * PI / sectorCount;
         float stackStep = PI / stackCount;
 
-        // 生成顶点 (Position, Normal, UV, Tangent)
+        // Generate positions, normals, UVs and tangents.
         for (uint32_t i = 0; i <= stackCount; ++i)
         {
-            // y纬度角：从顶部的 PI/2 逐渐降到底部的 -PI/2
+            // Latitude decreases from +PI/2 at the north pole to -PI/2 at the south pole.
             float stackAngle = PI / 2.0f - i * stackStep;
             float xz = radius * std::cos(stackAngle);
             float y = radius * std::sin(stackAngle);
@@ -1406,12 +1406,12 @@ void Pitaya::Asset::AssetHub::InitializeBuiltIns()
                 glm::vec3 position = { x, y, z };
                 glm::vec3 normal = { x / radius, y / radius, z / radius };
 
-                // UV：U 沿经度(0->1)， V 沿纬度(1->0) 兼容底层原点设定
+                // U runs from 0 to 1 around the sphere. V runs from 1 at the top to 0 at the bottom.
                 float u = (float)j / sectorCount;
                 float v = 1.0f - (float)i / stackCount;
                 glm::vec2 uv = { u, v };
 
-                // 切线方程：向 U 递增的方向求导 (即沿着经线球体表面的切线)
+                // The tangent follows the direction of increasing U along each ring.
                 glm::vec3 tangentDir = { std::cos(sectorAngle), 0.0f, -std::sin(sectorAngle) };
                 glm::vec4 tangent = { tangentDir.x, tangentDir.y, tangentDir.z, 1.0f };
 
@@ -1419,7 +1419,7 @@ void Pitaya::Asset::AssetHub::InitializeBuiltIns()
             }
         }
 
-        // 构建满足逆时针(CCW)规范的顶点索引
+        // Emit triangle indices in counterclockwise order.
         for (uint32_t i = 0; i < stackCount; ++i)
         {
             for (uint32_t j = 0; j < sectorCount; ++j)
@@ -1427,34 +1427,34 @@ void Pitaya::Asset::AssetHub::InitializeBuiltIns()
                 uint32_t first = (i * (sectorCount + 1)) + j;
                 uint32_t second = first + sectorCount + 1;
 
-                // 顶部极点 此时第一圈退化成了三角形，不需要渲染完整的四边形
+                // Skip the triangle that collapses at the north pole.
                 if (i != 0)
                 {
-                    // 逆时针环绕 (Top-Left -> Bottom-Left -> Top-Right)
+                    // CCW winding (top left -> bottom left -> top right)
                     result.Indices.push_back(first);
                     result.Indices.push_back(second);
                     result.Indices.push_back(first + 1);
                 }
 
-                // 底部极点
+                // Skip the triangle that collapses at the south pole.
                 if (i != (stackCount - 1))
                 {
-                    // 逆时针环绕 (Top-Right -> Bottom-Left -> Bottom-Right)
+                    // CCW winding (top right -> bottom left -> bottom right)
                     result.Indices.push_back(first + 1);
                     result.Indices.push_back(second);
                     result.Indices.push_back(second + 1);
                 }
             }
         }
-        // 像之前生成立方体一样，将顶点写入 Result 缓冲池
-        result.Vertices.resize(vertices.size() * 12); // 注意这里用的是 12 floats! (3个位置 + 3个法线 + 2个UV + 4个切线)
+        // Pack the vertices into the same flat buffer layout as the cube.
+        result.Vertices.resize(vertices.size() * 12); // 12 floats per vertex (position 3, normal 3, UV 2, tangent 4)
         std::memcpy(result.Vertices.data(), vertices.data(), vertices.size() * sizeof(Pitaya::Import::StaticMeshVertex));
 
-        // 强制定义包围盒大小
+        // Set the bounds directly from the sphere radius.
         result.BoundingBox.Min = glm::vec3(-radius);
         result.BoundingBox.Max = glm::vec3(radius);
 
-        // 设置 SubMesh 参数
+        // Use a single submesh for the entire sphere.
         Pitaya::Graphic::SubMesh sub;
         sub.BaseIndex = 0;
         sub.BaseVertex = 0;
@@ -1469,7 +1469,7 @@ void Pitaya::Asset::AssetHub::InitializeBuiltIns()
             { Pitaya::Graphic::ShaderVariableType::Float4, 3 } };     // Tangent
         entry.Pending->Materials.emplace_back(LoadAsset<Material>(Material::PBR));
 
-        // 提交到引擎系统
+        // Submit the sphere for upload.
         Prepare(&entry, { std::move(result) });
     } while (false);
 

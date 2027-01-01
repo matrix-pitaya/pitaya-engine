@@ -24,7 +24,7 @@ namespace Pitaya::Asset
 		eastl::vector<Pitaya::Asset::AssetRef<Pitaya::Asset::Material>> Materials;
 		Pitaya::Graphic::MeshType Type = Pitaya::Graphic::MeshType::Static;
 
-		//骨骼数据专属
+		// Bone data for skinned meshes only
 		uint32_t BoneCount = 0;
 		eastl::vector<glm::mat4> BoneInverseMatrices;
 

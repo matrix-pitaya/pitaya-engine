@@ -14,7 +14,7 @@ namespace Pitaya::Graphic
 		RGB8,
 		RGBA8,
 
-		// sRGB Color (硬件采样时自动 sRGB->Linear)
+		// Hardware converts sRGB colors to linear values during sampling.
 		SRGB8_A8,
 
 		// HDR Color (Float)

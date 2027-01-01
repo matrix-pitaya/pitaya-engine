@@ -6,13 +6,13 @@ namespace Pitaya::Input
 {
 	enum class KeyCode : uint32_t
 	{
-		Mouse0,		//鼠标左键
-		Mouse1,		//鼠标右键
-		Mouse2,		//鼠标中建
-		Mouse3,		//鼠标侧键1
-		Mouse4,		//鼠标侧键2
+		Mouse0,		// Left mouse button
+		Mouse1,		// Right mouse button
+		Mouse2,		// Middle mouse button
+		Mouse3,		// First side button
+		Mouse4,		// Second side button
 
-		//数字键0-9
+		// Number keys 0-9
 		Key0,
 		Key1,
 		Key2,
@@ -27,33 +27,33 @@ namespace Pitaya::Input
 		//A-Z
 		A, B, C, D, E, F, J, H, I, G, K, L, M, N, O, P, Q, R, S, T, U, V, W, X, Y, Z,
 
-		Space,			//空格
-		Semicolon,		//分号
-		Equal,			//等于号
+		Space,			// Space bar
+		Semicolon,		// Semicolon key
+		Equal,			// Equals key
 
-		LeftBracket,	//左中括号
-		RightBracket,	//右中括号
+		LeftBracket,	// Left square bracket
+		RightBracket,	// Right square bracket
 
-		Comma,			//逗号
+		Comma,			// Comma key
 		Escape,			//ESC
-		Enter,			//回车
+		Enter,			// Enter key
 		Tab,			//Tab
-		Backspace,		//退格
-		Insert,			//插入
-		Delete,			//删除键
+		Backspace,		// Backspace key
+		Insert,			// Insert key
+		Delete,			// Delete key
 
-		Right,			//右
-		Left,			//左
-		Down,			//下
-		UP,				//上
+		Right,			// Right arrow
+		Left,			// Left arrow
+		Down,			// Down arrow
+		UP,				// Up arrow
 
-		PageUp,			//分页上
-		PageDown,		//分页下
+		PageUp,			// Page Up
+		PageDown,		// Page Down
 
 		Home,
 		End,
 
-		CapsLock,		//大写锁定
+		CapsLock,		// Caps Lock
 
 		//F1-F12
 		F1, F2, F3, F4, F5, F6, F7, F8, F9, F10, F11, F12,

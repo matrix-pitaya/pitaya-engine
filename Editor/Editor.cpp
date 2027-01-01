@@ -211,10 +211,10 @@ void Pitaya::Editor::Editor::AttachRuntimeEnv(int argc, char** argv)
 		{
 			auto& editor = Pitaya::Editor::Editor::Instance();
 
-			//提交EditorCamera
+			// Submit the editor camera pass for the Scene viewport.
 			if (editor.gui.panels.sceneViewportPanel.GetIsVisable())
 			{
-				//TODO 增加特殊网格对象
+				// TODO Add a render object for the editor grid.
 				if (editor.gui.context.GizmoState.ShowGrid)
 				{
 					//renderPipeline->AddRenderObject();
@@ -226,7 +226,7 @@ void Pitaya::Editor::Editor::AttachRuntimeEnv(int argc, char** argv)
 					editor.camera.GetCameraState().NearClip, editor.camera.GetCameraState().FarClip);
 			}
 
-			//提交UI
+			// Build the editor UI for this frame.
 			editor.gui.NewFrame();
 		}
 		static void PostRenderPacketParseCommand()
@@ -270,7 +270,7 @@ void Pitaya::Editor::Editor::AttachRuntimeEnv(int argc, char** argv)
 		}
 		static bool ShouldSkipFinalBlit()
 		{
-			return true;	//只要有Editor.dll挂载 就应该将MainDisplayRT渲染到Imgui 再由Imgui渲染到0号缓冲区
+			return true;	// ImGui draws the main render target into the default framebuffer when the editor is attached.
 		}
 	};
 

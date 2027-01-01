@@ -2,7 +2,7 @@
 
 namespace Pitaya::Runtime
 {
-	// 标记组件 表示物体被禁用
+	// Tags entities that are inactive in the hierarchy.
 	struct Disabled
 	{ };
 }

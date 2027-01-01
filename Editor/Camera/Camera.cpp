@@ -40,11 +40,11 @@ void Pitaya::Editor::Camera::Release_Render()
 }
 void Pitaya::Editor::Camera::Update()
 {
-	if (mode == CameraMode::Transitioning)	//过渡模式
+	if (mode == CameraMode::Transitioning)	// Ease the camera toward the focus target.
 	{
 		transitionElapsed += Pitaya::Time::delta();
 		float t = glm::clamp(transitionElapsed / TransitionDuration, 0.0f, 1.0f);
-		if (t >= 1.0f) { t = 1.0f; mode = CameraMode::Orbit; }	//到达后自动进入轨道观察模式
+		if (t >= 1.0f) { t = 1.0f; mode = CameraMode::Orbit; }	// Switch to orbit mode on arrival.
 
 		float blend = t * t * (3.0f - 2.0f * t);
 
@@ -55,7 +55,7 @@ void Pitaya::Editor::Camera::Update()
 		return;
 	}
 
-	//按下左Control键的同时可以进行移动
+	// Hold Left Ctrl to move the camera with the keyboard.
 	if (Pitaya::Input::GetKeyDown(Pitaya::Input::KeyCode::LeftControl))
 	{
 		bool moved = false;
@@ -121,15 +121,15 @@ void Pitaya::Editor::Camera::OnMouseCurrsorMove(Pitaya::Event::MouseCurrsorMoveE
 	glm::vec2 rawDelta = mousePosition - lastMousePosition;
 	glm::vec2 delta = rawDelta * sensitivity;
 
-	//普通的右键旋转
+	// Right-drag to look around.
 	if (Pitaya::Input::GetKeyDown(Pitaya::Input::KeyCode::Mouse1))
 	{
-		mode = CameraMode::Fly; // 只要右键转动，就按飞行视角算
+		mode = CameraMode::Fly; // Right-dragging switches to fly mode.
 		yaw += delta.x;
 		pitch = glm::clamp(pitch - delta.y, -89.0f, 89.0f);
-		UpdateCameraVectors(); // 核心：计算 Forward，位置不变
+		UpdateCameraVectors(); // Update the forward vector while keeping the camera in place.
 	}
-	//按住 Alt + 左键（轨道旋转 Orbit） 
+	// Hold Left Ctrl and drag with the left mouse button to orbit the pivot.
 	else if (Pitaya::Input::GetKeyDown(Pitaya::Input::KeyCode::LeftControl) &&
 		Pitaya::Input::GetKeyDown(Pitaya::Input::KeyCode::Mouse0))
 	{
@@ -144,7 +144,7 @@ void Pitaya::Editor::Camera::OnMouseCurrsorMove(Pitaya::Event::MouseCurrsorMoveE
 
 		UpdateCameraVectors();
 	}
-	// 中键平移
+	// Drag with the middle mouse button to pan.
 	else if (Pitaya::Input::GetKeyDown(Pitaya::Input::KeyCode::Mouse2))
 	{
 		if (mode == CameraMode::Transitioning) { mode = CameraMode::Orbit; }
@@ -153,7 +153,7 @@ void Pitaya::Editor::Camera::OnMouseCurrsorMove(Pitaya::Event::MouseCurrsorMoveE
 		glm::vec3 right = glm::normalize(glm::cross(forward, worldUp));
 		glm::vec3 cameraUp = glm::normalize(glm::cross(right, forward));
 
-		float panMultiplier = 0.002f; // 拖拽速度基数
+		float panMultiplier = 0.002f; // Base pan sensitivity
 		if (mode == CameraMode::Orbit) { panMultiplier = distance * 0.002f; }
 		else { panMultiplier = 0.01f; }
 

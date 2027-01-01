@@ -17,17 +17,17 @@ Pitaya::Graphic::Texture2DArray Pitaya::Graphic::Texture2DArray::Factory::Create
 
     if (isDepth)
     {
-        // 阴影贴图常规：Linear 过滤 + Border + 硬件阴影比较
+        // Use linear filtering, a border, and hardware depth comparison for shadow maps.
         glTexParameteri(GL_TEXTURE_2D_ARRAY, GL_TEXTURE_MIN_FILTER, GL_LINEAR);
         glTexParameteri(GL_TEXTURE_2D_ARRAY, GL_TEXTURE_MAG_FILTER, GL_LINEAR);
 
-        // 解决阴影贴图边缘采样：边界外视为 1.0（非阴影）
+        // A border depth of 1.0 keeps samples outside the shadow map lit.
         glTexParameteri(GL_TEXTURE_2D_ARRAY, GL_TEXTURE_WRAP_S, GL_CLAMP_TO_BORDER);
         glTexParameteri(GL_TEXTURE_2D_ARRAY, GL_TEXTURE_WRAP_T, GL_CLAMP_TO_BORDER);
         float borderColor[] = { 1.0f, 1.0f, 1.0f, 1.0f };
         glTexParameterfv(GL_TEXTURE_2D_ARRAY, GL_TEXTURE_BORDER_COLOR, borderColor);
 
-        // 硬件阴影比较（sampler2DArrayShadow 必须）
+        // Enable depth comparison for sampler2DArrayShadow.
         glTexParameteri(GL_TEXTURE_2D_ARRAY, GL_TEXTURE_COMPARE_MODE, GL_COMPARE_REF_TO_TEXTURE);
         glTexParameteri(GL_TEXTURE_2D_ARRAY, GL_TEXTURE_COMPARE_FUNC, GL_LEQUAL);
     }

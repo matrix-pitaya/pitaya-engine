@@ -13,21 +13,21 @@ namespace Pitaya::Render
         Pitaya::Core::SlotMap<Pitaya::Graphic::VertexArray>::Handle VertexArrayHandle;
         Pitaya::Core::SlotMap<Pitaya::Graphic::Shader>::Handle ShaderHandle;
 
-        //渲染状态
+        // Render state
         bool DepthTest = true;
         bool Blend = false;
         bool CullFace = true;
 
-        //索引缓冲参数
+        // Indexed draw parameters
         uint32_t IndexCount = 0;
         uint32_t BaseIndex = 0;
         uint32_t BaseVertex = 0;
 
-        //材质ID
+        // Material ID
         uint32_t MaterialId = 0;
 
-        //实例化核心数据
-        uint32_t InstanceCount = 0;  //实例数量
-        uint32_t BaseInstance = 0;   //在SSBO中的起始偏移量
+        // Instance range
+        uint32_t InstanceCount = 0;  // Number of instances in this draw.
+        uint32_t BaseInstance = 0;   // Index of the first instance in the SSBO.
     };
 }

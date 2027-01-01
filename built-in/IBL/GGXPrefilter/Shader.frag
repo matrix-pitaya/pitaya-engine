@@ -71,9 +71,9 @@ void main()
     vec3 R = N;
     vec3 V = R;
 
-    // envCubemap mip0 = 512x512，HDR 天空盒里太阳像素能量极高
-    // 直接采 mip0 在高 roughness 桶里 1024 样本不够压住 firefly
-    // 按 GGX PDF 自适应 mip：单样本立体角越大，采越高 mip（已被预滤波平均）
+    // Bright sun texels in the 512 x 512 base mip can cause fireflies on rough surfaces.
+    // Even 1,024 samples may miss these peaks or give them too much weight.
+    // Use the GGX PDF to select a coarser mip for samples that cover a larger solid angle.
     const float envFaceSize = 512.0;
     float saTexel = 4.0 * PI / (6.0 * envFaceSize * envFaceSize);
 
@@ -100,7 +100,7 @@ void main()
             float saSample = 1.0 / (float(SAMPLE_COUNT) * pdf + 0.0001);
             float mipLevel = uRoughness == 0.0 ? 0.0 : 0.5 * log2(saSample / saTexel);
 
-            // clamp 防止下游残留 Inf/NaN 污染整桶（Filament 做法）
+            // Follow Filament's approach and cap radiance before accumulation to limit overflow.
             vec3 sampleColor = min(textureLod(uEnvCubemap, L, mipLevel).rgb, vec3(65000.0));
             prefilteredColor += sampleColor * NdotL;
             totalWeight += NdotL;

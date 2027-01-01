@@ -99,14 +99,14 @@ namespace
 
 		// Icon
 		HINSTANCE hInst = GetModuleHandle(NULL);
-		HICON hIconBig = (HICON)LoadImage(	// ICON_BIG 对应任务栏图标
+		HICON hIconBig = (HICON)LoadImage(	// ICON_BIG supplies the taskbar icon.
 			hInst,
 			MAKEINTRESOURCE(IDI_ICON1),
 			IMAGE_ICON,
 			GetSystemMetrics(SM_CXICON),
 			GetSystemMetrics(SM_CYICON),
 			LR_DEFAULTCOLOR);
-		HICON hIconSmall = (HICON)LoadImage(	// ICON_SMALL 对应标题栏图标
+		HICON hIconSmall = (HICON)LoadImage(	// ICON_SMALL supplies the title bar icon.
 			hInst,
 			MAKEINTRESOURCE(IDI_ICON1),
 			IMAGE_ICON,
@@ -122,7 +122,7 @@ namespace
 	{
 		map.fill(Pitaya::Input::KeyCode::Invalid);
 
-		//鼠标
+		// Mouse buttons
 		map[GLFW_MOUSE_BUTTON_1] = Pitaya::Input::KeyCode::Mouse0;
 		map[GLFW_MOUSE_BUTTON_2] = Pitaya::Input::KeyCode::Mouse1;
 		map[GLFW_MOUSE_BUTTON_3] = Pitaya::Input::KeyCode::Mouse2;
@@ -219,22 +219,22 @@ namespace
 
 bool Pitaya::Window::Window::Initialize(int width, int height, const char* title)
 {
-	//GLFW库
+	// Initialize GLFW.
 	if (glfwInit() != GLFW_TRUE)
 	{
 		return false;
 	}
 
-	//设置GLFW版本号4.6
+	// Request an OpenGL 4.6 core context.
 	glfwWindowHint(GLFW_CONTEXT_VERSION_MAJOR, 4);
 	glfwWindowHint(GLFW_CONTEXT_VERSION_MINOR, 6);
 	glfwWindowHint(GLFW_OPENGL_PROFILE, GLFW_OPENGL_CORE_PROFILE);
 	glfwWindowHint(GLFW_VISIBLE, GLFW_FALSE);
 	//glfwWindowHint(GLFW_SAMPLES, 4);
 	
-	//创建窗口
+	// Create the window.
 	auto window = glfwCreateWindow(width, height, title, NULL, NULL);
-	//检测窗口是否创建成功
+	// Shut down GLFW if window creation fails.
 	if (!window)
 	{
 		glfwTerminate();
@@ -263,8 +263,8 @@ void Pitaya::Window::Window::Release()
 		return;
 
 	auto& context = backendStorage.Cast<GLFWWindowContext>();
-	glfwDestroyWindow(context.Window);	//销毁窗口
-	glfwTerminate();					//卸载库
+	glfwDestroyWindow(context.Window);	// Destroy the window.
+	glfwTerminate();					// Shut down GLFW.
 	std::destroy_at(&context);
 	isInitialized = false;
 }

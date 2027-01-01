@@ -224,10 +224,10 @@ namespace Pitaya::Editor
 			} ToolState;
 			struct GizmoState
 			{
-				bool ShowCameraGizmo = true;  // 摄像机图标
-				bool ShowLightGizmo = true;   // 灯光图标
-				bool ShowGrid = true;         // 地面网格
-				bool ShowColliders = false;   // 碰撞体框线 (可选的扩充)
+				bool ShowCameraGizmo = true;  // Camera icons
+				bool ShowLightGizmo = true;   // Light icons
+				bool ShowGrid = true;         // Ground grid
+				bool ShowColliders = false;   // Collider wireframes
 			} GizmoState;
 			struct Selection
 			{
@@ -237,7 +237,7 @@ namespace Pitaya::Editor
 					File
 				};
 
-				entt::entity SelectedEntity = entt::null;       //选中实体时的数据
+				entt::entity SelectedEntity = entt::null;       // Currently selected entity
 				Type Type = Type::Entity;
 			} Selection;
 		};

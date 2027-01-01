@@ -6,10 +6,10 @@
 
 void Pitaya::Editor::HierarchyPanel::OnImGuiRender()
 {
-    // 绘制场景树主体
+    // Draw the scene hierarchy.
     DrawSceneTree();
 
-    // 拖拽到面板最下方空白处：变回根节点末尾
+    // Drop below the tree to move an entity to the end of the root list.
     ImVec2 availSpace = ImGui::GetContentRegionAvail();
     ImGui::Dummy(ImVec2(availSpace.x, std::max(availSpace.y, 40.0f)));
 
@@ -20,7 +20,7 @@ void Pitaya::Editor::HierarchyPanel::OnImGuiRender()
             entt::entity draggedEntity = *(const entt::entity*)payload->Data;
             if (const auto [scene, version] = Pitaya::Runtime::GetActiveSceneAndVersion(); scene)
             {
-                // 找到当前链表中最后一个根节点
+                // Find the last root in the sibling list.
                 entt::entity lastRoot = entt::null;
                 entt::entity curr = scene->GetECS().GetRootEntity();
                 while (curr != entt::null)
@@ -30,7 +30,7 @@ void Pitaya::Editor::HierarchyPanel::OnImGuiRender()
                     curr = link ? link->GetNextSibling() : entt::null;
                 }
 
-                // 如果要拖拽的节点本身就是最后一个根节点，则无需操作
+                // Skip the move if the entity is already the last root.
                 if (draggedEntity != lastRoot)
                 {
                     scene->GetECS().SetRelationship(draggedEntity, entt::null, lastRoot);
@@ -40,7 +40,7 @@ void Pitaya::Editor::HierarchyPanel::OnImGuiRender()
         ImGui::EndDragDropTarget();
     }
 
-    // 点击空白区域取消选中逻辑
+    // Clear the selection when the user clicks empty space.
     if (ImGui::IsWindowHovered() && ImGui::IsMouseClicked(ImGuiMouseButton_Left) && !ImGui::IsAnyItemHovered())
     {
 		auto& selection = Pitaya::Editor::Editor::Instance().GetGUI().GetContext().Selection;
@@ -51,7 +51,7 @@ void Pitaya::Editor::HierarchyPanel::OnImGuiRender()
         }
     }
 
-    // 右键弹出创建菜单
+    // Right-click to open the creation menu.
     DrawEmptyPopup();
 }
 void Pitaya::Editor::HierarchyPanel::DrawSceneTree()
@@ -61,7 +61,7 @@ void Pitaya::Editor::HierarchyPanel::DrawSceneTree()
         entt::entity curr = scene->GetECS().GetRootEntity();
         while (curr != entt::null)
         {
-            // 注意：在循环开始前获取下一个节点，防止操作改变了当前节点的 Next 指针
+            // Save the next sibling before drawing the node, which may change its links.
             auto* link = scene->GetECS().GetComponent<Pitaya::Runtime::ChildLink>(curr);
             entt::entity next = link ? link->GetNextSibling() : entt::null;
             DrawEntityNode(scene, curr);
@@ -71,31 +71,31 @@ void Pitaya::Editor::HierarchyPanel::DrawSceneTree()
 }
 void Pitaya::Editor::HierarchyPanel::DrawEntityNode(Pitaya::Runtime::GameScene* scene, entt::entity entity)
 {
-    // 获取基础组件信息
+    // Read the entity metadata and hierarchy links.
     auto* metadata = scene->GetECS().GetComponent<Pitaya::Runtime::Metadata>(entity);
     auto* link = scene->GetECS().GetComponent<Pitaya::Runtime::ChildLink>(entity);
     const char* name = metadata ? metadata->GetName().data() : "[Error] UnMetadata";
     bool hasChildren = link && link->GetFirstChild() != entt::null;
 
-    // 活性状态视觉处理
+    // Choose the label color based on the active state.
     bool isSelfActive = metadata ? metadata->IsActive() : true;
     bool isHierarchyActive = !scene->GetECS().HasComponent<Pitaya::Runtime::Disabled>(entity);
 
     bool pushedColor = false;
     if (!isSelfActive)
     {
-        // 自身被禁用：深灰色
+        // Use dark gray for an entity disabled directly.
         ImGui::PushStyleColor(ImGuiCol_Text, ImVec4(0.5f, 0.5f, 0.5f, 1.0f));
         pushedColor = true;
     }
     else if (!isHierarchyActive)
     {
-        // 自身开着，但父级是关着的 (层级禁用)：半透明淡灰色
+        // Use translucent gray when an ancestor disables this entity.
         ImGui::PushStyleColor(ImGuiCol_Text, ImVec4(1.0f, 1.0f, 1.0f, 0.4f));
         pushedColor = true;
     }
 
-    // 配置 TreeNode 标志位
+    // Configure the tree node flags.
     ImGuiTreeNodeFlags flags = ImGuiTreeNodeFlags_OpenOnArrow | ImGuiTreeNodeFlags_SpanAvailWidth |
         ImGuiTreeNodeFlags_OpenOnDoubleClick;
 
@@ -103,15 +103,15 @@ void Pitaya::Editor::HierarchyPanel::DrawEntityNode(Pitaya::Runtime::GameScene* 
     if (!hasChildren) { flags |= ImGuiTreeNodeFlags_Leaf; }
     if (selection.SelectedEntity == entity) { flags |= ImGuiTreeNodeFlags_Selected; }
 
-    // 绘制节点主体
+    // Draw the node label and expander.
     bool opened = ImGui::TreeNodeEx((void*)(intptr_t)entity, flags, "%s", name);
 
-    // 绘制完 Label 立即还原颜色，避免颜色污染子节点列表
+    // Restore the label color before drawing child nodes.
     if (pushedColor) { ImGui::PopStyleColor(); }
     if (ImGui::IsItemHovered() && ImGui::CalcTextSize(name).x + ImGui::GetTreeNodeToLabelSpacing() > ImGui::GetItemRectSize().x)
         ShowItemTooltip(name);
 
-    // 拖拽源 (Drag Source
+    // Drag source
     if (ImGui::BeginDragDropSource())
     {
         ImGui::SetDragDropPayload("HIERARCHY_ENTITY", &entity, sizeof(entt::entity));
@@ -119,7 +119,7 @@ void Pitaya::Editor::HierarchyPanel::DrawEntityNode(Pitaya::Runtime::GameScene* 
         ImGui::EndDragDropSource();
     }
 
-    // 拖拽目标 (Drag Target)
+    // Drop target
     if (ImGui::BeginDragDropTarget())
     {
         if (ScriptDragDrop::Accept(Editor::Instance().GetScriptRegistry(), scene, entity))
@@ -145,7 +145,7 @@ void Pitaya::Editor::HierarchyPanel::DrawEntityNode(Pitaya::Runtime::GameScene* 
                 float lineX = ImGui::GetItemRectMin().x;
                 float lineW = ImGui::GetItemRectSize().x;
 
-                // A. 顶部区域：插在当前节点之前 (Sibling)
+                // Drop in the top quarter to insert a sibling before this node.
                 if (mouseY < itemRectMinY + itemHeight * 0.25f)
                 {
                     drawList->AddLine(ImVec2(lineX, itemRectMinY), ImVec2(lineX + lineW, itemRectMinY), ImColor(255, 255, 0), 2.0f);
@@ -153,13 +153,13 @@ void Pitaya::Editor::HierarchyPanel::DrawEntityNode(Pitaya::Runtime::GameScene* 
                     {
                         auto* selfLink = scene->GetECS().GetComponent<Pitaya::Runtime::ChildLink>(entity);
                         entt::entity prevSibling = selfLink->GetPreviousSibling();
-                        if (draggedEntity != prevSibling) // 防止重复设置
+                        if (draggedEntity != prevSibling) // Skip the move if the node is already in place.
                         {
                             scene->GetECS().SetRelationship(draggedEntity, parentId, prevSibling);
                         }
                     }
                 }
-                // B. 底部区域：插在当前节点之后 (Sibling)
+                // Drop in the bottom quarter to insert a sibling after this node.
                 else if (mouseY > itemRectMaxY - itemHeight * 0.25f)
                 {
                     drawList->AddLine(ImVec2(lineX, itemRectMaxY), ImVec2(lineX + lineW, itemRectMaxY), ImColor(255, 255, 0), 2.0f);
@@ -168,7 +168,7 @@ void Pitaya::Editor::HierarchyPanel::DrawEntityNode(Pitaya::Runtime::GameScene* 
                         scene->GetECS().SetRelationship(draggedEntity, parentId, entity);
                     }
                 }
-                // C. 中间区域：成为当前节点的子物体
+                // Drop in the middle to make the dragged entity a child of this node.
                 else
                 {
                     if (payload->IsDelivery())
@@ -181,7 +181,7 @@ void Pitaya::Editor::HierarchyPanel::DrawEntityNode(Pitaya::Runtime::GameScene* 
         ImGui::EndDragDropTarget();
     }
 
-    // 双击聚焦
+    // Double-click to focus the editor camera on the entity.
     if (ImGui::IsItemHovered() && ImGui::IsMouseDoubleClicked(ImGuiMouseButton_Left))
     {
         if (auto* transform = scene->GetECS().GetComponent<Pitaya::Runtime::Transform>(entity))
@@ -190,7 +190,7 @@ void Pitaya::Editor::HierarchyPanel::DrawEntityNode(Pitaya::Runtime::GameScene* 
         }
     }
 
-    // 点击选中
+    // Select the entity on either mouse click.
     if (ImGui::IsItemClicked(ImGuiMouseButton_Left) || ImGui::IsItemClicked(ImGuiMouseButton_Right))
     {
         if (selection.SelectedEntity != entity)
@@ -200,7 +200,7 @@ void Pitaya::Editor::HierarchyPanel::DrawEntityNode(Pitaya::Runtime::GameScene* 
         }
     }
 
-    // 右键上下文菜单
+    // Open the context menu on right-click.
     if (ImGui::BeginPopupContextItem())
     {
         if (ImGui::MenuItemEx("Delete Entity", ICON_FA_TRASH_CAN))
@@ -215,7 +215,7 @@ void Pitaya::Editor::HierarchyPanel::DrawEntityNode(Pitaya::Runtime::GameScene* 
         ImGui::EndPopup();
     }
 
-    // 递归渲染子节点
+    // Draw the child nodes recursively.
     if (opened)
     {
         if (hasChildren)
@@ -226,7 +226,7 @@ void Pitaya::Editor::HierarchyPanel::DrawEntityNode(Pitaya::Runtime::GameScene* 
                 auto* childLink = scene->GetECS().GetComponent<Pitaya::Runtime::ChildLink>(currChild);
                 entt::entity nextChild = childLink ? childLink->GetNextSibling() : entt::null;
 
-                // 递归调用
+                // Descend into the child subtree.
                 DrawEntityNode(scene, currChild);
 
                 currChild = nextChild;

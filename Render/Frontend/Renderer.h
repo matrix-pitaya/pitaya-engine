@@ -209,7 +209,7 @@ namespace Pitaya::Render
             struct SSBO
             {
                 Pitaya::Core::SlotMap<Pitaya::Graphic::ShaderStorageBuffer>::Handle Handle;
-                size_t Capacity = 0;	//记录当前显存缓冲区的大小
+                size_t Capacity = 0;	// Allocated GPU buffer size in bytes.
             } InstanceModelTransformSSBO, BoneInverseMatriceSSBO, MaterialSSBO, SceneLightsSSBO, ShadowSSBO;
             //MainDisplayRT
             struct RenderTarget
@@ -249,22 +249,22 @@ namespace Pitaya::Render
                 SceneInfoUBO.Handle = Pitaya::Graphic::CreateUniformBuffer(sizeof(Pitaya::Render::SceneInfo),
                     static_cast<uint32_t>(Pitaya::Graphic::UBOBindPoint::SceneInfo));   PITAYA_CHECK(SceneInfoUBO.Handle)
                 
-                // 初始分配1024个位置
+                // Reserve space for 1,024 instances.
                 InstanceModelTransformSSBO.Capacity = 1024 * sizeof(InstanceInfo);  
                 InstanceModelTransformSSBO.Handle = Pitaya::Graphic::CreateShaderStorageBuffer(InstanceModelTransformSSBO.Capacity,
                     static_cast<uint32_t>(Pitaya::Graphic::SSBOBindPoint::InstanceModelTransform)); PITAYA_CHECK(InstanceModelTransformSSBO.Handle)
 
-                // 初始分配一段骨骼容量
+                // Reserve space for 4,096 bone matrices.
                 BoneInverseMatriceSSBO.Capacity = 4096 * sizeof(glm::mat4);
                 BoneInverseMatriceSSBO.Handle = Pitaya::Graphic::CreateShaderStorageBuffer(BoneInverseMatriceSSBO.Capacity,
                     static_cast<uint32_t>(Pitaya::Graphic::SSBOBindPoint::BoneInverseMatrice)); PITAYA_CHECK(BoneInverseMatriceSSBO.Handle)
 
-                // 预分配材质容量
+                // Allocate the initial material buffer.
                 MaterialSSBO.Capacity = 4096 * sizeof(float);
                 MaterialSSBO.Handle = Pitaya::Graphic::CreateShaderStorageBuffer(static_cast<uint32_t>(MaterialSSBO.Capacity),
                     static_cast<uint32_t>(Pitaya::Graphic::SSBOBindPoint::Material)); PITAYA_CHECK(MaterialSSBO.Handle)
 
-                // 初始分配10个光源位置
+                // Reserve space for ten scene lights.
                 SceneLightsSSBO.Capacity = 10 * sizeof(Pitaya::Render::LightInfo);
                 SceneLightsSSBO.Handle = Pitaya::Graphic::CreateShaderStorageBuffer(SceneLightsSSBO.Capacity,
                     static_cast<uint32_t>(Pitaya::Graphic::SSBOBindPoint::SceneLights)); PITAYA_CHECK(SceneLightsSSBO.Handle)
@@ -355,7 +355,7 @@ namespace Pitaya::Render
                 ShadowSSBO.Handle = Pitaya::Graphic::CreateShaderStorageBuffer(static_cast<uint32_t>(ShadowSSBO.Capacity),
                     static_cast<uint32_t>(Pitaya::Graphic::SSBOBindPoint::Shadow)); PITAYA_CHECK(ShadowSSBO.Handle)
 
-                // 预分配 Shadow Atlas
+                // Allocate the initial layers for each shadow atlas.
                 CSMAtlas.LayerCapacity = 4;
                 CSMAtlas.TextureHandle = Pitaya::Graphic::CreateTexture2DArray(
                     CSMAtlas.CSMResolution, CSMAtlas.CSMResolution,
@@ -404,10 +404,10 @@ namespace Pitaya::Render
                     PITAYA_CHECK(IBL.BRDFLUTGenShaderHandle)
                 }
                 {
-                    // 创建 RG16F 空贴图，实际数据由 Build 末尾调用 renderer->Bake(BRDFLUTBakeInput) 现场烘培填充
+                    // Allocate an empty RG16F texture for the BRDF lookup table.
                     IBL.BRDFLUTHandle = Pitaya::Graphic::CreateTexture2D(
                         nullptr, 512, 512, Pitaya::Graphic::PixelFormat::RG16F, false, true); PITAYA_CHECK(IBL.BRDFLUTHandle)
-                    PITAYA_CHECK(renderer->Bake({ IBL.BRDFLUTHandle, 512 })) //实时烘培 BRDFLUT，覆盖刚才创建的空贴图
+                    PITAYA_CHECK(renderer->Bake({ IBL.BRDFLUTHandle, 512 })) // Bake the LUT into the texture.
                 }
 
                 // SkyBox
@@ -642,10 +642,10 @@ namespace Pitaya::Render
                                 matByteOffset = renderer->renderRegistry.GetMaterialPool().Acquire(cmd.MaterialPtr);
                             }
 
-                            // 提交实例数据
+                            // Append the instance transforms, shadow flag and material offset.
                             buffers[writeIndex].InstanceInfo.push_back({ cmd.ModelMatrix, glm::transpose(glm::inverse(cmd.ModelMatrix)), {cmd.ReceiveShadow, matByteOffset, 0, 0} });
 
-                            // 提交骨骼数据
+                            // Pad each skinned instance to a fixed number of bone matrices.
                             if (cmd.BoneInverseMatrices && !cmd.BoneInverseMatrices->empty())
                             {
                                 constexpr const size_t MaxBonesPerInstance = 100;
@@ -675,10 +675,10 @@ namespace Pitaya::Render
                         return drawtimes;
                     };
 
-                // 严格控制调用顺序 先骨骼网格 后静态网格
+                // Submit all skinned batches before any static batches.
                 uint32_t afterBath = 0;
-                afterBath += ProcessQueue(skinnedPass);	 // 先处理骨骼队列
-                afterBath += ProcessQueue(staticPass);	 // 后处理无骨骼的静态物体队列
+                afterBath += ProcessQueue(skinnedPass);	 // Skinned meshes first.
+                afterBath += ProcessQueue(staticPass);	 // Static meshes follow.
 
                 Pitaya::Core::Print(Pitaya::Core::Color::Red, "[Batch] Before:%d to After:%d", beforeBatch, afterBath);
             }
@@ -1301,12 +1301,15 @@ namespace Pitaya::Render
         void ReleaseRenderContext();
 
     private:
-        inline void RenderThread(void* nativeWindow)
+        inline bool InitializeRenderResources(void* nativeWindow)
         {
+            // A partial build needs GPU cleanup, but only a complete kit can run the editor release hook.
             bool contextInitialized = false;
             bool kitBuilt = false;
+
             try
             {
+				// initialize render thread context and build render kit
                 contextInitialized = InitializeRenderContext(nativeWindow);
                 if (contextInitialized)
                 {
@@ -1323,7 +1326,10 @@ namespace Pitaya::Render
                 Pitaya::Log::Error("Render thread startup failed.");
             }
 
+            // Let the editor finish setup with the final framebuffer before reporting readiness.
             const bool ready = kitBuilt && INVOKE_POSTRENDERCONTEXTINITIALIZED_HOOK(renderKit.MainDisplayRenderTarget.FinalFrameBufferHandle);
+
+            // Wake Startup() on both success and failure.
             {
                 std::scoped_lock lock(mutex);
                 renderReady = ready;
@@ -1332,32 +1338,50 @@ namespace Pitaya::Render
             }
             cond.notify_one();
 
-            if (!ready)
-            {
-                if (contextInitialized)
-                    ReleaseRenderResources(kitBuilt);
+            if (!ready && contextInitialized)
+                ReleaseRenderResources(kitBuilt);
+
+            return ready;
+        }
+        inline void ReleaseRenderResources(bool kitBuilt) noexcept
+        {
+            if (kitBuilt)
+                INVOKE_PRERENDERCONTEXTRELEASE_HOOK
+
+            Pitaya::Graphic::DestroyAllGPUResource();
+            ReleaseRenderContext();
+        }
+
+    private:
+        inline void RenderThread(void* nativeWindow)
+        {
+			// initialize render thread context and resources
+            if (!InitializeRenderResources(nativeWindow))
                 return;
-            }
 
             // render thread loop
             while (true)
             {
+                // Keep a local copy of the frame and shutdown flags for use outside the lock.
                 bool drawFrame = false;
                 bool stopping = false;
 
                 {
                     std::unique_lock lock(mutex);
                     cond.wait(lock, [&] { return framePending || !isRunning || renderRegistry.HasPendingCommands(); });
+
                     // A sleeping or minimized player still advances uploads, at most one slice per idle interval.
                     const auto nextIdleSlice = renderRegistry.GetNextUploadTime();
                     if (!framePending && isRunning && std::chrono::steady_clock::now() < nextIdleSlice)
                         cond.wait_until(lock, nextIdleSlice, [this] { return framePending || !isRunning; });
 
+                    // On shutdown, finish the pending frame and drain resource commands before exiting.
                     drawFrame = framePending;
                     stopping = !isRunning;
                     if (stopping && !drawFrame && !renderRegistry.HasPendingCommands())
                         break;
 
+                    // Take the next batch under the lock only when the active batch is empty.
                     renderRegistry.AcquireCommands();
                 }
 
@@ -1376,18 +1400,12 @@ namespace Pitaya::Render
                     cond.notify_one();
                 }
 
+                // Process one slice outside the lock, or drain the active batch during shutdown.
                 renderRegistry.Execute(this, stopping);
             }
 
+			// release render thread resources and context
             ReleaseRenderResources(true);
-        }
-        inline void ReleaseRenderResources(bool kitBuilt) noexcept
-        {
-            if (kitBuilt)
-                INVOKE_PRERENDERCONTEXTRELEASE_HOOK
-
-            Pitaya::Graphic::DestroyAllGPUResource();
-            ReleaseRenderContext();
         }
 
     private:
@@ -1455,7 +1473,7 @@ namespace Pitaya::Render
         }
         inline void SubmitLightShadow(Pitaya::Core::PassKey<RenderPipeline>, const LightShadowSetup& setup)
         {
-            // 计算各 atlas 所需的最大 layer 数
+            // Find the number of layers required by each shadow atlas.
             uint32_t maxCSMLayer = 0, maxSpotLayer = 0, maxPointLayer = 0;
             for (const auto& s : setup.Slices)
             {
@@ -1471,8 +1489,8 @@ namespace Pitaya::Render
             renderPacket.GetWriteBuffer().RequiredSpotLayers = maxSpotLayer;
             renderPacket.GetWriteBuffer().RequiredPointLayers = maxPointLayer;
 
-            // 序列化 SSBO 数据
-            // 布局: Header | CascadeSplit[] | SliceGPU[] | mat4[]
+            // Pack the shadow data into the SSBO upload buffer.
+            // Header | CascadeSplit[] | SliceGPU[] | mat4[]
             size_t headerSize = sizeof(Pitaya::Render::ShadowSSBOHeader);
             size_t splitsSize = setup.CascadeSplits.size() * sizeof(Pitaya::Render::CascadeSplitInfo);
             size_t slicesSize = setup.Slices.size() * sizeof(Pitaya::Render::ShadowSliceGPU);
@@ -1612,12 +1630,12 @@ namespace Pitaya::Render
             }
             else
             {
-                //Mesh 异常 → fallback 立方体
+                // Use the fallback cube if the mesh or submesh is unavailable.
                 cmd.VertexArrayHandle = renderKit.Fallback.VAOHandle;
                 cmd.IndexCount = 36;
                 cmd.BaseIndex = 0;
                 cmd.BaseVertex = 0;
-                cmd.BoneInverseMatrices = nullptr;	//异常情况无需骨骼数据
+                cmd.BoneInverseMatrices = nullptr;	// The fallback cube has no bones.
             }
 
             auto GenerateSortKey =	//[Queue][Order][Shader][Material][Mesh][Depth]
@@ -1643,20 +1661,20 @@ namespace Pitaya::Render
                     key |= (static_cast<uint64_t>(orderVal) & 0xFF) << DRAW_ORDER_SHIFT;
 
                     // Shader (Mask 0x3FF -> 1023) 
-                    key |= (static_cast<uint64_t>(shaderID) & 0x3FF) << SHADER_ID_SHIFT;     // 限制：同屏使用的不同 Shader 类型不能超过 1024 个
+                    key |= (static_cast<uint64_t>(shaderID) & 0x3FF) << SHADER_ID_SHIFT;     // 10 bits encode 1,024 shader IDs.
 
                     // Material (Mask 0xFFF -> 4095) 
-                    key |= (static_cast<uint64_t>(materialID) & 0xFFF) << MATERIAL_ID_SHIFT;     // 限制：同屏使用的不同材质数量不能超过 4096 个
+                    key |= (static_cast<uint64_t>(materialID) & 0xFFF) << MATERIAL_ID_SHIFT;     // 12 bits encode 4,096 material IDs.
 
                     // Mesh (Mask 0x3FFF -> 16383) 
-                    key |= (static_cast<uint64_t>(meshID) & 0x3FFF) << MESH_ID_SHIFT;   // 限制：同屏使用的不同网格数量不能超过 16384 个
+                    key |= (static_cast<uint64_t>(meshID) & 0x3FFF) << MESH_ID_SHIFT;   // 14 bits encode 16,384 mesh IDs.
 
                     // Depth (Mask 0xFFFF, 16 bits) 
                     float normalizedDepth = std::clamp((depth + 1.0f) * 0.5f, 0.0f, 1.0f);
 
                     uint32_t depthInt = (renderQueue <= RenderQueue::Geometry) ?
-                        static_cast<uint32_t>(normalizedDepth * 0xFFFF) :           // 不透明物体：从前往后画 (Front-to-Back)，利用 Early-Z 剔除
-                        static_cast<uint32_t>((1.0f - normalizedDepth) * 0xFFFF);   // 半透明物体：从后往前画 (Back-to-Front)，保证混合正确
+                        static_cast<uint32_t>(normalizedDepth * 0xFFFF) :           // Sort opaque geometry front to back for early depth rejection.
+                        static_cast<uint32_t>((1.0f - normalizedDepth) * 0xFFFF);   // Sort transparent geometry back to front for blending.
 
                     key |= (static_cast<uint64_t>(depthInt) & 0xFFFF) << DEPTH_SHIFT;
 
@@ -1716,7 +1734,7 @@ namespace Pitaya::Render
                 glm::uvec2(mainSceneSpec.Width, mainSceneSpec.Height);
             auto currentReadFBOHandle = sceneFboHandle;
 
-            // 迭代处理后处理步骤 Ping-Pong 
+            // Alternate the intermediate framebuffers between post-processing passes.
             for (uint32_t i = 0; i < pass.PostProcessSetting.StepCount; i++)
             {
                 auto& currentStep = pass.PostProcessSetting.Steps[i];
@@ -1744,7 +1762,7 @@ namespace Pitaya::Render
                         break;
                 }
 
-                // 处理 MSAA 解析逻辑
+                // Resolve MSAA before the first active pass samples the scene.
                 if (firstPass && isMultisample)
                 {
                     cmd.ResolveMSAA = true;
@@ -1756,7 +1774,7 @@ namespace Pitaya::Render
                 cmd.WriteFrameBufferHandle = (i == pass.PostProcessSetting.StepCount - 1) ? finalFboHandle : targetPingPongFboHandle;
                 renderPacket.PushCommand(cmd);
 
-                // 更新状态流
+                // Read this pass's output in the next pass and switch the write target.
                 currentReadFBOHandle = cmd.WriteFrameBufferHandle;
                 pingpongIndex = 1 - pingpongIndex;
                 firstPass = false;
@@ -1764,7 +1782,7 @@ namespace Pitaya::Render
                 Pitaya::Core::Print(Pitaya::Core::Color::Purple, "Post Process Submitted: %s", Pitaya::Render::GetPostProcessTypeName(currentStep.Type));
             }
 
-            // Bypass 若无后处理 则直接将源 FBO Blit 到最终 FBO
+            // Blit directly to the final framebuffer when no post-processing pass ran.
             if (firstPass)
             {
                 PostProcessCommand cmd;
@@ -1796,7 +1814,7 @@ namespace Pitaya::Render
         {
             INVOKE_PRERENDERERENDRENDERFRAME_HOOK
 
-            //交换渲染缓冲区
+            // Swap the render buffers once the previous frame has retired.
             {
                 std::unique_lock lock(mutex);
                 // The render thread owns the read buffer until the frame has retired.
@@ -1808,7 +1826,7 @@ namespace Pitaya::Render
                     renderRegistry.GetMaterialPool().Commit();
             }
 
-            //唤醒渲染线程工作
+            // Wake the render thread.
             cond.notify_one();
         }
 
@@ -1836,7 +1854,7 @@ namespace Pitaya::Render
 
 
 /*
-                方法1
+                Method 1
                 float CalculateSortDepth_Planar(glm::vec3 camPos, glm::vec3 camForward,
                                         glm::vec3 objPos, float farClipPlane)
                 {

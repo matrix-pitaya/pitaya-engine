@@ -6,7 +6,7 @@
 
 namespace Pitaya::Render
 {
-    // 在 C++ 侧， 不能直接用 C++ bool (1字节)，必须用 int32_t (4字节) true 用 1 表示，false 用 0 表示 
+    // Store shader booleans as 32-bit integers for std140 alignment. Use 1 for true and 0 for false.
     struct STD140_LAYOUT BloomParams
     {
         inline static constexpr const PostProcessType Type = PostProcessType::Bloom;

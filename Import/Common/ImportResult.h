@@ -29,7 +29,7 @@ namespace Pitaya::Import
 		bool IsGenerateMipmap = true;
 		bool isNearest = false;
 		Pitaya::Asset::TextureUsage Usage = Pitaya::Asset::TextureUsage::Color;
-		eastl::vector<uint8_t> Data; //STB加载的像素数据
+		eastl::vector<uint8_t> Data; // Pixel data decoded by stb_image
 		Pitaya::Core::GUID GUID;
 	};
 	struct TextureCubemapImportResult
@@ -40,7 +40,7 @@ namespace Pitaya::Import
 		bool IsGenerateMipmap = true;
 		bool isNearest = false;
 		Pitaya::Asset::TextureUsage Usage = Pitaya::Asset::TextureUsage::Color;
-		std::array<eastl::vector<uint8_t>, 6> Data = {}; //STB加载的像素数据
+		std::array<eastl::vector<uint8_t>, 6> Data = {}; // Pixel data decoded by stb_image for each cubemap face
 		Pitaya::Core::GUID GUID;
 	};
 
@@ -103,9 +103,9 @@ namespace Pitaya::Import
 	struct StaticMeshImportResult
 	{
 		Pitaya::Core::GUID GUID;
-		eastl::vector<float> Vertices;							//顶点数据 VertexBuffer
-		eastl::vector<uint32_t> Indices;							//索引数据 IndexBuffer
-		Pitaya::Graphic::BufferLayout VertexLayout;					//顶点布局 VertexBuffer::SetLayout
+		eastl::vector<float> Vertices;							// Vertex data for the vertex buffer
+		eastl::vector<uint32_t> Indices;							// Mesh indices for the index buffer
+		Pitaya::Graphic::BufferLayout VertexLayout;					// Layout passed to VertexBuffer::SetLayout
 		eastl::vector<Pitaya::Graphic::SubMesh> SubMeshs;
 		eastl::vector<Pitaya::Core::GUID> MaterialGUIDs;
 		eastl::vector<MaterialSource> MaterialSources;

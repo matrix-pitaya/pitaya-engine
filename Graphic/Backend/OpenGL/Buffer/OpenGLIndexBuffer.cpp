@@ -7,7 +7,7 @@ Pitaya::Graphic::IndexBuffer Pitaya::Graphic::IndexBuffer::Factory::Create(const
 {
 	GLuint EBO = 0;
 	glGenBuffers(1, &EBO);
-	glBindBuffer(GL_ELEMENT_ARRAY_BUFFER, EBO);		//EBO的绑定必须在VAO绑定的情况下才能正确记录
+	glBindBuffer(GL_ELEMENT_ARRAY_BUFFER, EBO);		// Bind the VAO first so it records this element buffer binding.
 	glBufferData(GL_ELEMENT_ARRAY_BUFFER, count * sizeof(uint32_t), indices, GL_STATIC_DRAW);
 	glBindBuffer(GL_ELEMENT_ARRAY_BUFFER, 0);
 	return { EBO ,count };

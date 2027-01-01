@@ -47,7 +47,7 @@ Pitaya::Graphic::TextureCubemap Pitaya::Graphic::TextureCubemap::Factory::Create
     glGenTextures(1, &target);
     glBindTexture(GL_TEXTURE_CUBE_MAP, target);
 
-    // 一次性分配 6 面 × mipLevels 的存储（不可变存储）
+    // Allocate immutable storage for all six faces and their mip levels.
     glTexStorage2D(GL_TEXTURE_CUBE_MAP, mipLevels, triplet.InternalFormat, size, size);
 
     glTexParameteri(GL_TEXTURE_CUBE_MAP, GL_TEXTURE_MIN_FILTER, mipLevels > 1 ? GL_LINEAR_MIPMAP_LINEAR : GL_LINEAR);

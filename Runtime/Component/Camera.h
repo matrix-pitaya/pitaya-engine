@@ -66,7 +66,7 @@ namespace Pitaya::Runtime
 	private:
 		Pitaya::Core::CameraState cameraState;
 		Pitaya::Core::StateFlags<Pitaya::Render::RenderLayer> cullingMask = static_cast<Pitaya::Render::RenderLayer>(~static_cast<uint32_t>(Pitaya::Render::RenderLayer::EditorOnly));
-		Pitaya::Asset::AssetRef<Pitaya::Asset::RenderTarget> renderTarget = nullptr;	//为nullptr则渲染到MainDisplayRT
-		Pitaya::Render::PostProcessSetting postProcessSetting;		//TODO 换成Asset 然后生成PostProcessSetting 
+		Pitaya::Asset::AssetRef<Pitaya::Asset::RenderTarget> renderTarget = nullptr;	// A null target renders to the main display.
+		Pitaya::Render::PostProcessSetting postProcessSetting;		// TODO Generate PostProcessSetting from an asset.
 	};
 }

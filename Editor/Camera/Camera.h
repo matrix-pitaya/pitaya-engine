@@ -113,8 +113,8 @@ namespace Pitaya::Editor
 		float pitch = 0.0f;
 
 		//Orbit
-		glm::vec3 pivot = glm::vec3(0.0f);	//轨道中心点
-		float distance = 5.0f;				//轨道距离
+		glm::vec3 pivot = glm::vec3(0.0f);	// Orbit center
+		float distance = 5.0f;				// Distance from the pivot
 
 		//Transition Animation
 		glm::vec3 startPos = glm::vec3(0.0f);
@@ -122,7 +122,7 @@ namespace Pitaya::Editor
 		glm::vec3 startPivot = glm::vec3(0.0f);
 		glm::vec3 targetPivot = glm::vec3(0.0f);
 		float transitionElapsed = 0.0f;
-		inline static const constexpr float TransitionDuration = 0.5f; // 0.5秒过渡
+		inline static const constexpr float TransitionDuration = 0.5f; // Focus transition time in seconds
 
 		//Internal State
 		glm::vec2 lastMousePosition = glm::vec2(0.0f);

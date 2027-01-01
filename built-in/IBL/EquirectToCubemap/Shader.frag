@@ -41,8 +41,8 @@ void main()
     vec3 dir = UVToDirection(uv, uFace);
     vec2 equirectUV = DirectionToUV(dir);
     vec3 color = texture(uEquirect, equirectUV).rgb;
-    // HDR 天空盒中太阳像素能量极高，单样本命中会污染 irradiance/prefilter 整桶
-    // clamp 到 500 保留 HDR 高动态但截断 firefly
+    // A single bright sun texel can dominate the irradiance or prefiltered result.
+    // Cap radiance at 500 to reduce fireflies while preserving HDR detail.
     color = min(color, vec3(500.0));
     FragColor = vec4(color, 1.0);
 }

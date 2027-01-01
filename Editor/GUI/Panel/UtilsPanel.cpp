@@ -12,7 +12,7 @@
 
 namespace
 {
-	//离线预烘培用于将复杂模型的.obj格式 转化为二进制.war进行存储
+	// Bake imported OBJ meshes into binary .war files for offline storage.
 	bool OfflinePreBaking_StaticMesh(const Pitaya::Import::StaticMeshImportResult& result, const std::filesystem::path& warPath)
 	{
 		Pitaya::IO::FileWriter out;

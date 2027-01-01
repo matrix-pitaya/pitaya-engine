@@ -14,24 +14,24 @@ Pitaya::Graphic::FrameBuffer Pitaya::Graphic::FrameBuffer::Factory::Create()
 }
 Pitaya::Graphic::FrameBuffer Pitaya::Graphic::FrameBuffer::Factory::Create(Pitaya::Graphic::FrameBufferSpecification specification)
 {
-    // MSAA 模式下：这是多重采样 FBO
-    // 普通模式下：这是普通 FBO
+    // With MSAA, the main FBO uses multisampled attachments.
+    // Otherwise, it uses single-sample attachments.
     GLuint FBO = 0;
     GLuint colorAttachment = 0;
     GLuint depthAttachment = 0;
 
-    // 仅在 MSAA 模式下使用: 解析后的普通 FBO 用于显示
+    // Only MSAA needs a single-sample FBO for the resolved image.
     GLuint intermediateFBO = 0;
     GLuint intermediateColorAttachment = 0;
 
     const bool multisample = specification.Samples > 1;
     const auto colorTriplet = Pitaya::Graphic::PixelFormatToGL(specification.ColorFormat);
 
-    // 创建主渲染 FBO
+    // Create the main framebuffer.
     glGenFramebuffers(1, &FBO);
     glBindFramebuffer(GL_FRAMEBUFFER, FBO);
 
-    // 创建颜色附件
+    // Create the color attachment.
     glGenTextures(1, &colorAttachment);
     if (multisample)
     {
@@ -50,7 +50,7 @@ Pitaya::Graphic::FrameBuffer Pitaya::Graphic::FrameBuffer::Factory::Create(Pitay
         glFramebufferTexture2D(GL_FRAMEBUFFER, GL_COLOR_ATTACHMENT0, GL_TEXTURE_2D, colorAttachment, 0);
     }
 
-    // 创建深度附件（DepthFormat == Invalid 表示无深度附件）
+    // Create a depth attachment unless DepthFormat is Invalid.
     if (specification.DepthFormat != Pitaya::Graphic::PixelFormat::Invalid)
     {
         const auto depthTriplet = Pitaya::Graphic::PixelFormatToGL(specification.DepthFormat);
@@ -77,7 +77,7 @@ Pitaya::Graphic::FrameBuffer Pitaya::Graphic::FrameBuffer::Factory::Create(Pitay
         throw std::runtime_error("Framebuffer Is Not Complete!");
     }
 
-    // 如果开启 MSAA 创建中间 FBO (intermediateFBO)
+    // Create an intermediate framebuffer for the MSAA resolve.
     if (multisample)
     {
         glGenFramebuffers(1, &intermediateFBO);
@@ -86,7 +86,7 @@ Pitaya::Graphic::FrameBuffer Pitaya::Graphic::FrameBuffer::Factory::Create(Pitay
         glGenTextures(1, &intermediateColorAttachment);
         glBindTexture(GL_TEXTURE_2D, intermediateColorAttachment);
 
-        // 这里的 Resolve 纹理格式必须与主 FBO 保持一致 (HDR/SRGB/RG 等格式由 ColorFormat 决定)
+        // Match the resolve texture to the color format of the main framebuffer.
         glTexImage2D(GL_TEXTURE_2D, 0, colorTriplet.InternalFormat, specification.Width, specification.Height, 0, colorTriplet.Format, colorTriplet.Type, nullptr);
 
         glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MIN_FILTER, GL_LINEAR);
@@ -108,13 +108,13 @@ Pitaya::Graphic::FrameBuffer Pitaya::Graphic::FrameBuffer::Factory::Create(Pitay
 }
 void Pitaya::Graphic::FrameBuffer::Factory::Destroy(Pitaya::Graphic::FrameBuffer frameBuffer)
 { 
-    // MSAA 模式下：这是多重采样 FBO
-    // 普通模式下：这是普通 FBO
+    // With MSAA, the main FBO uses multisampled attachments.
+    // Otherwise, it uses single-sample attachments.
     GLuint FBO = frameBuffer.Id;
     GLuint colorAttachment = frameBuffer.ColorAttachmentId;
     GLuint depthAttachment = frameBuffer.DepthAttachmentId;
 
-    // 仅在 MSAA 模式下使用: 解析后的普通 FBO 用于显示
+    // Only MSAA needs a single-sample FBO for the resolved image.
     GLuint intermediateFBO = frameBuffer.InternalId;
     GLuint intermediateColorAttachment = frameBuffer.InternalColorAttachmentId;
 
@@ -122,7 +122,7 @@ void Pitaya::Graphic::FrameBuffer::Factory::Destroy(Pitaya::Graphic::FrameBuffer
     if (colorAttachment) { glDeleteTextures(1, &colorAttachment); }
     if (depthAttachment) { glDeleteTextures(1, &depthAttachment); }
 
-    // 清理中间 FBO 资源
+    // Release the intermediate framebuffer and its color attachment.
     if (intermediateFBO) { glDeleteFramebuffers(1, &intermediateFBO); }
     if (intermediateColorAttachment) { glDeleteTextures(1, &intermediateColorAttachment); }
 }

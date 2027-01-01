@@ -49,63 +49,63 @@ namespace
 
 	bool OpenConsole()
 	{
-		//如果之前已经创建过控制台 则不再重新创建 直接显示
+		// Reuse the console if it already exists.
 		if (IsConsoleAllocated)
 		{
 			HWND consoleWindow = GetConsoleWindow();
 			if (consoleWindow != nullptr)
 			{
-				ShowWindow(consoleWindow, SW_SHOW); //仅仅是显示窗口
+				ShowWindow(consoleWindow, SW_SHOW); // Show the existing window.
 			}
 			return true;
 		}
 
-		//分配一个控制台窗口 整个引擎生命周期只做一次
+		// Allocate one console for the lifetime of the engine.
 		AllocConsole();
 		IsConsoleAllocated = true;
 
-		//重定向 C 语言流
+		// Redirect the C standard streams to the console.
 		freopen_s(&ConsoleOutStream, "CONOUT$", "w", stdout);
 		freopen_s(&ConsoleErrStream, "CONOUT$", "w", stderr);
 		freopen_s(&ConsoleInStream, "CONIN$", "r", stdin);
 
-		//重置 C++ 流状态
+		// Clear the C++ stream error flags.
 		std::cout.clear();
 		std::clog.clear();
 		std::cerr.clear();
 		std::cin.clear();
 
-		//设置 UTF-8 编码，防止中文乱码
+		// Use UTF-8 so the console displays Chinese text correctly.
 		SetConsoleOutputCP(CP_UTF8);
 
-		//开启控制台的 ANSI 颜色支持
+		// Enable ANSI colors in the console.
 		HANDLE hOut = GetStdHandle(STD_OUTPUT_HANDLE);
 		if (hOut != INVALID_HANDLE_VALUE)
 		{
 			DWORD dwMode = 0;
 			if (GetConsoleMode(hOut, &dwMode))
 			{
-				//给当前控制台模式加上虚拟终端解析能力
+				// Preserve the current mode and enable virtual terminal processing.
 				dwMode |= ENABLE_VIRTUAL_TERMINAL_PROCESSING;
 				SetConsoleMode(hOut, dwMode);
 			}
 		}
 
-		//禁用控制台的快速编辑模式 防止鼠标点击导致引擎卡死
+		// Disable Quick Edit so selecting console text cannot stall the engine.
 		HANDLE hIn = GetStdHandle(STD_INPUT_HANDLE);
 		if (hIn != INVALID_HANDLE_VALUE)
 		{
 			DWORD dwInMode = 0;
 			if (GetConsoleMode(hIn, &dwInMode))
 			{
-				//去除快速编辑模式，必须配合 ENABLE_EXTENDED_FLAGS 使用
+				// Windows requires ENABLE_EXTENDED_FLAGS to disable Quick Edit.
 				dwInMode &= ~ENABLE_QUICK_EDIT_MODE;
 				dwInMode |= ENABLE_EXTENDED_FLAGS;
 				SetConsoleMode(hIn, dwInMode);
 			}
 		}
 
-		//禁用右上角X按钮 设置标题
+		// Disable the Close button and set the console title.
 		HWND consoleWindow = GetConsoleWindow();
 		if (consoleWindow != nullptr)
 		{
@@ -123,7 +123,7 @@ namespace
 		HWND consoleWindow = GetConsoleWindow();
 		if (consoleWindow == nullptr) { return true; }
 
-		// 安全隐藏窗口，绝不释放资源，防止引擎后台 cout 时崩溃
+		// Keep the console allocated so background threads can still write to stdout.
 		ShowWindow(consoleWindow, SW_HIDE);
 		return true;
 	}
@@ -191,7 +191,7 @@ void Pitaya::Editor::GUI::SetStyle()
 	io.IniFilename = imguiInPath.c_str();
 	io.ConfigFlags |= ImGuiConfigFlags_NavEnableKeyboard;
 	io.ConfigFlags |= ImGuiConfigFlags_DockingEnable;
-	// io.ConfigFlags |= ImGuiConfigFlags_ViewportsEnable;	//TODO 涉及到同步点 暂时不做拖拽出窗口
+	// io.ConfigFlags |= ImGuiConfigFlags_ViewportsEnable;	// TODO Synchronize detached windows with the render thread before enabling multiple viewports.
 	panels.preferencesPanel.RegisterSettings();
 	auto fontRC = Pitaya::Core::LoadBuiltInRC(IDR_FONT_SEGOEUI_TTF);
 	ImFontConfig fontConfig;
@@ -212,85 +212,85 @@ void Pitaya::Editor::GUI::SetStyle()
 	style.ItemSpacing = ImVec2(4.0f, 4.0f);
 	style.ItemInnerSpacing = ImVec2(4.0f, 4.0f);
 
-	style.WindowRounding = 0.0f;                   // 主窗口纯直角
-	style.FrameRounding = 3.0f;                    // 输入框/按钮带有微微的圆角
+	style.WindowRounding = 0.0f;                   // Square window corners
+	style.FrameRounding = 3.0f;                    // Slightly rounded inputs and buttons
 	style.PopupRounding = 2.0f;
-	style.ScrollbarRounding = 9.0f;                // 滚动条极其圆润
-	style.GrabRounding = 3.0f;                     // 滑块圆角
-	style.TabRounding = 2.0f;                      // Tab标签微微圆角
+	style.ScrollbarRounding = 9.0f;                // Rounded scrollbars
+	style.GrabRounding = 3.0f;                     // Rounded slider handles
+	style.TabRounding = 2.0f;                      // Slightly rounded tabs
 
 	style.WindowBorderSize = 1.0f;
 	style.FrameBorderSize = 1.0f;
 	style.PopupBorderSize = 1.0f;
 	style.TabBorderSize = 0.0f;
 
-	// 抗锯齿优化，让界面更平滑
+	// Smooth lines and filled shapes.
 	style.AntiAliasedLines = true;
 	style.AntiAliasedFill = true;
 
-	ImVec4 bgColor = ImVec4(0.22f, 0.22f, 0.22f, 1.00f);		// 经典的中灰色
-	ImVec4 darkBgColor = ImVec4(0.16f, 0.16f, 0.16f, 1.00f);	// 稍暗的灰色 (背景/未激活标签)
-	ImVec4 groupColor = ImVec4(0.25f, 0.25f, 0.25f, 1.00f);		// Inspector 里组件的背景色
-	ImVec4 frameColor = ImVec4(0.11f, 0.11f, 0.11f, 1.00f);		// 输入框：深灰色，沉下去
+	ImVec4 bgColor = ImVec4(0.22f, 0.22f, 0.22f, 1.00f);		// Medium gray
+	ImVec4 darkBgColor = ImVec4(0.16f, 0.16f, 0.16f, 1.00f);	// Darker gray for backgrounds and inactive tabs
+	ImVec4 groupColor = ImVec4(0.25f, 0.25f, 0.25f, 1.00f);		// Inspector component backgrounds
+	ImVec4 frameColor = ImVec4(0.11f, 0.11f, 0.11f, 1.00f);		// Dark fill for recessed inputs
 	ImVec4 accentColor = ImVec4(0.24f, 0.52f, 0.88f, 1.00f);
 	ImVec4 accentColorHover = ImVec4(0.31f, 0.59f, 0.96f, 1.00f);
 	ImVec4 accentColorActive = ImVec4(0.18f, 0.44f, 0.76f, 1.00f);
 	ImVec4 textLight = ImVec4(0.85f, 0.85f, 0.85f, 1.00f);
 	ImVec4 textDark = ImVec4(0.55f, 0.55f, 0.55f, 1.00f);
 
-	// 【文本】
+	// Text
 	style.Colors[ImGuiCol_Text] = textLight;
 	style.Colors[ImGuiCol_TextDisabled] = textDark;
 
-	// 【背景】
+	// Backgrounds
 	style.Colors[ImGuiCol_WindowBg] = bgColor;
-	style.Colors[ImGuiCol_ChildBg] = bgColor;              // Hierarchy 等子窗口保持同样的灰
+	style.Colors[ImGuiCol_ChildBg] = bgColor;              // Match the parent background in child windows such as Hierarchy.
 	style.Colors[ImGuiCol_PopupBg] = darkBgColor;
 
-	// 【边框线条 - 极其重要】
-	style.Colors[ImGuiCol_Border] = ImVec4(0.13f, 0.13f, 0.13f, 1.00f); // 明显的分割线
+	// Borders and dividers
+	style.Colors[ImGuiCol_Border] = ImVec4(0.13f, 0.13f, 0.13f, 1.00f); // Use a distinct divider between panels.
 	style.Colors[ImGuiCol_BorderShadow] = ImVec4(0.00f, 0.00f, 0.00f, 0.00f);
 
-	// 【Frame (输入框 / Inspector滑条组)】
+	// Input fields and Inspector sliders
 	style.Colors[ImGuiCol_FrameBg] = frameColor;
-	style.Colors[ImGuiCol_FrameBgHovered] = ImVec4(0.20f, 0.20f, 0.20f, 1.00f); // 放上去变浅灰
+	style.Colors[ImGuiCol_FrameBgHovered] = ImVec4(0.20f, 0.20f, 0.20f, 1.00f); // Lighten the field on hover.
 	style.Colors[ImGuiCol_FrameBgActive] = ImVec4(0.28f, 0.28f, 0.28f, 1.00f);
 
-	// 【标题栏 (Docking 顶部的可拖拽黑带)】
+	// Draggable title bars on docked windows
 	style.Colors[ImGuiCol_TitleBg] = darkBgColor;
 	style.Colors[ImGuiCol_TitleBgActive] = darkBgColor;
 	style.Colors[ImGuiCol_TitleBgCollapsed] = ImVec4(0.16f, 0.16f, 0.16f, 0.50f);
 	style.Colors[ImGuiCol_MenuBarBg] = darkBgColor;
 
-	// 【Tab标签页】
-	style.Colors[ImGuiCol_Tab] = darkBgColor;							// 未选中时，暗色
-	style.Colors[ImGuiCol_TabHovered] = groupColor;						// 鼠标悬浮微亮
-	style.Colors[ImGuiCol_TabActive] = bgColor;							// 选中时，和平级窗口颜色一致
+	// Tabs
+	style.Colors[ImGuiCol_Tab] = darkBgColor;							// Darken inactive tabs.
+	style.Colors[ImGuiCol_TabHovered] = groupColor;						// Brighten tabs on hover.
+	style.Colors[ImGuiCol_TabActive] = bgColor;							// Match the active tab to its window.
 	style.Colors[ImGuiCol_TabUnfocused] = darkBgColor;
 	style.Colors[ImGuiCol_TabUnfocusedActive] = bgColor;
 
-	// 【折叠面板 (Hierarchy的父节点 / Inspector的各大组件框)】
+	// Hierarchy nodes and collapsible Inspector components
 	style.Colors[ImGuiCol_Header] = groupColor; 
 	style.Colors[ImGuiCol_HeaderHovered] = ImVec4(0.30f, 0.30f, 0.30f, 1.00f);
 	style.Colors[ImGuiCol_HeaderActive] = ImVec4(0.35f, 0.35f, 0.35f, 1.00f);
 
-	// 【按钮】
+	// Buttons
 	style.Colors[ImGuiCol_Button] = groupColor;
 	style.Colors[ImGuiCol_ButtonHovered] = ImVec4(0.35f, 0.35f, 0.35f, 1.00f);
 	style.Colors[ImGuiCol_ButtonActive] = ImVec4(0.40f, 0.40f, 0.40f, 1.00f);
 
-	// 【强调色 (光标 / Checkbox勾选 / Slider蓝色区域)】
+	// Accent color for cursors, check marks and slider handles
 	style.Colors[ImGuiCol_CheckMark] = ImVec4(0.90f, 0.90f, 0.90f, 1.00f);
 	style.Colors[ImGuiCol_SliderGrab] = accentColorHover;
 	style.Colors[ImGuiCol_SliderGrabActive] = accentColorActive;
 	style.Colors[ImGuiCol_TextSelectedBg] = ImVec4(accentColor.x, accentColor.y, accentColor.z, 0.40f);
 
-	// 【分割线 (Resize拖拽条)】
-	style.Colors[ImGuiCol_Separator] = style.Colors[ImGuiCol_Border];		// 分割线与边框同色
-	style.Colors[ImGuiCol_SeparatorHovered] = accentColor;                  // 拖拽窗口边缘时亮起
+	// Draggable separators
+	style.Colors[ImGuiCol_Separator] = style.Colors[ImGuiCol_Border];		// Match the border color.
+	style.Colors[ImGuiCol_SeparatorHovered] = accentColor;                  // Highlight the resize handle on hover.
 	style.Colors[ImGuiCol_SeparatorActive] = accentColorActive;
 
-	// 【滚动条】
+	// Scrollbars
 	style.Colors[ImGuiCol_ScrollbarBg] = ImVec4(0.00f, 0.00f, 0.00f, 0.00f);
 	style.Colors[ImGuiCol_ScrollbarGrab] = ImVec4(0.35f, 0.35f, 0.35f, 1.00f);
 	style.Colors[ImGuiCol_ScrollbarGrabHovered] = ImVec4(0.45f, 0.45f, 0.45f, 1.00f);
@@ -299,18 +299,18 @@ void Pitaya::Editor::GUI::SetStyle()
 	// ImGuizmo Style
 	ImGuizmo::Style& styleGuizmo = ImGuizmo::GetStyle();
 
-	// 设置线条和箭头的粗细
-	styleGuizmo.TranslationLineThickness = 4.0f;   // 默认较细，调大后更像 Unity
-	styleGuizmo.TranslationLineArrowSize = 10.0f;  // 箭头大小
-	styleGuizmo.RotationLineThickness = 4.0f;   // 旋转环的粗细
+	// Set gizmo line widths and handle sizes.
+	styleGuizmo.TranslationLineThickness = 4.0f;   // Use thicker translation axes to match Unity.
+	styleGuizmo.TranslationLineArrowSize = 10.0f;  // Translation arrow size
+	styleGuizmo.RotationLineThickness = 4.0f;   // Rotation ring thickness
 	styleGuizmo.RotationOuterLineThickness = 2.0f;
 	styleGuizmo.ScaleLineThickness = 4.0f;
-	styleGuizmo.ScaleLineCircleSize = 8.0f;   // 缩放末端的方块大小
+	styleGuizmo.ScaleLineCircleSize = 8.0f;   // Scale handle size
 
-	// 设置中间那个“中心圆点/方块”的大小
+	// Set the size of the central handle.
 	styleGuizmo.CenterCircleSize = 5.0f;
 
-	// Gizmo 的显示比例 
+	// Size the gizmo in clip space.
 	ImGuizmo::SetGizmoSizeClipSpace(0.12f);
 }
 void Pitaya::Editor::GUI::NewFrame()
@@ -565,8 +565,8 @@ void Pitaya::Editor::GUI::DrawToolbar()
 	ImVec4 toolActiveBg = ImVec4(0.2f, 0.5f, 0.8f, 1.0f);
 	ImVec4 toolHoverBg = ImVec4(0.3f, 0.6f, 0.9f, 1.0f);
 
-	//左侧区域 
-	ImGui::SetCursorPosY(centerY);		//分开设置 X 和 Y 可以防止 SameLine 导致的高度扰动
+	// Transform tools on the left
+	ImGui::SetCursorPosY(centerY);		// Set each axis separately so SameLine does not shift the buttons vertically.
 	ImGui::SetCursorPosX(sidePadding);
 	ImGui::PushStyleVar(ImGuiStyleVar_ItemSpacing, ImVec2(2.0f, 0.0f));
 
@@ -589,11 +589,11 @@ void Pitaya::Editor::GUI::DrawToolbar()
 		if (ImGui::IsItemHovered()) { ImGui::SetTooltip("%s", toolTips[i]); }
 
 		ImGui::PopStyleColor(3);
-		if (i < 3) { ImGui::SameLine(); } //内部四个按钮需要SameLine
+		if (i < 3) { ImGui::SameLine(); } // Keep all four tools on one row.
 	}
 	ImGui::PopStyleVar();
 
-	//中间区域 
+	// Centered playback controls
 	ImGui::SetCursorPosY(wrap ? rowHeight + centerY : centerY);
 	ImGui::SetCursorPosX(centerX);
 	ImGui::PushStyleVar(ImGuiStyleVar_ItemSpacing, ImVec2(spacing, 0.0f));
@@ -604,7 +604,7 @@ void Pitaya::Editor::GUI::DrawToolbar()
 	const bool isPaused = stateMachine.IsPaused();
 	const bool compiling = !gameplayActive && Pitaya::Editor::Editor::Instance().GetScriptCompiler().IsRefreshing();
 
-	//Play / Stop 按钮
+	// Play and Stop
 	ImGui::BeginDisabled(compiling);
 	ImGui::PushStyleColor(ImGuiCol_Button, gameplayActive ? toolActiveBg : bgNormal);
 	ImGui::PushStyleColor(ImGuiCol_ButtonHovered, gameplayActive ? toolHoverBg : bgHover);
@@ -621,10 +621,10 @@ void Pitaya::Editor::GUI::DrawToolbar()
 		ImGui::SetTooltip("Refreshing scripts...");
 	ImGui::SameLine();
 
-	//禁用态逻辑 (未播放时不可暂停和单步)
+	// Disable Pause and Step outside play mode.
 	if (!gameplayActive) { ImGui::BeginDisabled(); }
 
-	//Pause 按钮
+	// Pause and Resume
 	ImGui::PushStyleColor(ImGuiCol_Button, isPaused ? toolActiveBg : bgNormal);
 	ImGui::PushStyleColor(ImGuiCol_ButtonHovered, isPaused ? toolHoverBg : bgHover);
 	ImGui::PushStyleColor(ImGuiCol_ButtonActive, isPaused ? toolActiveBg : bgActiveClick);
@@ -636,20 +636,20 @@ void Pitaya::Editor::GUI::DrawToolbar()
 	ImGui::PopStyleColor(3);
 	ImGui::SameLine();
 
-	//Step 按钮
+	// Step one frame
 	ImGui::PushStyleColor(ImGuiCol_Button, bgNormal);
 	ImGui::PushStyleColor(ImGuiCol_ButtonHovered, bgHover);
 	ImGui::PushStyleColor(ImGuiCol_ButtonActive, bgActiveClick);
 	if (ImGui::Button(ICON_FA_FORWARD_STEP, btnSize))
 	{
-		// TODO Step 逻辑
+		// TODO Advance the simulation by one frame.
 	}
 	if (ImGui::IsItemHovered()) { ImGui::SetTooltip("Step Frame"); }
 	ImGui::PopStyleColor(3);
 
 	if (!gameplayActive) { ImGui::EndDisabled(); }
 
-	ImGui::PopStyleVar(); //弹出中部的间距
+	ImGui::PopStyleVar(); // Restore the spacing after the playback controls.
 	const float textEnd = wrap ? windowWidth - sidePadding : rightX - spacing;
 	if (compiling && centerX + centerGroupWidth + 10.0f + ImGui::CalcTextSize("Refreshing scripts...").x <= textEnd)
 	{
@@ -668,17 +668,17 @@ void Pitaya::Editor::GUI::DrawToolbar()
 
 	ImGui::EndChild();
 
-	//绘制底端分割线
-	ImVec2 rectMin = ImGui::GetItemRectMin(); //左上角坐标
-	ImVec2 rectMax = ImGui::GetItemRectMax(); //右下角坐标
+	// Draw the bottom separator.
+	ImVec2 rectMin = ImGui::GetItemRectMin(); // Top-left corner
+	ImVec2 rectMax = ImGui::GetItemRectMax(); // Bottom-right corner
 	ImGui::GetWindowDrawList()->AddLine(
 		ImVec2(rectMin.x, rectMax.y - 1.0f),
 		ImVec2(rectMax.x, rectMax.y - 1.0f),
 		ImGui::ColorConvertFloat4ToU32(style.Colors[ImGuiCol_Border]),
-		1.0f);	//1像素粗细
+		1.0f);	// One pixel thick
 
-	ImGui::PopStyleVar();	//背景Padding
-	ImGui::PopStyleColor(); //ChildBg颜色
+	ImGui::PopStyleVar();	// Restore the window padding.
+	ImGui::PopStyleColor(); // Restore the child background color.
 }
 void Pitaya::Editor::GUI::DrawStatusBar()
 {
@@ -723,7 +723,7 @@ void Pitaya::Editor::GUI::EndFrame()
 	ImGui::End();
 	ImGui::Render();
 
-	//TODO  涉及到同步点 暂时不做拖拽出窗口
+	// TODO Synchronize detached windows with the render thread before drawing them.
 	//if (ImGui::GetIO().ConfigFlags & ImGuiConfigFlags_ViewportsEnable)
 	//{
 	//	ImGui::UpdatePlatformWindows();

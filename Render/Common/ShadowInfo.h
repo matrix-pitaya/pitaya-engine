@@ -10,20 +10,20 @@ namespace Pitaya::Render
 	inline constexpr const uint32_t CSM_CASCADE_COUNT = 4;
 	inline constexpr const uint32_t POINT_SHADOW_FACE_COUNT = 6;
 
-	// CPU侧 每帧阴影元数据
+	// Per-frame shadow metadata on the CPU
 	struct ShadowCasterSlice
 	{
 		uint32_t LightType;      // 0=Dir, 1=Point, 2=Spot
-		uint32_t LightIndex;     // 在 Lights[] 中的索引
-		uint32_t PassIndex;      // 对应的 RenderPass 索引（CSM 用，Spot/Point 填 UINT32_MAX）
-		uint32_t MatrixOffset;   // 在 ShadowMatrices[] 中的起始下标
+		uint32_t LightIndex;     // Index into Lights.
+		uint32_t PassIndex;      // Render pass index for cascades. Point lights and spotlights use UINT32_MAX.
+		uint32_t MatrixOffset;   // First matrix in ShadowMatrices.
 		uint32_t MatrixCount;    // 4 / 6 / 1
-		uint32_t LayerOffset;    // 在对应 Texture2DArray 中的起始 layer
+		uint32_t LayerOffset;    // First layer in the shadow texture array.
 		float NearPlane;
 		float FarPlane;
 	};
 
-	// GPU侧 上传到 SSBO 的数据
+	// Shadow data uploaded to the GPU through the SSBO
 	// [SSBO layout]
 	// ShadowSSBOHeader                                    (4 × uint + 4 × uint padding → 32 bytes)
 	// CascadeSplitInfo[dirLightCount × passCount]         (16 bytes each)
@@ -32,8 +32,8 @@ namespace Pitaya::Render
 
 	struct STD140_LAYOUT ShadowSliceGPU
 	{
-		uint32_t MatrixOffset;		// 在 ShadowMatrices 数组中的起始下标
-		uint32_t LayerOffset;		// 在对应 Texture2DArray 中的起始 layer
+		uint32_t MatrixOffset;		// First matrix in ShadowMatrices.
+		uint32_t LayerOffset;		// First layer in the shadow texture array.
 		uint32_t LightType;			// 0=Dir, 1=Point, 2=Spot
 		uint32_t _pad0;
 	};
@@ -52,6 +52,6 @@ namespace Pitaya::Render
 
 	struct CascadeSplitInfo
 	{
-		glm::vec4 Distances;  // x,y,z,w = cascade 0~3 的远裁剪面距离（view space）
+		glm::vec4 Distances;  // View-space far plane distances for cascades 0 through 3.
 	};
 }
