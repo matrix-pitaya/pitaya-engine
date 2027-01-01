@@ -32,13 +32,21 @@ namespace Pitaya::Config
 			{
 				PITAYA_DELETE(configurator);
 			}
-			static bool Initialize(Configurator* configurator)
+			static bool Initialize(Configurator*)
 			{
-				return configurator->Initialize();
+				return true;
 			}
-			static void Release(Configurator* configurator)
+			static void Release(Configurator*)
 			{
-				configurator->Release();
+
+			}
+			static bool Startup(Configurator* configurator)
+			{
+				return configurator->Startup();
+			}
+			static void Shutdown(Configurator* configurator)
+			{
+				configurator->Shutdown();
 			}
 		};
 		struct Callback
@@ -49,11 +57,7 @@ namespace Pitaya::Config
 			{
 				configurator->Import();
 			}
-			static void OnInitializeCompleted(Configurator*) noexcept
-			{
-
-			}
-			static void OnReleaseCompleted(Configurator*) noexcept
+			static void OnCreateFailed(Configurator*) noexcept
 			{
 
 			}
@@ -61,7 +65,11 @@ namespace Pitaya::Config
 			{
 
 			}
-			static void OnCreateFailed(Configurator*) noexcept
+			static void OnDestroyFailed() noexcept
+			{
+
+			}
+			static void OnInitializeCompleted(Configurator*) noexcept
 			{
 
 			}
@@ -69,11 +77,27 @@ namespace Pitaya::Config
 			{
 
 			}
+			static void OnReleaseCompleted(Configurator*) noexcept
+			{
+
+			}
 			static void OnReleaseFailed(Configurator*) noexcept
 			{
 
 			}
-			static void OnDestroyFailed() noexcept
+			static void OnStartupCompleted(Configurator*) noexcept
+			{
+
+			}
+			static void OnStartupFailed(Configurator*) noexcept
+			{
+
+			}
+			static void OnShutdownCompleted(Configurator*) noexcept
+			{
+
+			}
+			static void OnShutdownFailed(Configurator*) noexcept
 			{
 
 			}
@@ -117,8 +141,8 @@ namespace Pitaya::Config
 		Configurator& operator=(Configurator&&) = delete;
 
 	private:
-		bool Initialize();
-		void Release();
+		bool Startup();
+		void Shutdown();
 
 	private:
 		bool Import();

@@ -1,16 +1,19 @@
 #include<Import/MeshImporter/Backend/AssimpMeshImporter.h>
 #include<Import/Common/MeshVertex.h>
-#include<Asset/Common/Material.h>
-#include<Asset/Common/Shader.h>
-#include<Asset/Common/Texture.h>
-#include<Asset/Common/FuncTable.h>
+#include<Core/Utils/Path.h>
+#include<IO/Common/FuncTable.h>
 #include<Log/Common/FuncTable.h>
 
+#if defined(PITAYA_PLATFORM_WINDOWS)
+// Keep Assimp::IOSystem method names intact in both the interface and its overrides.
+#undef CreateDirectory
+#undef DeleteFile
+#endif
+
 #include<Assimp/Importer.hpp>
+#include<Assimp/MemoryIOWrapper.h>
 #include<Assimp/Scene.h>
 #include<Assimp/Postprocess.h>
-
-#include<Core/Asset/AssetRef.h>
 
 #include<eastl/vector.h>
 #include<eastl/string_view.h>
@@ -18,143 +21,219 @@
 #include<glm.hpp>
 #include<gtc/type_ptr.hpp>
 #include<algorithm>
-#include<atomic>
 #include<string>
 #include<string_view>
 #include<utility>
 
 namespace
 {
-    // PBR ParamLayout (2 Vector + 4 Float + 6 Texture, TotalBytes=96)
-    inline Pitaya::Asset::MaterialParamLayout BuildImportParamLayout()
+    std::filesystem::path DecodeAssimpPath(std::string_view name)
     {
-        return {
+        try
+        {
+            return std::u8string(name.begin(), name.end());
+        }
+        catch (const std::system_error&)
+        {
+            return {};
+        }
+    }
+    Pitaya::Import::MaterialSource ReadMaterial(const aiMaterial& material)
+    {
+        Pitaya::Import::MaterialSource source;
+        aiString name;
+        if (material.Get(AI_MATKEY_NAME, name) != AI_SUCCESS || !name.length || std::string_view(name.C_Str()) == AI_DEFAULT_MATERIAL_NAME)
+            return source;
+
+        source.Name.assign(name.C_Str(), name.length);
+        aiColor4D color;
+        if (material.Get(AI_MATKEY_BASE_COLOR, color) == AI_SUCCESS || material.Get(AI_MATKEY_COLOR_DIFFUSE, color) == AI_SUCCESS)
+            source.BaseColorFactor = glm::vec4(color.r, color.g, color.b, color.a);
+        if (material.Get(AI_MATKEY_COLOR_EMISSIVE, color) == AI_SUCCESS)
+            source.EmissiveFactor = glm::vec4(color.r, color.g, color.b, color.a);
+        material.Get(AI_MATKEY_METALLIC_FACTOR, source.MetallicFactor);
+        material.Get(AI_MATKEY_ROUGHNESS_FACTOR, source.RoughnessFactor);
+
+        const auto read = [&](size_t slot, aiTextureType type)
             {
-                // Buffer — vec4
-                { "BaseColorFactor", Pitaya::Asset::ParamType::Vector, 0, 0,  16 },
-                { "EmissiveFactor",  Pitaya::Asset::ParamType::Vector, 1, 16, 16 },
-
-                // Buffer — float
-                { "MetallicFactor",    Pitaya::Asset::ParamType::Float, 0, 32, 4 },
-                { "RoughnessFactor",   Pitaya::Asset::ParamType::Float, 1, 36, 4 },
-                { "OcclusionStrength", Pitaya::Asset::ParamType::Float, 2, 40, 4 },
-                { "AlphaCutoff",       Pitaya::Asset::ParamType::Float, 3, 44, 4 },
-
-                // Texture
-                { "uAlbedoMap",    Pitaya::Asset::ParamType::Texture, 0, 48, 8 },
-                { "uNormalMap",    Pitaya::Asset::ParamType::Texture, 1, 56, 8 },
-                { "uMetallicMap",  Pitaya::Asset::ParamType::Texture, 2, 64, 8 },
-                { "uRoughnessMap", Pitaya::Asset::ParamType::Texture, 3, 72, 8 },
-                { "uAOMap",        Pitaya::Asset::ParamType::Texture, 4, 80, 8 },
-                { "uEmissiveMap",  Pitaya::Asset::ParamType::Texture, 5, 88, 8 },
-            } ,2,4,6,96 };
+                aiString path;
+                if (source.Textures[slot].empty() && material.GetTexture(type, 0, &path) == AI_SUCCESS &&
+                    path.length && path.C_Str()[0] != '*')
+                    source.Textures[slot] = DecodeAssimpPath(std::string_view(path.C_Str(), path.length));
+            };
+        read(0, aiTextureType_BASE_COLOR);
+        read(0, aiTextureType_DIFFUSE);
+        read(1, aiTextureType_NORMALS);
+        read(1, aiTextureType_HEIGHT);
+        read(2, aiTextureType_METALNESS);
+        read(3, aiTextureType_DIFFUSE_ROUGHNESS);
+        read(4, aiTextureType_AMBIENT_OCCLUSION);
+        read(4, aiTextureType_LIGHTMAP);
+        read(5, aiTextureType_EMISSIVE);
+        return source;
     }
 
-    // assimp 属性 key → 引擎标准名 映射
-    inline const char* MapAssimpPropToEngineName(std::string_view assimpKey)
+    class MeshIOSystem final : public Assimp::IOSystem
     {
-        // aiColor4D 属性: "$clr.xxx"
-        if (assimpKey == "$clr.diffuse")  { return "BaseColorFactor"; }
-        if (assimpKey == "$clr.emissive") { return "EmissiveFactor"; }
-        // float 属性: "$mat.xxx"
-        if (assimpKey == "$mat.shininess") { return "RoughnessFactor"; }
-        if (assimpKey == "$mat.opacity")   { return "AlphaCutoff"; }
+    private:
+        class Stream final : public Assimp::MemoryIOStream
+        {
+        public:
+            // Assimp borrows the bytes. Moving the vector preserves its buffer for the stream's lifetime.
+            explicit Stream(eastl::vector<std::byte>&& bytes)
+                : Assimp::MemoryIOStream(reinterpret_cast<const uint8_t*>(bytes.data()), bytes.size(), false),
+                  data(std::move(bytes)) {}
 
+        private:
+            eastl::vector<std::byte> data;
+        };
+
+    public:
+        explicit MeshIOSystem(const std::filesystem::path& source)
+            : source(source) {}
+
+    public:
+        bool Exists(const char* file) const override
+        {
+            const auto path = Pitaya::IO::ResolveDependency(source, DecodeAssimpPath(file));
+            return !path.empty() && Pitaya::IO::IsFile(path);
+        }
+        char getOsSeparator() const override
+        {
+            return '/';
+        }
+        Assimp::IOStream* Open(const char* file, const char* mode) override
+        {
+            const std::string_view access(mode);
+            if (access != "r" && access != "rb" && access != "rt")
+                return nullptr;
+
+            const auto path = Pitaya::IO::ResolveDependency(source, DecodeAssimpPath(file));
+            eastl::vector<std::byte> bytes;
+            if (path.empty() || Pitaya::IO::ReadBinary(path, bytes) != Pitaya::IO::FileResult::Success || bytes.empty())
+                return nullptr;
+
+            return new Stream(std::move(bytes));
+        }
+        void Close(Assimp::IOStream* stream) override
+        {
+            delete stream;
+        }
+        bool CreateDirectory(const std::string&) override
+        {
+            return false;
+        }
+        bool ChangeDirectory(const std::string&) override
+        {
+            return false;
+        }
+        bool DeleteFile(const std::string&) override
+        {
+            return false;
+        }
+
+    private:
+        std::filesystem::path source;
+    };
+
+    constexpr unsigned int ImportFlags = aiProcess_Triangulate | aiProcess_ValidateDataStructure |
+        aiProcess_JoinIdenticalVertices | aiProcess_GenSmoothNormals | aiProcess_CalcTangentSpace |
+        aiProcess_GenUVCoords | aiProcess_FlipUVs | aiProcess_LimitBoneWeights;
+
+    const aiScene* ReadScene(Assimp::Importer& importer, const std::filesystem::path& file)
+    {
+        const auto source = Pitaya::IO::IsVirtualPath(file) ? file : Pitaya::Core::NormalizePath(file);
+        if (source.empty())
+            return nullptr;
+
+        auto name = Pitaya::Core::ToUTF8(source);
+        std::replace(name.begin(), name.end(), '\\', '/');
+        // The importer owns its handler and uses it for both the model and external dependencies.
+        importer.SetIOHandler(new MeshIOSystem(source));
+        const auto* scene = importer.ReadFile(name, ImportFlags);
+        if (scene && scene->mRootNode && !(scene->mFlags & AI_SCENE_FLAGS_INCOMPLETE))
+            return scene;
+
+        Pitaya::Log::Error("Assimp import failed for {}: {}", name, importer.GetErrorString());
         return nullptr;
     }
-
-    // assimp 纹理类型 → 引擎标准名 映射
-    inline const char* MapAssimpTexTypeToEngineName(aiTextureType aiType)
+    bool MatchesPreload(const aiScene& scene, const Pitaya::Import::MeshPreloadResult& preload, size_t vertexSize)
     {
-        switch (aiType)
+        if (!preload.IsValid || preload.SubMeshCount != preload.MeshNodeInfos.size() ||
+            preload.SubMeshCount != preload.SubMeshPreloadResults.size() || scene.mNumMaterials != preload.MaterialGUIDs.size())
+            return false;
+
+        uint64_t vertices = 0;
+        uint64_t indices = 0;
+        for (size_t i = 0; i < preload.SubMeshCount; ++i)
         {
-            case aiTextureType_DIFFUSE:
-            case aiTextureType_BASE_COLOR:            return "uAlbedoMap";
-            case aiTextureType_NORMALS:               return "uNormalMap";
-            case aiTextureType_METALNESS:             return "uMetallicMap";
-            case aiTextureType_DIFFUSE_ROUGHNESS:     return "uRoughnessMap";
-            case aiTextureType_AMBIENT_OCCLUSION:
-            case aiTextureType_LIGHTMAP:              return "uAOMap";
-            case aiTextureType_EMISSIVE:              return "uEmissiveMap";
-            default:                                  return nullptr;
+            const auto index = preload.MeshNodeInfos[i].MeshIndex;
+            if (index >= scene.mNumMeshes)
+                return false;
+
+            const auto& mesh = *scene.mMeshes[index];
+            const auto& sub = preload.SubMeshPreloadResults[i];
+            if (mesh.mNumVertices != sub.VertexCount || mesh.mNumFaces * 3ull != sub.IndexCount ||
+                mesh.mMaterialIndex != sub.MaterialIndex || mesh.HasBones() != sub.HasBones)
+                return false;
+
+            vertices += sub.VertexCount;
+            indices += sub.IndexCount;
         }
+
+        return vertices == preload.TotalVertexCount && indices == preload.TotalIndexCount &&
+            vertices <= UINT32_MAX / vertexSize && indices <= UINT32_MAX / sizeof(uint32_t);
     }
 }
 
-bool Pitaya::Import::AssimpMeshImporter::Import(Pitaya::Core::GUID guid, const std::filesystem::path& file, Pitaya::Import::MeshPreloadResult& out)
+bool Pitaya::Import::AssimpMeshImporter::Import(Pitaya::Core::GUID guid, const std::filesystem::path& file, std::variant<StaticMeshImportResult, SkinnedMeshImportResult>& out)
 {
+    out = {};
+    // Keep one scene alive through material discovery and geometry extraction.
     Assimp::Importer importer;
-    const aiScene* scene = importer.ReadFile(file.string(),
-        aiProcess_Triangulate |
-        aiProcess_ValidateDataStructure |
-        aiProcess_JoinIdenticalVertices |
-        aiProcess_GenSmoothNormals |
-        aiProcess_CalcTangentSpace |
-        aiProcess_GenUVCoords |
-        aiProcess_FlipUVs);
+    const auto* scene = ReadScene(importer, file);
+    MeshPreloadResult preload;
+    if (!scene || !ReadMetadata(scene, preload)) { return false; }
 
-    if (!scene || !scene->mRootNode || (scene->mFlags & AI_SCENE_FLAGS_INCOMPLETE) != 0)
-    {
-        Pitaya::Log::Error("assimp scene is nor root node or error, GUID:{} , path:{}", guid.ToString(), file.string());
-        out.IsValid = false;
+    if (preload.HasBones)
+        return ReadMesh(guid, scene, std::move(preload), out.emplace<SkinnedMeshImportResult>());
+
+    return ReadMesh(guid, scene, std::move(preload), std::get<StaticMeshImportResult>(out));
+}
+bool Pitaya::Import::AssimpMeshImporter::Import(Pitaya::Core::GUID, const std::filesystem::path& file, Pitaya::Import::MeshPreloadResult& out)
+{
+    out = {};
+    Assimp::Importer importer;
+    const auto* scene = ReadScene(importer, file);
+    return scene && ReadMetadata(scene, out);
+}
+bool Pitaya::Import::AssimpMeshImporter::ReadMetadata(const aiScene* scene, MeshPreloadResult& out)
+{
+    TraverseNodes(scene->mRootNode, glm::mat4(1.0f), out.MeshNodeInfos);
+
+    if (out.MeshNodeInfos.empty() || out.MeshNodeInfos.size() > UINT32_MAX)
         return false;
-    }
 
-    eastl::vector<Pitaya::Import::MeshPreloadResult::MeshNodeInfo> meshNodeInfos;
-    TraverseNodes(scene->mRootNode, glm::mat4(1.0f), meshNodeInfos);
-
-    if (meshNodeInfos.empty())
-    {
-        Pitaya::Log::Error("traverse mesh node info si empty, GUID:{} , path:{}", guid.ToString(), file.string());
-        out.IsValid = false;
-        return false;
-    }
-
-    out.SubMeshCount = static_cast<uint32_t>(meshNodeInfos.size());
+    out.SubMeshCount = static_cast<uint32_t>(out.MeshNodeInfos.size());
     out.SubMeshPreloadResults.reserve(out.SubMeshCount);
-    out.MeshNodeInfos.reserve(out.SubMeshCount);
-    out.HasBones = false;
-    out.TotalVertexCount = 0;
-    out.TotalIndexCount = 0;
 
-    //处理Mesh自带材质
-    out.MaterialGUIDs.reserve(scene->mNumMaterials);
-    for (uint32_t matIdx = 0; matIdx < scene->mNumMaterials; ++matIdx)
-    {
-        const aiMaterial* aiMat = scene->mMaterials[matIdx];
-        aiString aiMatName;
-        aiMat->Get(AI_MATKEY_NAME, aiMatName);
-        std::string matName(aiMatName.C_Str(), aiMatName.length);
-        if (matName == AI_DEFAULT_MATERIAL_NAME || matName.empty())
-        {
-            //默认材质则使用引擎内置材质
-            out.MaterialGUIDs.push_back(Pitaya::Asset::Material::PBR);
-            continue;
-        }
-
-        matName += ".mat";
-        std::filesystem::path matFilePath = file.parent_path() / matName;
-        std::filesystem::path virtualpath;
-        if (!Pitaya::Asset::TransformToVirtualPath(matFilePath, file.parent_path(), virtualpath)) { continue; }
-        Pitaya::Core::GUID matGuid;
-        if (!Pitaya::Asset::GetAssetGUIDByPath(virtualpath, matGuid)) //材质不存在
-        {
-            //解析材质(内部会生成.mat文件)
-            if (!ParseMaterial(aiMat, matFilePath, file))
-            {
-                Pitaya::Log::Error("failed to serialize material: " + matGuid.ToString());
-                out.IsValid = false;
-                return false;
-            }
-            Pitaya::Asset::RegisterExternalFile(matFilePath, file.parent_path(), virtualpath, matGuid);
-        }
-        out.MaterialGUIDs.push_back(matGuid);
-    }
+    // Preserve the original material indices. AssetHub resolves references after import.
+    out.MaterialGUIDs.resize(scene->mNumMaterials);
+    out.MaterialSources.reserve(scene->mNumMaterials);
+    for (uint32_t i = 0; i < scene->mNumMaterials; ++i)
+        out.MaterialSources.emplace_back(ReadMaterial(*scene->mMaterials[i]));
 
     for (uint32_t i = 0; i < out.SubMeshCount; i++)
     {
-        const auto& currentNodeInfo = meshNodeInfos[i];
+        const auto& currentNodeInfo = out.MeshNodeInfos[i];
+        if (currentNodeInfo.MeshIndex >= scene->mNumMeshes)
+            return false;
         const aiMesh* currentAiMesh = scene->mMeshes[currentNodeInfo.MeshIndex];
+        if (currentAiMesh->mNumVertices > UINT32_MAX - out.TotalVertexCount ||
+            currentAiMesh->mNumFaces > (UINT32_MAX - out.TotalIndexCount) / 3 ||
+            currentAiMesh->mMaterialIndex >= scene->mNumMaterials)
+            return false;
+
         Pitaya::Import::MeshPreloadResult::SubMeshPreloadResult currentSubPreload;
 
         currentSubPreload.VertexCount = currentAiMesh->mNumVertices;
@@ -182,8 +261,6 @@ bool Pitaya::Import::AssimpMeshImporter::Import(Pitaya::Core::GUID guid, const s
         currentSubPreload.BoundingBox.Min = boundingMin;
         currentSubPreload.BoundingBox.Max = boundingMax;
 
-        out.MeshNodeInfos.push_back(currentNodeInfo);
-
         if (currentSubPreload.HasBones)
         {
             out.HasBones = true;
@@ -200,20 +277,16 @@ bool Pitaya::Import::AssimpMeshImporter::Import(Pitaya::Core::GUID guid, const s
 }
 bool Pitaya::Import::AssimpMeshImporter::Import(Pitaya::Core::GUID guid, const std::filesystem::path& file, const Pitaya::Import::MeshPreloadResult& preload, Pitaya::Import::StaticMeshImportResult& out)
 {
-    // 必须保留 Flags: aiProcess_CalcTangentSpace | aiProcess_Triangulate | aiProcess_GenSmoothNormals
+    out = {};
     Assimp::Importer importer;
-    const aiScene* scene = importer.ReadFile(file.string(),
-        aiProcess_Triangulate |
-        aiProcess_GenSmoothNormals |
-        aiProcess_FlipUVs |
-        aiProcess_CalcTangentSpace |
-        aiProcess_JoinIdenticalVertices);
-
-    if (!scene || scene->mFlags & AI_SCENE_FLAGS_INCOMPLETE || !scene->mRootNode)
-    {
-        Pitaya::Log::Error("Assimp Import Failed:{}", importer.GetErrorString());
+    const auto* scene = ReadScene(importer, file);
+    return scene && ReadMesh(guid, scene, preload, out);
+}
+template<typename Preload>
+bool Pitaya::Import::AssimpMeshImporter::ReadMesh(Pitaya::Core::GUID guid, const aiScene* scene, Preload&& preload, StaticMeshImportResult& out)
+{
+    if (preload.Type != Pitaya::Graphic::MeshType::Static || !MatchesPreload(*scene, preload, sizeof(StaticMeshVertex)))
         return false;
-    }
 
     out.GUID = guid;
     out.SubMeshs.reserve(preload.SubMeshCount);
@@ -229,19 +302,11 @@ bool Pitaya::Import::AssimpMeshImporter::Import(Pitaya::Core::GUID guid, const s
     out.BoundingBox.Min = glm::vec3(FLT_MAX);
     out.BoundingBox.Max = glm::vec3(-FLT_MAX);
 
-    uint32_t totalVertexCount = 0;
-    uint32_t totalIndexCount = 0;
-    for (const auto& sub : preload.SubMeshPreloadResults)
-    {
-        totalVertexCount += sub.VertexCount;
-        totalIndexCount += sub.IndexCount;
-    }
-
     // StaticMeshVertex 大小为 12 个 float
     const uint32_t strideFloats = sizeof(StaticMeshVertex) / sizeof(float);
 
-    out.Vertices.resize(totalVertexCount * strideFloats);
-    out.Indices.resize(totalIndexCount);
+    out.Vertices.resize(preload.TotalVertexCount * strideFloats);
+    out.Indices.resize(preload.TotalIndexCount);
 
     // 获取强类型指针，方便操作
     StaticMeshVertex* vertexBufferPtr = reinterpret_cast<StaticMeshVertex*>(out.Vertices.data());
@@ -256,15 +321,15 @@ bool Pitaya::Import::AssimpMeshImporter::Import(Pitaya::Core::GUID guid, const s
         const auto& currentNodeInfo = preload.MeshNodeInfos[i];
 
         // 安全检查：索引是否越界
-        if (currentNodeInfo.MeshIndex >= scene->mNumMeshes) continue;
         const aiMesh* currentAiMesh = scene->mMeshes[currentNodeInfo.MeshIndex];
 
         // 填充 SubMesh 信息
-        Pitaya::Asset::Mesh::SubMesh subInfo;
+        Pitaya::Graphic::SubMesh subInfo;
         subInfo.BaseVertex = globalVertexOffset;
         subInfo.BaseIndex = globalIndexOffset;
         subInfo.MaterialIndex = currentAiMesh->mMaterialIndex;
         subInfo.IndexCount = currentSubPreload.IndexCount;
+        subInfo.BoundingBox = currentSubPreload.BoundingBox;
         const glm::mat4& meshGlobalTransform = currentNodeInfo.GlobalTransform;
         glm::mat3 normalMatrix = glm::transpose(glm::inverse(glm::mat3(meshGlobalTransform)));
         for (uint32_t v = 0; v < currentSubPreload.VertexCount; v++)
@@ -304,7 +369,7 @@ bool Pitaya::Import::AssimpMeshImporter::Import(Pitaya::Core::GUID guid, const s
             }
 
             // Tangent (若无，默认填 0)
-            if (currentAiMesh->HasTangentsAndBitangents())
+            if (currentAiMesh->HasTangentsAndBitangents() && currentAiMesh->HasNormals())
             {
                 const aiVector3D& aiTan = currentAiMesh->mTangents[v];
                 const aiVector3D& aiBiTan = currentAiMesh->mBitangents[v];
@@ -329,6 +394,8 @@ bool Pitaya::Import::AssimpMeshImporter::Import(Pitaya::Core::GUID guid, const s
         for (uint32_t f = 0; f < currentAiMesh->mNumFaces; f++)
         {
             const aiFace& face = currentAiMesh->mFaces[f];
+            if (face.mNumIndices != 3)
+                return false;
             for (uint32_t j = 0; j < face.mNumIndices; j++)
             {
                 indexBufferPtr[globalIndexOffset + f * 3 + j] = face.mIndices[j];
@@ -340,36 +407,23 @@ bool Pitaya::Import::AssimpMeshImporter::Import(Pitaya::Core::GUID guid, const s
         globalIndexOffset += currentSubPreload.IndexCount;
     }
 
-    out.MaterialGUIDs = preload.MaterialGUIDs;
+    out.MaterialGUIDs = std::forward<Preload>(preload).MaterialGUIDs;
+    out.MaterialSources = std::forward<Preload>(preload).MaterialSources;
     out.IsValid = true;
     return true;
 }
 bool Pitaya::Import::AssimpMeshImporter::Import(Pitaya::Core::GUID guid, const std::filesystem::path& file, const Pitaya::Import::MeshPreloadResult& preload, Pitaya::Import::SkinnedMeshImportResult& out)
 {
-    if (!preload.IsValid || preload.Type != Pitaya::Graphic::MeshType::SkinnedMesh)
-    {
-        Pitaya::Log::Error("Mesh is invalid or type error, GUID:{} , path:{}", guid.ToString(), file.string());
-        out.IsValid = false;
-        return false;
-    }
-
+    out = {};
     Assimp::Importer importer;
-    const aiScene* scene = importer.ReadFile(file.string(),
-        aiProcess_Triangulate |
-        aiProcess_ValidateDataStructure |
-        aiProcess_JoinIdenticalVertices |
-        aiProcess_GenSmoothNormals |
-        aiProcess_CalcTangentSpace |
-        aiProcess_GenUVCoords |
-        aiProcess_FlipUVs |
-        aiProcess_LimitBoneWeights); // 限制每顶点最大骨骼数为4（通常 Assimp 默认就是4）
-
-    if (!scene || !scene->mRootNode)
-    {
-        Pitaya::Log::Error("Assimp scene invalid or no root node, GUID:" + guid.ToString());
-        out.IsValid = false;
+    const auto* scene = ReadScene(importer, file);
+    return scene && ReadMesh(guid, scene, preload, out);
+}
+template<typename Preload>
+bool Pitaya::Import::AssimpMeshImporter::ReadMesh(Pitaya::Core::GUID guid, const aiScene* scene, Preload&& preload, SkinnedMeshImportResult& out)
+{
+    if (preload.Type != Pitaya::Graphic::MeshType::SkinnedMesh || !MatchesPreload(*scene, preload, sizeof(SkinnedMeshVertex)))
         return false;
-    }
 
     // 定义固定布局 (Fixed Layout) - Skinned
     out.GUID = guid;
@@ -387,18 +441,10 @@ bool Pitaya::Import::AssimpMeshImporter::Import(Pitaya::Core::GUID guid, const s
     out.BoundingBox.Min = glm::vec3(FLT_MAX);
     out.BoundingBox.Max = glm::vec3(-FLT_MAX);
 
-    uint32_t totalVertexCount = 0;
-    uint32_t totalIndexCount = 0;
-    for (const auto& sub : preload.SubMeshPreloadResults)
-    {
-        totalVertexCount += sub.VertexCount;
-        totalIndexCount += sub.IndexCount;
-    }
-
     // SkinnedVertex 大小为 20 floats
     const uint32_t strideFloats = sizeof(SkinnedMeshVertex) / sizeof(float);
-    out.Vertices.resize(totalVertexCount * strideFloats);
-    out.Indices.resize(totalIndexCount);
+    out.Vertices.resize(preload.TotalVertexCount * strideFloats);
+    out.Indices.resize(preload.TotalIndexCount);
 
     out.SubMeshs.reserve(preload.SubMeshCount);
     out.BoneInverseMatrices.reserve(100); // 预估骨骼数量
@@ -417,11 +463,10 @@ bool Pitaya::Import::AssimpMeshImporter::Import(Pitaya::Core::GUID guid, const s
         const auto& currentSubPreload = preload.SubMeshPreloadResults[i];
         const auto& currentNodeInfo = preload.MeshNodeInfos[i];
 
-        if (currentNodeInfo.MeshIndex >= scene->mNumMeshes) continue;
         const aiMesh* currentAiMesh = scene->mMeshes[currentNodeInfo.MeshIndex];
 
         // 填充 SubMesh 信息
-        Pitaya::Asset::Mesh::SubMesh currentSubMesh;
+        Pitaya::Graphic::SubMesh currentSubMesh;
         currentSubMesh.IndexCount = currentSubPreload.IndexCount;
         currentSubMesh.BaseIndex = globalIndexOffset;
         currentSubMesh.BaseVertex = globalVertexOffset;
@@ -472,7 +517,7 @@ bool Pitaya::Import::AssimpMeshImporter::Import(Pitaya::Core::GUID guid, const s
             }
 
             // Tangent
-            if (currentAiMesh->HasTangentsAndBitangents())
+            if (currentAiMesh->HasTangentsAndBitangents() && currentAiMesh->HasNormals())
             {
                 glm::vec3 T = glm::normalize(normalMatrix * glm::vec3(currentAiMesh->mTangents[v].x, currentAiMesh->mTangents[v].y, currentAiMesh->mTangents[v].z));
                 glm::vec3 B = glm::normalize(normalMatrix * glm::vec3(currentAiMesh->mBitangents[v].x, currentAiMesh->mBitangents[v].y, currentAiMesh->mBitangents[v].z));
@@ -561,7 +606,7 @@ bool Pitaya::Import::AssimpMeshImporter::Import(Pitaya::Core::GUID guid, const s
         for (uint32_t f = 0; f < currentAiMesh->mNumFaces; f++)
         {
             const aiFace& face = currentAiMesh->mFaces[f];
-            if (face.mNumIndices != 3) continue;
+            if (face.mNumIndices != 3) return false;
 
             indexBufferPtr[globalIndexOffset + f * 3 + 0] = face.mIndices[0];
             indexBufferPtr[globalIndexOffset + f * 3 + 1] = face.mIndices[1];
@@ -586,11 +631,11 @@ bool Pitaya::Import::AssimpMeshImporter::Import(Pitaya::Core::GUID guid, const s
     }
 
     out.BoneCount = static_cast<uint32_t>(out.BoneInverseMatrices.size());
-    out.MaterialGUIDs = preload.MaterialGUIDs;
+    out.MaterialGUIDs = std::forward<Preload>(preload).MaterialGUIDs;
+    out.MaterialSources = std::forward<Preload>(preload).MaterialSources;
     out.IsValid = true;
     return true;
 }
-
 void Pitaya::Import::AssimpMeshImporter::TraverseNodes(aiNode* node, const glm::mat4& parentTransform, eastl::vector<Pitaya::Import::MeshPreloadResult::MeshNodeInfo>& outMeshInfos)
 {
     aiMatrix4x4 aiLocalTransform = node->mTransformation;
@@ -625,87 +670,4 @@ void Pitaya::Import::AssimpMeshImporter::TraverseNodes(aiNode* node, const glm::
     {
         TraverseNodes(node->mChildren[i], globalTransform, outMeshInfos);
     }
-}
-bool Pitaya::Import::AssimpMeshImporter::ParseMaterial(const aiMaterial* aimaterial, const std::filesystem::path& matFilePath, const std::filesystem::path& modelFilePath)  //TODO逻辑有点问题 主要是为了把Assimp的材质转化为Engine的.mat材质 后面再修复
-{
-    Pitaya::Asset::Material material;
-
-    // 构建综合导入 ParamLayout (Blinn-Phong + PBR 全集)
-    Pitaya::Asset::Shader dummyShaderData;
-    dummyShaderData.ParamLayout = BuildImportParamLayout();
-
-    Pitaya::Core::AssetRef<Pitaya::Asset::Shader>::AssetEntry dummyShader;
-    dummyShader.GUID = Pitaya::Asset::Shader::PBRStatic;
-    dummyShader.Data.store(&dummyShaderData, std::memory_order_release);
-    dummyShader.State.SetBits(Pitaya::Core::AssetState::CPULoaded);
-    material.Shader = &dummyShader;
-
-    // assimp 属性 → SetParam (ParamLayout 里有就存，没有就跳过)
-    for (unsigned int i = 0; i < aimaterial->mNumProperties; ++i)
-    {
-        const aiMaterialProperty* prop = aimaterial->mProperties[i];
-        if (!prop) { continue; }
-
-        const char* engineName = MapAssimpPropToEngineName(prop->mKey.C_Str());
-        if (!engineName) { continue; }
-
-        if (prop->mType == aiPTI_Float)
-        {
-            int numFloats = prop->mDataLength / sizeof(float);
-            const float* dataPtr = reinterpret_cast<const float*>(prop->mData);
-            if (numFloats == 1)      { material.SetFloat(engineName, dataPtr[0]); }
-            else if (numFloats >= 2) { material.SetVec4(engineName, glm::vec4(dataPtr[0], numFloats >= 2 ? dataPtr[1] : 0.0f, numFloats >= 3 ? dataPtr[2] : 0.0f, numFloats >= 4 ? dataPtr[3] : 0.0f)); }
-        }
-        else if (prop->mType == aiPTI_Double && prop->mDataLength >= sizeof(double))
-        {
-            double val = *reinterpret_cast<const double*>(prop->mData);
-            material.SetFloat(engineName, static_cast<float>(val));
-        }
-        else if (prop->mType == aiPTI_Integer && prop->mDataLength >= sizeof(int))
-        {
-            int val = *reinterpret_cast<const int*>(prop->mData);
-            material.SetFloat(engineName, static_cast<float>(val));
-        }
-    }
-
-    // assimp 纹理 → 直接写 Textures[] (dummy AssetEntry, 不触发 LoadAsset)
-    constexpr const aiTextureType texTypes[] = {
-        aiTextureType_DIFFUSE, aiTextureType_SPECULAR, aiTextureType_AMBIENT, aiTextureType_EMISSIVE,
-        aiTextureType_HEIGHT, aiTextureType_NORMALS, aiTextureType_SHININESS, aiTextureType_OPACITY,
-        aiTextureType_DISPLACEMENT, aiTextureType_LIGHTMAP, aiTextureType_REFLECTION,
-        aiTextureType_BASE_COLOR, aiTextureType_METALNESS, aiTextureType_DIFFUSE_ROUGHNESS,
-        aiTextureType_AMBIENT_OCCLUSION };
-
-    const uint32_t texCount = dummyShaderData.ParamLayout.TextureCount;
-    Pitaya::Core::AssetRef<Pitaya::Asset::Texture>::AssetEntry dummyTextures[16] = {};
-    material.Textures.resize(texCount);
-
-    for (auto aiType : texTypes)
-    {
-        const char* engineName = MapAssimpTexTypeToEngineName(aiType);
-        if (!engineName) { continue; }
-
-        const Pitaya::Asset::ParamSlot* slot = nullptr;
-        for (auto& s : dummyShaderData.ParamLayout.Slots)
-        {
-            if (s.Name == engineName) { slot = &s; break; }
-        }
-        if (!slot || slot->Index >= texCount) { continue; }
-
-        aiString path;
-        if (aimaterial->GetTexture(aiType, 0, &path) == AI_SUCCESS)
-        {
-            Pitaya::Core::GUID texGuid;
-            std::filesystem::path virtualpath;
-            if (!(Pitaya::Asset::TransformToVirtualPath(path.C_Str(), modelFilePath.parent_path(), virtualpath) &&
-                Pitaya::Asset::GetAssetGUIDByPath(virtualpath, texGuid)))
-            {
-                texGuid = Pitaya::Asset::Texture::White;
-            }
-            dummyTextures[slot->Index].GUID = texGuid;
-            material.Textures[slot->Index] = &dummyTextures[slot->Index];
-        }
-    }
-
-    return material.SerializeToFile(matFilePath);
 }

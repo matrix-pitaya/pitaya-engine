@@ -5,12 +5,12 @@
 
 namespace Pitaya::Graphic
 {
-    class RHIDevice;
+    class GraphicsDevice;
     struct FrameBuffer
     {
         struct Factory
         {
-            friend class RHIDevice;
+            friend class GraphicsDevice;
         private:
             static FrameBuffer Create();
             static FrameBuffer Create(Pitaya::Graphic::FrameBufferSpecification spec);

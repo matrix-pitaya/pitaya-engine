@@ -59,6 +59,10 @@ namespace Pitaya::Editor
 		{
 			compileRequested = true;
 		}
+		inline void NotifySourcesChanged() noexcept
+		{
+			sourcesDirty = true;
+		}
 		inline void RequestProjectFiles() noexcept
 		{
 			projectRequested = true;
@@ -83,6 +87,7 @@ namespace Pitaya::Editor
 	private:
 		// Only the editor thread changes the pending requests and preferences.
 		bool autoCompile = true;
+		bool sourcesDirty = false;
 		bool compileRequested = false;
 		bool projectRequested = false;
 		std::atomic<State> state = State::Idle;

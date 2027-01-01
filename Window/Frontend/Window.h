@@ -36,6 +36,14 @@ namespace Pitaya::Window
 			{
 				window->Release();
 			}
+			static bool Startup(Window* window)
+			{
+				return window->Startup();
+			}
+			static void Shutdown(Window*)
+			{
+
+			}
 		};
 		struct Callback
 		{
@@ -45,11 +53,7 @@ namespace Pitaya::Window
 			{
 
 			}
-			static void OnInitializeCompleted(Window*) noexcept
-			{
-
-			}
-			static void OnReleaseCompleted(Window*) noexcept
+			static void OnCreateFailed(Window*) noexcept
 			{
 
 			}
@@ -57,7 +61,11 @@ namespace Pitaya::Window
 			{
 
 			}
-			static void OnCreateFailed(Window*) noexcept
+			static void OnDestroyFailed() noexcept
+			{
+
+			}
+			static void OnInitializeCompleted(Window*) noexcept
 			{
 
 			}
@@ -65,11 +73,27 @@ namespace Pitaya::Window
 			{
 
 			}
+			static void OnReleaseCompleted(Window*) noexcept
+			{
+
+			}
 			static void OnReleaseFailed(Window*) noexcept
 			{
 
 			}
-			static void OnDestroyFailed() noexcept
+			static void OnStartupCompleted(Window*) noexcept
+			{
+
+			}
+			static void OnStartupFailed(Window*) noexcept
+			{
+
+			}
+			static void OnShutdownCompleted(Window*) noexcept
+			{
+
+			}
+			static void OnShutdownFailed(Window*) noexcept
 			{
 
 			}
@@ -88,6 +112,7 @@ namespace Pitaya::Window
 	private:
 		bool Initialize(int width, int height, const char* title);
 		void Release();
+		bool Startup();
 
 	public:
 		void PollEvents(Pitaya::Core::PassKey<Pitaya::Engine::Engine>) const;

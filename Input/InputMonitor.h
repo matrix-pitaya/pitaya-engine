@@ -25,13 +25,21 @@ namespace Pitaya::Input
 			{
 				PITAYA_DELETE(inputMonitor);
 			}
-			static bool Initialize(InputMonitor* inputMonitor)
+			static bool Initialize(InputMonitor*)
 			{
-				return inputMonitor->Initialize();
+				return true;
 			}
-			static void Release(InputMonitor* inputMonitor)
+			static void Release(InputMonitor*)
 			{
-				inputMonitor->Release();
+
+			}
+			static bool Startup(InputMonitor* inputMonitor)
+			{
+				return inputMonitor->Startup();
+			}
+			static void Shutdown(InputMonitor* inputMonitor)
+			{
+				inputMonitor->Shutdown();
 			}
 		};
 		struct Callback
@@ -42,11 +50,7 @@ namespace Pitaya::Input
 			{
 
 			}
-			static void OnInitializeCompleted(InputMonitor*) noexcept
-			{
-
-			}
-			static void OnReleaseCompleted(InputMonitor*) noexcept
+			static void OnCreateFailed(InputMonitor*) noexcept
 			{
 
 			}
@@ -54,7 +58,11 @@ namespace Pitaya::Input
 			{
 
 			}
-			static void OnCreateFailed(InputMonitor*) noexcept
+			static void OnDestroyFailed() noexcept
+			{
+
+			}
+			static void OnInitializeCompleted(InputMonitor*) noexcept
 			{
 
 			}
@@ -62,11 +70,27 @@ namespace Pitaya::Input
 			{
 
 			}
+			static void OnReleaseCompleted(InputMonitor*) noexcept
+			{
+
+			}
 			static void OnReleaseFailed(InputMonitor*) noexcept
 			{
 
 			}
-			static void OnDestroyFailed() noexcept
+			static void OnStartupCompleted(InputMonitor*) noexcept
+			{
+
+			}
+			static void OnStartupFailed(InputMonitor*) noexcept
+			{
+
+			}
+			static void OnShutdownCompleted(InputMonitor*) noexcept
+			{
+
+			}
+			static void OnShutdownFailed(InputMonitor*) noexcept
 			{
 
 			}
@@ -83,8 +107,8 @@ namespace Pitaya::Input
 		InputMonitor& operator=(InputMonitor&&) = delete;
 
 	private:
-		bool Initialize();
-		void Release();
+		bool Startup();
+		void Shutdown();
 
 	public:
 		inline void UpdateSnapshots(Pitaya::Core::PassKey<Pitaya::Engine::Engine>) noexcept

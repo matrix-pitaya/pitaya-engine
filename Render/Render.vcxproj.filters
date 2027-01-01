@@ -30,9 +30,6 @@
     <ClInclude Include="Common\API.h">
       <Filter>头文件</Filter>
     </ClInclude>
-    <ClInclude Include="Common\FuncTable.h">
-      <Filter>头文件</Filter>
-    </ClInclude>
     <ClInclude Include="Common\RenderQueue.h">
       <Filter>头文件</Filter>
     </ClInclude>
@@ -49,9 +46,6 @@
       <Filter>头文件</Filter>
     </ClInclude>
     <ClInclude Include="Specific\RenderPass.h">
-      <Filter>头文件</Filter>
-    </ClInclude>
-    <ClInclude Include="Specific\RenderTargetSnapshot.h">
       <Filter>头文件</Filter>
     </ClInclude>
     <ClInclude Include="Common\PostProcessStep.h">
@@ -119,5 +113,8 @@
     <ClCompile Include="RenderPipeline.cpp">
       <Filter>源文件</Filter>
     </ClCompile>
+  </ItemGroup>
+  <ItemGroup>
+    <ClInclude Include="Command\ResourceCommand.h"><Filter>头文件</Filter></ClInclude>
   </ItemGroup>
 </Project>

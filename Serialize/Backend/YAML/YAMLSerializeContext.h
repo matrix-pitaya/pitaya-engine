@@ -96,10 +96,10 @@ namespace Pitaya::Serialize
         }
 
     public:
-        void LoadFile(const std::filesystem::path& file) override;
-        void LoadString(const std::string& data) override;
-        void LoadString(const eastl::string& data) override;
-        void LoadString(const char* data) override;
+        void LoadFromFile(const std::filesystem::path& file) override;
+        void LoadFromString(const std::string& data) override;
+        void LoadFromString(const eastl::string& data) override;
+        void LoadFromString(const char* data) override;
 
     public:
         const DeserializeContext& GetSubContext(const std::string& key) const override;

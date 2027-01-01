@@ -15,7 +15,7 @@
     </Filter>
   </ItemGroup>
   <ItemGroup>
-    <ClInclude Include="RHIDevice.h">
+    <ClInclude Include="GraphicsDevice.h">
       <Filter>头文件</Filter>
     </ClInclude>
     <ClInclude Include="Frontend\Buffer\FrameBuffer.h">
@@ -72,6 +72,9 @@
     <ClInclude Include="Common\MeshType.h">
       <Filter>头文件</Filter>
     </ClInclude>
+    <ClInclude Include="Common\SubMesh.h">
+      <Filter>头文件</Filter>
+    </ClInclude>
     <ClInclude Include="Common\PixelFormat.h">
       <Filter>头文件</Filter>
     </ClInclude>
@@ -95,7 +98,7 @@
     </ClInclude>
   </ItemGroup>
   <ItemGroup>
-    <ClCompile Include="RHIDevice.cpp">
+    <ClCompile Include="GraphicsDevice.cpp">
       <Filter>源文件</Filter>
     </ClCompile>
     <ClCompile Include="Backend\OpenGL\Texture\OpenGLTexture2D.cpp">

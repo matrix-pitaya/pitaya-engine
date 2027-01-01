@@ -36,7 +36,7 @@ namespace Pitaya::Editor
 	private:
 		void BeginFrame();
 		void FixedUpdate();
-		void Updata();
+		void Update();
 		void LateUpdate();
 		void EndFrame();
 			

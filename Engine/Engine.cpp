@@ -2,17 +2,18 @@
 #include<Task/TaskScheduler.h>
 #include<Log/Logger.h>
 #include<Thread/ThreadTracker.h>
-#include<Graphic/RHIDevice.h>
+#include<Graphic/GraphicsDevice.h>
 #include<Time/Chronometer.h>
 #include<Input/InputMonitor.h>
 #include<Event/EventDispatcher.h>
+#include<IO/FileSystem.h>
 #include<Config/Configurator.h>
 #include<Window/Frontend/Window.h>
 #include<Physics/Frontend/PhysicsSimulator.h>
 #include<Physics/Specific/BodyDescription.h>
+#include<Asset/AssetHub.h>
 #include<Render/Frontend/Renderer.h>
 #include<Render/RenderPipeline.h>
-#include<Asset/AssetHub.h>
 #include<Runtime/Frontend/VirtualMachine.h>
 #include<Runtime/GameWorld.h>
 #include<Runtime/GameScene.h>
@@ -26,6 +27,7 @@
 #include<Runtime/Component/Parent.h>
 #include<Runtime/Component/RigidBody.h>
 #include<Hook/def.h>
+#include<Core/Utils/ApplicationPaths.h>
 
 #include<eastl/string_view.h>
 #include<array>
@@ -36,6 +38,95 @@
 
 namespace
 {
+#pragma region IO
+    std::span<const Pitaya::IO::FileChange> ENGINE_CALL OnGetFileChanges()
+    {
+        return Pitaya::Engine::Context::Instance().GetModule<Pitaya::IO::FileSystem>()->GetFileChanges();
+    }
+    const std::filesystem::path& ENGINE_CALL OnGetRoot(Pitaya::IO::Directory directory)
+    {
+        return Pitaya::Engine::Context::Instance().GetModule<Pitaya::IO::FileSystem>()->GetRoot(directory);
+    }
+    std::filesystem::path ENGINE_CALL OnGetNativePath(const std::filesystem::path& path, Pitaya::IO::FileAccess access)
+    {
+        return Pitaya::Engine::Context::Instance().GetModule<Pitaya::IO::FileSystem>()->GetNativePath(path, access);
+    }
+    std::filesystem::path ENGINE_CALL OnResolvePath(const std::filesystem::path& path, Pitaya::IO::FileAccess access)
+    {
+        return Pitaya::Engine::Context::Instance().GetModule<Pitaya::IO::FileSystem>()->ResolvePath(path, access);
+    }
+    bool ENGINE_CALL OnTransformToVirtualPath(const std::filesystem::path& path, const std::filesystem::path& base, std::filesystem::path& result)
+    {
+        return Pitaya::Engine::Context::Instance().GetModule<Pitaya::IO::FileSystem>()->TransformToVirtualPath(path, base, result);
+    }
+    bool ENGINE_CALL OnExists(const std::filesystem::path& path)
+    {
+        return Pitaya::Engine::Context::Instance().GetModule<Pitaya::IO::FileSystem>()->Exists(path);
+    }
+    bool ENGINE_CALL OnIsFile(const std::filesystem::path& path)
+    {
+        return Pitaya::Engine::Context::Instance().GetModule<Pitaya::IO::FileSystem>()->IsFile(path);
+    }
+    bool ENGINE_CALL OnIsDirectory(const std::filesystem::path& path)
+    {
+        return Pitaya::Engine::Context::Instance().GetModule<Pitaya::IO::FileSystem>()->IsDirectory(path);
+    }
+    Pitaya::IO::FileResult ENGINE_CALL OnGetFileSize(const std::filesystem::path& path, uintmax_t& size)
+    {
+        return Pitaya::Engine::Context::Instance().GetModule<Pitaya::IO::FileSystem>()->GetFileSize(path, size);
+    }
+    Pitaya::IO::FileResult ENGINE_CALL OnGetLastWriteTime(const std::filesystem::path& path, std::filesystem::file_time_type& time)
+    {
+        return Pitaya::Engine::Context::Instance().GetModule<Pitaya::IO::FileSystem>()->GetLastWriteTime(path, time);
+    }
+    Pitaya::IO::FileResult ENGINE_CALL OnCreateDirectories(const std::filesystem::path& path)
+    {
+        return Pitaya::Engine::Context::Instance().GetModule<Pitaya::IO::FileSystem>()->CreateDirectories(path);
+    }
+    Pitaya::IO::FileResult ENGINE_CALL OnCopyFileTo(const std::filesystem::path& source, const std::filesystem::path& target, bool replace)
+    {
+        return Pitaya::Engine::Context::Instance().GetModule<Pitaya::IO::FileSystem>()->CopyFileTo(source, target, replace);
+    }
+    Pitaya::IO::FileResult ENGINE_CALL OnMoveFileTo(const std::filesystem::path& source, const std::filesystem::path& target, bool replace)
+    {
+        return Pitaya::Engine::Context::Instance().GetModule<Pitaya::IO::FileSystem>()->MoveFileTo(source, target, replace);
+    }
+    Pitaya::IO::FileResult ENGINE_CALL OnRemoveFile(const std::filesystem::path& path)
+    {
+        return Pitaya::Engine::Context::Instance().GetModule<Pitaya::IO::FileSystem>()->RemoveFile(path);
+    }
+    Pitaya::IO::FileResult ENGINE_CALL OnEnumerateDirectory(const std::filesystem::path& path, bool recursive, std::filesystem::directory_options options,
+        void* context, bool (*visit)(void*, const std::filesystem::directory_entry&))
+    {
+        return Pitaya::Engine::Context::Instance().GetModule<Pitaya::IO::FileSystem>()->EnumerateDirectory(path, recursive, options, context, visit);
+    }
+    Pitaya::IO::FileResult ENGINE_CALL OnOpenRead(const std::filesystem::path& path, std::ifstream& stream, bool atEnd)
+    {
+        return Pitaya::Engine::Context::Instance().GetModule<Pitaya::IO::FileSystem>()->OpenRead(path, stream, atEnd);
+    }
+    Pitaya::IO::FileResult ENGINE_CALL OnOpenWrite(const std::filesystem::path& path, Pitaya::IO::FileWriter& writer, Pitaya::IO::FileWriteMode mode)
+    {
+        return Pitaya::Engine::Context::Instance().GetModule<Pitaya::IO::FileSystem>()->OpenWrite(path, writer, mode);
+    }
+    Pitaya::IO::FileResult ENGINE_CALL OnReadBinary(const std::filesystem::path& path, eastl::vector<std::byte>& data, size_t limit)
+    {
+        return Pitaya::Engine::Context::Instance().GetModule<Pitaya::IO::FileSystem>()->Read(path, data, limit);
+    }
+    Pitaya::IO::FileResult ENGINE_CALL OnReadText(const std::filesystem::path& path, std::string& text, size_t limit)
+    {
+        return Pitaya::Engine::Context::Instance().GetModule<Pitaya::IO::FileSystem>()->Read(path, text, limit);
+    }
+    Pitaya::IO::FileResult ENGINE_CALL OnReadEASTLText(const std::filesystem::path& path, eastl::string& text, size_t limit)
+    {
+        return Pitaya::Engine::Context::Instance().GetModule<Pitaya::IO::FileSystem>()->Read(path, text, limit);
+    }
+    Pitaya::IO::FileResult ENGINE_CALL OnWriteBinary(const std::filesystem::path& path, std::span<const std::byte> data, Pitaya::IO::FileWriteMode mode)
+    {
+        return Pitaya::Engine::Context::Instance().GetModule<Pitaya::IO::FileSystem>()->WriteBinary(path, data, mode);
+    }
+#pragma endregion
+
+
 #pragma region Time
     float ENGINE_CALL Ondelta() noexcept
     {
@@ -77,9 +168,9 @@ namespace
 
 
 #pragma region Thread
-    Pitaya::Core::Thread::Identifier ENGINE_CALL OnRegisterThread(Pitaya::Thread::ThreadType type, eastl::string_view name, void(*Thread)(void*, void*), void* bootstraper, void* args)
+    Pitaya::Core::Thread::Identifier ENGINE_CALL OnRegisterThread(Pitaya::Thread::ThreadType type, eastl::string_view name, void(*entry)(void*, void*), void* context, void* args)
     {
-        return Pitaya::Engine::Context::Instance().GetModule<Pitaya::Thread::ThreadTracker>()->RegisterThread(type, name, Thread, bootstraper, args);
+        return Pitaya::Engine::Context::Instance().GetModule<Pitaya::Thread::ThreadTracker>()->RegisterThread(type, name, entry, context, args);
     }
     bool ENGINE_CALL OnJoinThread(Pitaya::Core::Thread::Identifier id) noexcept
     {
@@ -153,27 +244,27 @@ namespace
 
 
 #pragma region Asset
-    Pitaya::Core::AssetRef<Pitaya::Asset::Texture> ENGINE_CALL OnLoadTexture(Pitaya::Core::GUID guid)
+    Pitaya::Asset::AssetRef<Pitaya::Asset::Texture> ENGINE_CALL OnLoadTexture(Pitaya::Core::GUID guid)
     {
         return Pitaya::Engine::Context::Instance().GetModule<Pitaya::Asset::AssetHub>()->LoadAsset<Pitaya::Asset::Texture>(guid);
     }
-    Pitaya::Core::AssetRef<Pitaya::Asset::Shader> ENGINE_CALL OnLoadShader(Pitaya::Core::GUID guid)
+    Pitaya::Asset::AssetRef<Pitaya::Asset::Shader> ENGINE_CALL OnLoadShader(Pitaya::Core::GUID guid)
     {
         return Pitaya::Engine::Context::Instance().GetModule<Pitaya::Asset::AssetHub>()->LoadAsset<Pitaya::Asset::Shader>(guid);
     }
-    Pitaya::Core::AssetRef<Pitaya::Asset::Mesh> ENGINE_CALL OnLoadMesh(Pitaya::Core::GUID guid)
+    Pitaya::Asset::AssetRef<Pitaya::Asset::Mesh> ENGINE_CALL OnLoadMesh(Pitaya::Core::GUID guid)
     {
         return Pitaya::Engine::Context::Instance().GetModule<Pitaya::Asset::AssetHub>()->LoadAsset<Pitaya::Asset::Mesh>(guid);
     }
-    Pitaya::Core::AssetRef<Pitaya::Asset::Material> ENGINE_CALL OnLoadMaterial(Pitaya::Core::GUID guid)
+    Pitaya::Asset::AssetRef<Pitaya::Asset::Material> ENGINE_CALL OnLoadMaterial(Pitaya::Core::GUID guid)
     {
         return Pitaya::Engine::Context::Instance().GetModule<Pitaya::Asset::AssetHub>()->LoadAsset<Pitaya::Asset::Material>(guid);
     }
-    Pitaya::Core::AssetRef<Pitaya::Asset::RenderTarget> ENGINE_CALL OnLoadRenderTarget(Pitaya::Core::GUID guid)
+    Pitaya::Asset::AssetRef<Pitaya::Asset::RenderTarget> ENGINE_CALL OnLoadRenderTarget(Pitaya::Core::GUID guid)
     {
         return Pitaya::Engine::Context::Instance().GetModule<Pitaya::Asset::AssetHub>()->LoadAsset<Pitaya::Asset::RenderTarget>(guid);
     }
-    Pitaya::Core::AssetRef<Pitaya::Asset::SkyBox> ENGINE_CALL OnLoadSkyBox(Pitaya::Core::GUID guid)
+    Pitaya::Asset::AssetRef<Pitaya::Asset::SkyBox> ENGINE_CALL OnLoadSkyBox(Pitaya::Core::GUID guid)
     {
         return Pitaya::Engine::Context::Instance().GetModule<Pitaya::Asset::AssetHub>()->LoadAsset<Pitaya::Asset::SkyBox>(guid);
     }
@@ -185,21 +276,17 @@ namespace
     {
         return Pitaya::Engine::Context::Instance().GetModule<Pitaya::Asset::AssetHub>()->GetAssetGUIDByPath(path, out);
     }
-    bool ENGINE_CALL OnTransformToVirtualPath(const std::filesystem::path& inputPath, const std::filesystem::path& basePath, std::filesystem::path& out_virtualpath)
+    bool ENGINE_CALL OnReloadAsset(Pitaya::Core::GUID id)
     {
-        return Pitaya::Engine::Context::Instance().GetModule<Pitaya::Asset::AssetHub>()->TransformToVirtualPath(inputPath, basePath, out_virtualpath);
+        return Pitaya::Engine::Context::Instance().GetModule<Pitaya::Asset::AssetHub>()->ReloadAsset(id);
     }
-    bool ENGINE_CALL OnRegisterExternalFile(const std::filesystem::path& inputPath, const std::filesystem::path& basePath, std::filesystem::path& out_virtualpath, Pitaya::Core::GUID& out_guid)
+    bool ENGINE_CALL OnRegisterAssetFile(const std::filesystem::path& inputPath, const std::filesystem::path& basePath, std::filesystem::path& out_virtualpath, Pitaya::Core::GUID& out_guid)
     {
-        return Pitaya::Engine::Context::Instance().GetModule<Pitaya::Asset::AssetHub>()->RegisterExternalFile(inputPath, basePath, out_virtualpath, out_guid);
+        return Pitaya::Engine::Context::Instance().GetModule<Pitaya::Asset::AssetHub>()->RegisterAssetFile(inputPath, basePath, out_virtualpath, out_guid);
     }
-    void ENGINE_CALL OnSyncAssetToGPU(Pitaya::Core::PassKey<Pitaya::Render::Renderer> passkey)
+    void ENGINE_CALL OnTrackRequest(Pitaya::Asset::AssetRequest request, std::function<Pitaya::Asset::AssetStatus()> status)
     {
-        return Pitaya::Engine::Context::Instance().GetModule<Pitaya::Asset::AssetHub>()->SyncAssetToGPU(passkey);
-    }
-    bool ENGINE_CALL OnIsUploadedToGPU(Pitaya::Core::PassKey<Pitaya::Render::Renderer> passkey)
-    {
-        return Pitaya::Engine::Context::Instance().GetModule<Pitaya::Asset::AssetHub>()->IsUploadedToGPU(passkey);
+        Pitaya::Engine::Context::Instance().GetModule<Pitaya::Asset::AssetHub>()->Track(std::move(request), std::move(status));
     }
 #pragma endregion
 
@@ -243,156 +330,160 @@ namespace
 #pragma region Graphic
     void ENGINE_CALL OnDestroyAllGPUResource()
     {
-        Pitaya::Engine::Context::Instance().GetModule<Pitaya::Graphic::RHIDevice>()->DestroyAllGPUResource();
+        Pitaya::Engine::Context::Instance().GetModule<Pitaya::Graphic::GraphicsDevice>()->DestroyAllGPUResource();
     }
 
     bool ENGINE_CALL OnLinkVertexArray(Pitaya::Core::SlotMap<Pitaya::Graphic::VertexArray>::Handle vaoHandle,
         Pitaya::Core::SlotMap<Pitaya::Graphic::VertexBuffer>::Handle vboHandle, Pitaya::Core::SlotMap<Pitaya::Graphic::IndexBuffer>::Handle eboHandle)
     {
-        return Pitaya::Engine::Context::Instance().GetModule<Pitaya::Graphic::RHIDevice>()->LinkVertexArray(vaoHandle, vboHandle, eboHandle);
+        return Pitaya::Engine::Context::Instance().GetModule<Pitaya::Graphic::GraphicsDevice>()->LinkVertexArray(vaoHandle, vboHandle, eboHandle);
     }
 
     Pitaya::Core::SlotMap<Pitaya::Graphic::VertexArray>::Handle ENGINE_CALL OnCreateVertexArray()
     {
-        return Pitaya::Engine::Context::Instance().GetModule<Pitaya::Graphic::RHIDevice>()->Create<Pitaya::Graphic::VertexArray>();
+        return Pitaya::Engine::Context::Instance().GetModule<Pitaya::Graphic::GraphicsDevice>()->Create<Pitaya::Graphic::VertexArray>();
     }
     Pitaya::Core::SlotMap<Pitaya::Graphic::VertexBuffer>::Handle ENGINE_CALL OnCreateVertexBuffer(const float* vertices, uint32_t size, Pitaya::Graphic::BufferLayout layout)
     {
-        return Pitaya::Engine::Context::Instance().GetModule<Pitaya::Graphic::RHIDevice>()->Create<Pitaya::Graphic::VertexBuffer>(vertices, size, layout);
+        return Pitaya::Engine::Context::Instance().GetModule<Pitaya::Graphic::GraphicsDevice>()->Create<Pitaya::Graphic::VertexBuffer>(vertices, size, layout);
     }
     Pitaya::Core::SlotMap<Pitaya::Graphic::IndexBuffer>::Handle ENGINE_CALL OnCreateIndexBuffer(const uint32_t* indices, uint32_t count)
     {
-        return Pitaya::Engine::Context::Instance().GetModule<Pitaya::Graphic::RHIDevice>()->Create<Pitaya::Graphic::IndexBuffer>(indices, count);
+        return Pitaya::Engine::Context::Instance().GetModule<Pitaya::Graphic::GraphicsDevice>()->Create<Pitaya::Graphic::IndexBuffer>(indices, count);
     }
     Pitaya::Core::SlotMap<Pitaya::Graphic::Shader>::Handle ENGINE_CALL OnCreateShaderVF(const char* vertexSource, size_t vertexSize, const char* fragmentSource, size_t fragmentSize)
     {
-        return Pitaya::Engine::Context::Instance().GetModule<Pitaya::Graphic::RHIDevice>()->Create<Pitaya::Graphic::Shader>(vertexSource, vertexSize, fragmentSource, fragmentSize);
+        return Pitaya::Engine::Context::Instance().GetModule<Pitaya::Graphic::GraphicsDevice>()->Create<Pitaya::Graphic::Shader>(vertexSource, vertexSize, fragmentSource, fragmentSize);
     }
     Pitaya::Core::SlotMap<Pitaya::Graphic::Shader>::Handle ENGINE_CALL OnCreateShaderVFG(const char* vertexSource, size_t vertexSize, const char* fragmentSource, size_t fragmentSize, const char* geometrySource, size_t geometrySize)
     {
-        return Pitaya::Engine::Context::Instance().GetModule<Pitaya::Graphic::RHIDevice>()->Create<Pitaya::Graphic::Shader>(vertexSource, vertexSize, fragmentSource, fragmentSize, geometrySource, geometrySize);
+        return Pitaya::Engine::Context::Instance().GetModule<Pitaya::Graphic::GraphicsDevice>()->Create<Pitaya::Graphic::Shader>(vertexSource, vertexSize, fragmentSource, fragmentSize, geometrySource, geometrySize);
     }
     Pitaya::Core::SlotMap<Pitaya::Graphic::Texture2D>::Handle ENGINE_CALL OnCreateTexture2D(const void* data, int width, int height, Pitaya::Graphic::PixelFormat format, bool isGenerateMipmap, bool isNearest)
     {
-        return Pitaya::Engine::Context::Instance().GetModule<Pitaya::Graphic::RHIDevice>()->Create<Pitaya::Graphic::Texture2D>(data, width, height, format, isGenerateMipmap, isNearest);
+        return Pitaya::Engine::Context::Instance().GetModule<Pitaya::Graphic::GraphicsDevice>()->Create<Pitaya::Graphic::Texture2D>(data, width, height, format, isGenerateMipmap, isNearest);
     }
     Pitaya::Core::SlotMap<Pitaya::Graphic::TextureCubemap>::Handle ENGINE_CALL OnCreateTextureCubemap(const void** datas, const int* widths, const int* heights, Pitaya::Graphic::PixelFormat format, bool isGenerateMipmap, bool isNearest)
     {
-        return Pitaya::Engine::Context::Instance().GetModule<Pitaya::Graphic::RHIDevice>()->Create<Pitaya::Graphic::TextureCubemap>(datas, widths, heights, format, isGenerateMipmap, isNearest);
+        return Pitaya::Engine::Context::Instance().GetModule<Pitaya::Graphic::GraphicsDevice>()->Create<Pitaya::Graphic::TextureCubemap>(datas, widths, heights, format, isGenerateMipmap, isNearest);
     }
     Pitaya::Core::SlotMap<Pitaya::Graphic::TextureCubemap>::Handle ENGINE_CALL OnCreateEmptyTextureCubemap(int size, int mipLevels, Pitaya::Graphic::PixelFormat format)
     {
-        return Pitaya::Engine::Context::Instance().GetModule<Pitaya::Graphic::RHIDevice>()->Create<Pitaya::Graphic::TextureCubemap>(size, mipLevels, format);
+        return Pitaya::Engine::Context::Instance().GetModule<Pitaya::Graphic::GraphicsDevice>()->Create<Pitaya::Graphic::TextureCubemap>(size, mipLevels, format);
     }
     Pitaya::Core::SlotMap<Pitaya::Graphic::Texture2DArray>::Handle ENGINE_CALL OnCreateTexture2DArray(int width, int height, int layers, Pitaya::Graphic::PixelFormat format)
     {
-        return Pitaya::Engine::Context::Instance().GetModule<Pitaya::Graphic::RHIDevice>()->Create<Pitaya::Graphic::Texture2DArray>(width, height, layers, format);
+        return Pitaya::Engine::Context::Instance().GetModule<Pitaya::Graphic::GraphicsDevice>()->Create<Pitaya::Graphic::Texture2DArray>(width, height, layers, format);
     }
     Pitaya::Core::SlotMap<Pitaya::Graphic::UniformBuffer>::Handle ENGINE_CALL OnCreateUniformBuffer(uint32_t size, uint32_t bindingPoint)
     {
-        return Pitaya::Engine::Context::Instance().GetModule<Pitaya::Graphic::RHIDevice>()->Create<Pitaya::Graphic::UniformBuffer>(size, bindingPoint);
+        return Pitaya::Engine::Context::Instance().GetModule<Pitaya::Graphic::GraphicsDevice>()->Create<Pitaya::Graphic::UniformBuffer>(size, bindingPoint);
     }
     Pitaya::Core::SlotMap<Pitaya::Graphic::FrameBuffer>::Handle ENGINE_CALL OnCreateFrameBuffer(const Pitaya::Graphic::FrameBufferSpecification& spec)
     {
-        return Pitaya::Engine::Context::Instance().GetModule<Pitaya::Graphic::RHIDevice>()->Create<Pitaya::Graphic::FrameBuffer>(spec);
+        return Pitaya::Engine::Context::Instance().GetModule<Pitaya::Graphic::GraphicsDevice>()->Create<Pitaya::Graphic::FrameBuffer>(spec);
     }
     Pitaya::Core::SlotMap<Pitaya::Graphic::FrameBuffer>::Handle ENGINE_CALL OnCreateEmptyFrameBuffer()
     {
-        return Pitaya::Engine::Context::Instance().GetModule<Pitaya::Graphic::RHIDevice>()->Create<Pitaya::Graphic::FrameBuffer>();
+        return Pitaya::Engine::Context::Instance().GetModule<Pitaya::Graphic::GraphicsDevice>()->Create<Pitaya::Graphic::FrameBuffer>();
     }
     Pitaya::Core::SlotMap<Pitaya::Graphic::ShaderStorageBuffer>::Handle ENGINE_CALL OnCreateShaderStorageBuffer(uint32_t size, uint32_t bindingPoint)
     {
-        return Pitaya::Engine::Context::Instance().GetModule<Pitaya::Graphic::RHIDevice>()->Create<Pitaya::Graphic::ShaderStorageBuffer>(size, bindingPoint);
+        return Pitaya::Engine::Context::Instance().GetModule<Pitaya::Graphic::GraphicsDevice>()->Create<Pitaya::Graphic::ShaderStorageBuffer>(size, bindingPoint);
     }
 
     bool ENGINE_CALL OnDestroyVertexArray(Pitaya::Core::SlotMap<Pitaya::Graphic::VertexArray>::Handle handle)
     {
-        return Pitaya::Engine::Context::Instance().GetModule<Pitaya::Graphic::RHIDevice>()->Destroy<Pitaya::Graphic::VertexArray>(handle);
+        return Pitaya::Engine::Context::Instance().GetModule<Pitaya::Graphic::GraphicsDevice>()->Destroy<Pitaya::Graphic::VertexArray>(handle);
     }
     bool ENGINE_CALL OnDestroyVertexBuffer(Pitaya::Core::SlotMap<Pitaya::Graphic::VertexBuffer>::Handle handle)
     {
-        return Pitaya::Engine::Context::Instance().GetModule<Pitaya::Graphic::RHIDevice>()->Destroy<Pitaya::Graphic::VertexBuffer>(handle);
+        return Pitaya::Engine::Context::Instance().GetModule<Pitaya::Graphic::GraphicsDevice>()->Destroy<Pitaya::Graphic::VertexBuffer>(handle);
     }
     bool ENGINE_CALL OnDestroyIndexBuffer(Pitaya::Core::SlotMap<Pitaya::Graphic::IndexBuffer>::Handle handle)
     {
-        return Pitaya::Engine::Context::Instance().GetModule<Pitaya::Graphic::RHIDevice>()->Destroy<Pitaya::Graphic::IndexBuffer>(handle);
+        return Pitaya::Engine::Context::Instance().GetModule<Pitaya::Graphic::GraphicsDevice>()->Destroy<Pitaya::Graphic::IndexBuffer>(handle);
     }
     bool ENGINE_CALL OnDestroyShader(Pitaya::Core::SlotMap<Pitaya::Graphic::Shader>::Handle handle)
     {
-        return Pitaya::Engine::Context::Instance().GetModule<Pitaya::Graphic::RHIDevice>()->Destroy<Pitaya::Graphic::Shader>(handle);
+        return Pitaya::Engine::Context::Instance().GetModule<Pitaya::Graphic::GraphicsDevice>()->Destroy<Pitaya::Graphic::Shader>(handle);
     }
     bool ENGINE_CALL OnDestroyTexture2D(Pitaya::Core::SlotMap<Pitaya::Graphic::Texture2D>::Handle handle)
     {
-        return Pitaya::Engine::Context::Instance().GetModule<Pitaya::Graphic::RHIDevice>()->Destroy<Pitaya::Graphic::Texture2D>(handle);
+        return Pitaya::Engine::Context::Instance().GetModule<Pitaya::Graphic::GraphicsDevice>()->Destroy<Pitaya::Graphic::Texture2D>(handle);
     }
     bool ENGINE_CALL OnDestroyTextureCubemap(Pitaya::Core::SlotMap<Pitaya::Graphic::TextureCubemap>::Handle handle)
     {
-        return Pitaya::Engine::Context::Instance().GetModule<Pitaya::Graphic::RHIDevice>()->Destroy<Pitaya::Graphic::TextureCubemap>(handle);
+        return Pitaya::Engine::Context::Instance().GetModule<Pitaya::Graphic::GraphicsDevice>()->Destroy<Pitaya::Graphic::TextureCubemap>(handle);
     }
     bool ENGINE_CALL OnDestroyTexture2DArray(Pitaya::Core::SlotMap<Pitaya::Graphic::Texture2DArray>::Handle handle)
     {
-        return Pitaya::Engine::Context::Instance().GetModule<Pitaya::Graphic::RHIDevice>()->Destroy<Pitaya::Graphic::Texture2DArray>(handle);
+        return Pitaya::Engine::Context::Instance().GetModule<Pitaya::Graphic::GraphicsDevice>()->Destroy<Pitaya::Graphic::Texture2DArray>(handle);
     }
     bool ENGINE_CALL OnDestroyUniformBuffer(Pitaya::Core::SlotMap<Pitaya::Graphic::UniformBuffer>::Handle handle)
     {
-        return Pitaya::Engine::Context::Instance().GetModule<Pitaya::Graphic::RHIDevice>()->Destroy<Pitaya::Graphic::UniformBuffer>(handle);
+        return Pitaya::Engine::Context::Instance().GetModule<Pitaya::Graphic::GraphicsDevice>()->Destroy<Pitaya::Graphic::UniformBuffer>(handle);
     }
     bool ENGINE_CALL OnDestroyFrameBuffer(Pitaya::Core::SlotMap<Pitaya::Graphic::FrameBuffer>::Handle handle)
     {
-        return Pitaya::Engine::Context::Instance().GetModule<Pitaya::Graphic::RHIDevice>()->Destroy<Pitaya::Graphic::FrameBuffer>(handle);
+        return Pitaya::Engine::Context::Instance().GetModule<Pitaya::Graphic::GraphicsDevice>()->Destroy<Pitaya::Graphic::FrameBuffer>(handle);
     }
     bool ENGINE_CALL OnDestroyShaderStorageBuffer(Pitaya::Core::SlotMap<Pitaya::Graphic::ShaderStorageBuffer>::Handle handle)
     {
-        return Pitaya::Engine::Context::Instance().GetModule<Pitaya::Graphic::RHIDevice>()->Destroy<Pitaya::Graphic::ShaderStorageBuffer>(handle);
+        return Pitaya::Engine::Context::Instance().GetModule<Pitaya::Graphic::GraphicsDevice>()->Destroy<Pitaya::Graphic::ShaderStorageBuffer>(handle);
     }
 
     bool ENGINE_CALL OnGetVertexArray(Pitaya::Core::SlotMap<Pitaya::Graphic::VertexArray>::Handle handle, Pitaya::Graphic::VertexArray& outItem)
     {
-        return Pitaya::Engine::Context::Instance().GetModule<Pitaya::Graphic::RHIDevice>()->Get<Pitaya::Graphic::VertexArray>(handle, outItem);
+        return Pitaya::Engine::Context::Instance().GetModule<Pitaya::Graphic::GraphicsDevice>()->Get<Pitaya::Graphic::VertexArray>(handle, outItem);
     }
     bool ENGINE_CALL OnGetVertexBuffer(Pitaya::Core::SlotMap<Pitaya::Graphic::VertexBuffer>::Handle handle, Pitaya::Graphic::VertexBuffer& outItem)
     {
-        return Pitaya::Engine::Context::Instance().GetModule<Pitaya::Graphic::RHIDevice>()->Get<Pitaya::Graphic::VertexBuffer>(handle, outItem);
+        return Pitaya::Engine::Context::Instance().GetModule<Pitaya::Graphic::GraphicsDevice>()->Get<Pitaya::Graphic::VertexBuffer>(handle, outItem);
     }
     bool ENGINE_CALL OnGetIndexBuffer(Pitaya::Core::SlotMap<Pitaya::Graphic::IndexBuffer>::Handle handle, Pitaya::Graphic::IndexBuffer& outItem)
     {
-        return Pitaya::Engine::Context::Instance().GetModule<Pitaya::Graphic::RHIDevice>()->Get<Pitaya::Graphic::IndexBuffer>(handle, outItem);
+        return Pitaya::Engine::Context::Instance().GetModule<Pitaya::Graphic::GraphicsDevice>()->Get<Pitaya::Graphic::IndexBuffer>(handle, outItem);
     }
     bool ENGINE_CALL OnGetShader(Pitaya::Core::SlotMap<Pitaya::Graphic::Shader>::Handle handle, Pitaya::Graphic::Shader& outItem)
     {
-        return Pitaya::Engine::Context::Instance().GetModule<Pitaya::Graphic::RHIDevice>()->Get<Pitaya::Graphic::Shader>(handle, outItem);
+        return Pitaya::Engine::Context::Instance().GetModule<Pitaya::Graphic::GraphicsDevice>()->Get<Pitaya::Graphic::Shader>(handle, outItem);
     }
     bool ENGINE_CALL OnGetTexture2D(Pitaya::Core::SlotMap<Pitaya::Graphic::Texture2D>::Handle handle, Pitaya::Graphic::Texture2D& outItem)
     {
-        return Pitaya::Engine::Context::Instance().GetModule<Pitaya::Graphic::RHIDevice>()->Get<Pitaya::Graphic::Texture2D>(handle, outItem);
+        return Pitaya::Engine::Context::Instance().GetModule<Pitaya::Graphic::GraphicsDevice>()->Get<Pitaya::Graphic::Texture2D>(handle, outItem);
     }
     bool ENGINE_CALL OnGetTextureCubemap(Pitaya::Core::SlotMap<Pitaya::Graphic::TextureCubemap>::Handle handle, Pitaya::Graphic::TextureCubemap& outItem)
     {
-        return Pitaya::Engine::Context::Instance().GetModule<Pitaya::Graphic::RHIDevice>()->Get<Pitaya::Graphic::TextureCubemap>(handle, outItem);
+        return Pitaya::Engine::Context::Instance().GetModule<Pitaya::Graphic::GraphicsDevice>()->Get<Pitaya::Graphic::TextureCubemap>(handle, outItem);
     }
     bool ENGINE_CALL OnGetTexture2DArray(Pitaya::Core::SlotMap<Pitaya::Graphic::Texture2DArray>::Handle handle, Pitaya::Graphic::Texture2DArray& outItem)
     {
-        return Pitaya::Engine::Context::Instance().GetModule<Pitaya::Graphic::RHIDevice>()->Get<Pitaya::Graphic::Texture2DArray>(handle, outItem);
+        return Pitaya::Engine::Context::Instance().GetModule<Pitaya::Graphic::GraphicsDevice>()->Get<Pitaya::Graphic::Texture2DArray>(handle, outItem);
     }
     bool ENGINE_CALL OnGetUniformBuffer(Pitaya::Core::SlotMap<Pitaya::Graphic::UniformBuffer>::Handle handle, Pitaya::Graphic::UniformBuffer& outItem)
     {
-        return Pitaya::Engine::Context::Instance().GetModule<Pitaya::Graphic::RHIDevice>()->Get<Pitaya::Graphic::UniformBuffer>(handle, outItem);
+        return Pitaya::Engine::Context::Instance().GetModule<Pitaya::Graphic::GraphicsDevice>()->Get<Pitaya::Graphic::UniformBuffer>(handle, outItem);
     }
     bool ENGINE_CALL OnGetFrameBuffer(Pitaya::Core::SlotMap<Pitaya::Graphic::FrameBuffer>::Handle handle, Pitaya::Graphic::FrameBuffer& outItem)
     {
-        return Pitaya::Engine::Context::Instance().GetModule<Pitaya::Graphic::RHIDevice>()->Get<Pitaya::Graphic::FrameBuffer>(handle, outItem);
+        return Pitaya::Engine::Context::Instance().GetModule<Pitaya::Graphic::GraphicsDevice>()->Get<Pitaya::Graphic::FrameBuffer>(handle, outItem);
     }
     bool ENGINE_CALL OnGetShaderStorageBuffer(Pitaya::Core::SlotMap<Pitaya::Graphic::ShaderStorageBuffer>::Handle handle, Pitaya::Graphic::ShaderStorageBuffer& outItem)
     {
-        return Pitaya::Engine::Context::Instance().GetModule<Pitaya::Graphic::RHIDevice>()->Get<Pitaya::Graphic::ShaderStorageBuffer>(handle, outItem);
+        return Pitaya::Engine::Context::Instance().GetModule<Pitaya::Graphic::GraphicsDevice>()->Get<Pitaya::Graphic::ShaderStorageBuffer>(handle, outItem);
     }
 #pragma endregion
 
 
 #pragma region GameWorld
-    Pitaya::Runtime::GameScene* ENGINE_CALL OnGetActiveScene() noexcept
+    bool ENGINE_CALL OnSaveScene(const std::filesystem::path& path)
     {
-        return Pitaya::Engine::Context::Instance().GetModule<Pitaya::Runtime::GameWorld>()->GetActiveScene();
+        return Pitaya::Engine::Context::Instance().GetModule<Pitaya::Runtime::GameWorld>()->SaveScene(path);
+    }
+    bool ENGINE_CALL OnLoadScene(const std::filesystem::path& path)
+    {
+        return Pitaya::Engine::Context::Instance().GetModule<Pitaya::Runtime::GameWorld>()->LoadScene(path);
     }
     std::pair<Pitaya::Runtime::GameScene*, uint32_t> ENGINE_CALL OnGetActiveSceneAndVersion() noexcept
     {
@@ -401,12 +492,6 @@ namespace
 #pragma endregion
 
 
-#pragma region Render
-    bool ENGINE_CALL OnBakeIBL(const Pitaya::Render::IBLBakeInput& input)
-    {
-        return Pitaya::Engine::Context::Instance().GetModule<Pitaya::Render::Renderer>()->Bake(input);
-    }
-#pragma endregion
 }
 
 int Pitaya::Engine::Engine::Execute(int argc, char** argv)
@@ -441,6 +526,30 @@ bool Pitaya::Engine::Engine::Initialize()
     // inject functables
     do
     {
+#pragma region IO
+        this->funcTables.FileSystem.OnGetFileChanges = OnGetFileChanges;
+        this->funcTables.FileSystem.OnGetRoot = OnGetRoot;
+        this->funcTables.FileSystem.OnGetNativePath = OnGetNativePath;
+        this->funcTables.FileSystem.OnResolvePath = OnResolvePath;
+        this->funcTables.FileSystem.OnTransformToVirtualPath = OnTransformToVirtualPath;
+        this->funcTables.FileSystem.OnExists = OnExists;
+        this->funcTables.FileSystem.OnIsFile = OnIsFile;
+        this->funcTables.FileSystem.OnIsDirectory = OnIsDirectory;
+        this->funcTables.FileSystem.OnGetFileSize = OnGetFileSize;
+        this->funcTables.FileSystem.OnGetLastWriteTime = OnGetLastWriteTime;
+        this->funcTables.FileSystem.OnCreateDirectories = OnCreateDirectories;
+        this->funcTables.FileSystem.OnCopyFileTo = OnCopyFileTo;
+        this->funcTables.FileSystem.OnMoveFileTo = OnMoveFileTo;
+        this->funcTables.FileSystem.OnRemoveFile = OnRemoveFile;
+        this->funcTables.FileSystem.OnEnumerateDirectory = OnEnumerateDirectory;
+        this->funcTables.FileSystem.OnOpenRead = OnOpenRead;
+        this->funcTables.FileSystem.OnOpenWrite = OnOpenWrite;
+        this->funcTables.FileSystem.OnReadBinary = OnReadBinary;
+        this->funcTables.FileSystem.OnReadText = OnReadText;
+        this->funcTables.FileSystem.OnReadEASTLText = OnReadEASTLText;
+        this->funcTables.FileSystem.OnWriteBinary = OnWriteBinary;
+#pragma endregion
+
 #pragma region Asset
 		// inject asset functables
         this->funcTables.AssetHub.OnLoadTexture = OnLoadTexture;
@@ -451,10 +560,9 @@ bool Pitaya::Engine::Engine::Initialize()
         this->funcTables.AssetHub.OnLoadSkyBox = OnLoadSkyBox;
         this->funcTables.AssetHub.OnGetAssetPathByGUID = OnGetAssetPathByGUID;
         this->funcTables.AssetHub.OnGetAssetGUIDByPath = OnGetAssetGUIDByPath;
-        this->funcTables.AssetHub.OnTransformToVirtualPath = OnTransformToVirtualPath;
-        this->funcTables.AssetHub.OnRegisterExternalFile = OnRegisterExternalFile;
-        this->funcTables.AssetHub.OnSyncAssetToGPU = OnSyncAssetToGPU;
-        this->funcTables.AssetHub.OnIsUploadedToGPU = OnIsUploadedToGPU;
+        this->funcTables.AssetHub.OnRegisterAssetFile = OnRegisterAssetFile;
+        this->funcTables.AssetHub.OnReloadAsset = OnReloadAsset;
+        this->funcTables.AssetHub.OnTrackRequest = OnTrackRequest;
 #pragma endregion
 
 
@@ -530,58 +638,55 @@ bool Pitaya::Engine::Engine::Initialize()
 
 #pragma region Graphic
 		// inject gpu functables
-        this->funcTables.RHIDevice.OnDestroyAllGPUResource = OnDestroyAllGPUResource;
+        this->funcTables.GraphicsDevice.OnDestroyAllGPUResource = OnDestroyAllGPUResource;
 
-        this->funcTables.RHIDevice.OnLinkVertexArray = OnLinkVertexArray;
+        this->funcTables.GraphicsDevice.OnLinkVertexArray = OnLinkVertexArray;
 
-        this->funcTables.RHIDevice.OnCreateVertexArray = OnCreateVertexArray;
-        this->funcTables.RHIDevice.OnCreateVertexBuffer = OnCreateVertexBuffer;
-        this->funcTables.RHIDevice.OnCreateIndexBuffer = OnCreateIndexBuffer;
-        this->funcTables.RHIDevice.OnCreateShaderVF = OnCreateShaderVF;
-        this->funcTables.RHIDevice.OnCreateShaderVFG = OnCreateShaderVFG;
-        this->funcTables.RHIDevice.OnCreateTexture2D = OnCreateTexture2D;
-        this->funcTables.RHIDevice.OnCreateTextureCubemap = OnCreateTextureCubemap;
-        this->funcTables.RHIDevice.OnCreateEmptyTextureCubemap = OnCreateEmptyTextureCubemap;
-        this->funcTables.RHIDevice.OnCreateTexture2DArray = OnCreateTexture2DArray;
-        this->funcTables.RHIDevice.OnCreateUniformBuffer = OnCreateUniformBuffer;
-        this->funcTables.RHIDevice.OnCreateFrameBuffer = OnCreateFrameBuffer;
-        this->funcTables.RHIDevice.OnCreateEmptyFrameBuffer = OnCreateEmptyFrameBuffer;
-        this->funcTables.RHIDevice.OnCreateShaderStorageBuffer = OnCreateShaderStorageBuffer;
+        this->funcTables.GraphicsDevice.OnCreateVertexArray = OnCreateVertexArray;
+        this->funcTables.GraphicsDevice.OnCreateVertexBuffer = OnCreateVertexBuffer;
+        this->funcTables.GraphicsDevice.OnCreateIndexBuffer = OnCreateIndexBuffer;
+        this->funcTables.GraphicsDevice.OnCreateShaderVF = OnCreateShaderVF;
+        this->funcTables.GraphicsDevice.OnCreateShaderVFG = OnCreateShaderVFG;
+        this->funcTables.GraphicsDevice.OnCreateTexture2D = OnCreateTexture2D;
+        this->funcTables.GraphicsDevice.OnCreateTextureCubemap = OnCreateTextureCubemap;
+        this->funcTables.GraphicsDevice.OnCreateEmptyTextureCubemap = OnCreateEmptyTextureCubemap;
+        this->funcTables.GraphicsDevice.OnCreateTexture2DArray = OnCreateTexture2DArray;
+        this->funcTables.GraphicsDevice.OnCreateUniformBuffer = OnCreateUniformBuffer;
+        this->funcTables.GraphicsDevice.OnCreateFrameBuffer = OnCreateFrameBuffer;
+        this->funcTables.GraphicsDevice.OnCreateEmptyFrameBuffer = OnCreateEmptyFrameBuffer;
+        this->funcTables.GraphicsDevice.OnCreateShaderStorageBuffer = OnCreateShaderStorageBuffer;
 
-        this->funcTables.RHIDevice.OnDestroyVertexArray = OnDestroyVertexArray;
-        this->funcTables.RHIDevice.OnDestroyVertexBuffer = OnDestroyVertexBuffer;
-        this->funcTables.RHIDevice.OnDestroyIndexBuffer = OnDestroyIndexBuffer;
-        this->funcTables.RHIDevice.OnDestroyShader = OnDestroyShader;
-        this->funcTables.RHIDevice.OnDestroyTexture2D = OnDestroyTexture2D;
-        this->funcTables.RHIDevice.OnDestroyTextureCubemap = OnDestroyTextureCubemap;
-        this->funcTables.RHIDevice.OnDestroyTexture2DArray = OnDestroyTexture2DArray;
-        this->funcTables.RHIDevice.OnDestroyUniformBuffer = OnDestroyUniformBuffer;
-        this->funcTables.RHIDevice.OnDestroyFrameBuffer = OnDestroyFrameBuffer;
-        this->funcTables.RHIDevice.OnDestroyShaderStorageBuffer = OnDestroyShaderStorageBuffer;
+        this->funcTables.GraphicsDevice.OnDestroyVertexArray = OnDestroyVertexArray;
+        this->funcTables.GraphicsDevice.OnDestroyVertexBuffer = OnDestroyVertexBuffer;
+        this->funcTables.GraphicsDevice.OnDestroyIndexBuffer = OnDestroyIndexBuffer;
+        this->funcTables.GraphicsDevice.OnDestroyShader = OnDestroyShader;
+        this->funcTables.GraphicsDevice.OnDestroyTexture2D = OnDestroyTexture2D;
+        this->funcTables.GraphicsDevice.OnDestroyTextureCubemap = OnDestroyTextureCubemap;
+        this->funcTables.GraphicsDevice.OnDestroyTexture2DArray = OnDestroyTexture2DArray;
+        this->funcTables.GraphicsDevice.OnDestroyUniformBuffer = OnDestroyUniformBuffer;
+        this->funcTables.GraphicsDevice.OnDestroyFrameBuffer = OnDestroyFrameBuffer;
+        this->funcTables.GraphicsDevice.OnDestroyShaderStorageBuffer = OnDestroyShaderStorageBuffer;
 
-        this->funcTables.RHIDevice.OnGetVertexArray = OnGetVertexArray;
-        this->funcTables.RHIDevice.OnGetVertexBuffer = OnGetVertexBuffer;
-        this->funcTables.RHIDevice.OnGetIndexBuffer = OnGetIndexBuffer;
-        this->funcTables.RHIDevice.OnGetShader = OnGetShader;
-        this->funcTables.RHIDevice.OnGetTexture2D = OnGetTexture2D;
-        this->funcTables.RHIDevice.OnGetTextureCubemap = OnGetTextureCubemap;
-        this->funcTables.RHIDevice.OnGetTexture2DArray = OnGetTexture2DArray;
-        this->funcTables.RHIDevice.OnGetUniformBuffer = OnGetUniformBuffer;
-        this->funcTables.RHIDevice.OnGetFrameBuffer = OnGetFrameBuffer;
-        this->funcTables.RHIDevice.OnGetShaderStorageBuffer = OnGetShaderStorageBuffer;
+        this->funcTables.GraphicsDevice.OnGetVertexArray = OnGetVertexArray;
+        this->funcTables.GraphicsDevice.OnGetVertexBuffer = OnGetVertexBuffer;
+        this->funcTables.GraphicsDevice.OnGetIndexBuffer = OnGetIndexBuffer;
+        this->funcTables.GraphicsDevice.OnGetShader = OnGetShader;
+        this->funcTables.GraphicsDevice.OnGetTexture2D = OnGetTexture2D;
+        this->funcTables.GraphicsDevice.OnGetTextureCubemap = OnGetTextureCubemap;
+        this->funcTables.GraphicsDevice.OnGetTexture2DArray = OnGetTexture2DArray;
+        this->funcTables.GraphicsDevice.OnGetUniformBuffer = OnGetUniformBuffer;
+        this->funcTables.GraphicsDevice.OnGetFrameBuffer = OnGetFrameBuffer;
+        this->funcTables.GraphicsDevice.OnGetShaderStorageBuffer = OnGetShaderStorageBuffer;
 #pragma endregion
 
 
 #pragma region GameWorld
 		// inject game world functable
-        this->funcTables.GameWorld.OnGetActiveScene = OnGetActiveScene;
+        this->funcTables.GameWorld.OnSaveScene = OnSaveScene;
+        this->funcTables.GameWorld.OnLoadScene = OnLoadScene;
         this->funcTables.GameWorld.OnGetActiveSceneAndVersion = OnGetActiveSceneAndVersion;
 #pragma endregion
 
-#pragma region Render
-		// inject render functables
-        this->funcTables.Renderer.OnBakeIBL = OnBakeIBL;
-#pragma endregion
     } while (false);
 
     // verify functables
@@ -593,14 +698,15 @@ bool Pitaya::Engine::Engine::Initialize()
     // create modules
     do
     {
-        if (!this->modules.Chronometer.Create()) { throw std::runtime_error("Engine [Module] [Chronometer] reate Fail!"); }
+        if (!this->modules.Chronometer.Create()) { throw std::runtime_error("Engine [Module] [Chronometer] Create Fail!"); }
         if (!this->modules.TaskScheduler.Create()) { throw std::runtime_error("Engine [Module] [TaskScheduler] Create Fail!"); }
         if (!this->modules.ThreadTracker.Create()) { throw std::runtime_error("Engine [Module] [ThreadTracker] Create Fail!"); }
         if (!this->modules.EventDispatcher.Create()) { throw std::runtime_error("Engine [Module] [EventDispatcher] Create Fail!"); }
         if (!this->modules.Logger.Create()) { throw std::runtime_error("Engine [Module] [Logger] Create Fail!"); }
-        if (!this->modules.RHIDevice.Create()) { throw std::runtime_error("Engine [Module] [RHIDevice] Create Fail!"); }
+        if (!this->modules.GraphicsDevice.Create()) { throw std::runtime_error("Engine [Module] [GraphicsDevice] Create Fail!"); }
         if (!this->modules.InputMonitor.Create()) { throw std::runtime_error("Engine [Module] [InputMonitor] Create Fail!"); }
         if (!this->modules.AssetHub.Create()) { throw std::runtime_error("Engine [Module] [AssetHub] Create Fail!"); }
+        if (!this->modules.FileSystem.Create()) { throw std::runtime_error("Engine [Module] [FileSystem] Create Fail!"); }
         if (!this->modules.RenderPipeline.Create()) { throw std::runtime_error("Engine [Module] [RenderPipeline] Create Fail!"); }
         if (!this->modules.Configurator.Create()) { throw std::runtime_error("Engine [Module] [Configurator] Create Fail!"); }
         if (!this->modules.Renderer.Create()) { throw std::runtime_error("Engine [Module] [Renderer] Create Fail!"); }
@@ -624,20 +730,39 @@ bool Pitaya::Engine::Engine::Initialize()
         if (!this->modules.InputMonitor.Initialize()) { throw std::runtime_error("Engine [InputMonitor] Module Initialize Fail!"); }
         if (!this->modules.ThreadTracker.Initialize()) { throw std::runtime_error("Engine [ThreadTracker] Module Initialize Fail!"); }
         if (!this->modules.Logger.Initialize()) { throw std::runtime_error("Engine [Logger] Module Initialize Fail!"); }
+        if (!this->modules.FileSystem.Initialize(Pitaya::Core::GetExecutableDirectory(), Pitaya::Core::GetWorkspace())) { throw std::runtime_error("Engine [FileSystem] Module Initialize Fail!"); }
         if (!this->modules.TaskScheduler.Initialize()) { throw std::runtime_error("Engine [TaskScheduler] Module Initialize Fail!"); }
         if (!this->modules.AssetHub.Initialize()) { throw std::runtime_error("Engine [AssetHub] Module Initialize Fail!"); }
         if (!this->modules.GameWorld.Initialize()) { throw std::runtime_error("Engine [GameWorld] Module Initialize Fail!"); }
-        if (!this->modules.RHIDevice.Initialize()) { throw std::runtime_error("Engine [RHIDevice] Module Initialize Fail!"); }
+        if (!this->modules.GraphicsDevice.Initialize()) { throw std::runtime_error("Engine [GraphicsDevice] Module Initialize Fail!"); }
         if (!this->modules.Window.Initialize(this->modules.Configurator->GetWindowWidth(), this->modules.Configurator->GetWindowHeight(), this->modules.Configurator->GetWindowName().data())) { throw std::runtime_error("Engine [Window] Module Initialize Fail!"); }
-        if (!this->modules.RenderPipeline.Initialize()) { throw std::runtime_error("[RenderPipeline] Module Initialize Fail!"); }
-        if (!this->modules.Renderer.Initialize(this->modules.Window->GetNativeWindow())) { throw std::runtime_error("[Renderer] Module Initialize Fail!"); }
+        if (!this->modules.RenderPipeline.Initialize()) { throw std::runtime_error("Engine [RenderPipeline] Module Initialize Fail!"); }
+        if (!this->modules.Renderer.Initialize()) { throw std::runtime_error("Engine [Renderer] Module Initialize Fail!"); }
         if (!this->modules.PhysicsSimulator.Initialize()) { throw std::runtime_error("Engine [PhysicsSimulator] Module Initialize Fail!"); }
         if (!this->modules.Chronometer.Initialize()) { throw std::runtime_error("Engine [Chronometer] Module Initialize Fail!"); }
         if (!this->modules.VirtualMachine.Initialize()) { throw std::runtime_error("Engine [VirtualMachine] Module Initialize Fail!"); }
     } while (false);
 
-    if (INVOKE_SHOULDRUNGAMEPLAY_HOOK)
-        this->modules.VirtualMachine->HandleGameplayRequest(Pitaya::Core::PassKey<Pitaya::Engine::Engine>(), Pitaya::Engine::GameplayRequest::Play);
+    // startup modules
+    do
+    {
+        if (!this->modules.ThreadTracker.Startup()) { throw std::runtime_error("Engine [ThreadTracker] Module Startup Fail!"); }
+        if (!this->modules.Logger.Startup()) { throw std::runtime_error("Engine [Logger] Module Startup Fail!"); }
+        if (!this->modules.EventDispatcher.Startup()) { throw std::runtime_error("Engine [EventDispatcher] Module Startup Fail!"); }
+        if (!this->modules.Configurator.Startup()) { throw std::runtime_error("Engine [Configurator] Module Startup Fail!"); }
+        if (!this->modules.InputMonitor.Startup()) { throw std::runtime_error("Engine [InputMonitor] Module Startup Fail!"); }
+        if (!this->modules.FileSystem.Startup()) { throw std::runtime_error("Engine [FileSystem] Module Startup Fail!"); }
+        if (!this->modules.TaskScheduler.Startup()) { throw std::runtime_error("Engine [TaskScheduler] Module Startup Fail!"); }
+        if (!this->modules.AssetHub.Startup()) { throw std::runtime_error("Engine [AssetHub] Module Startup Fail!"); }
+        if (!this->modules.GameWorld.Startup()) { throw std::runtime_error("Engine [GameWorld] Module Startup Fail!"); }
+        if (!this->modules.GraphicsDevice.Startup()) { throw std::runtime_error("Engine [GraphicsDevice] Module Startup Fail!"); }
+        if (!this->modules.Window.Startup()) { throw std::runtime_error("Engine [Window] Module Startup Fail!"); }
+        if (!this->modules.RenderPipeline.Startup()) { throw std::runtime_error("Engine [RenderPipeline] Module Startup Fail!"); }
+        if (!this->modules.Renderer.Startup(this->modules.Window->GetNativeWindow())) { throw std::runtime_error("Engine [Renderer] Module Startup Fail!"); }
+        if (!this->modules.PhysicsSimulator.Startup()) { throw std::runtime_error("Engine [PhysicsSimulator] Module Startup Fail!"); }
+        if (!this->modules.Chronometer.Startup()) { throw std::runtime_error("Engine [Chronometer] Module Startup Fail!"); }
+        if (!this->modules.VirtualMachine.Startup()) { throw std::runtime_error("Engine [VirtualMachine] Module Startup Fail!"); }
+    } while (false);
 
     return true;
 }
@@ -654,6 +779,10 @@ void Pitaya::Engine::Engine::BeginFrame()
     this->modules.Chronometer->Tick(Pitaya::Core::PassKey<Pitaya::Engine::Engine>());
     this->modules.Window->PollEvents(Pitaya::Core::PassKey<Pitaya::Engine::Engine>());
     this->modules.InputMonitor->UpdateSnapshots(Pitaya::Core::PassKey<Pitaya::Engine::Engine>());
+    this->modules.FileSystem->Synchronize(Pitaya::Core::PassKey<Pitaya::Engine::Engine>()); // publish file changes before updating assets
+    this->modules.AssetHub->ProcessFileChanges(Pitaya::Core::PassKey<Pitaya::Engine::Engine>(), this->modules.FileSystem->GetFileChanges());
+    this->modules.Renderer->TakeResourceResults(Pitaya::Core::PassKey<Pitaya::Engine::Engine>(), this->modules.AssetHub->AccessResourceResults(Pitaya::Core::PassKey<Pitaya::Engine::Engine>()));
+    this->modules.AssetHub->Synchronize(Pitaya::Core::PassKey<Pitaya::Engine::Engine>());
 
     // handle gameplay request
     const auto request = INVOKE_TAKEGAMEPLAYREQUEST_HOOK;
@@ -667,11 +796,9 @@ void Pitaya::Engine::Engine::BeginFrame()
 
     if (INVOKE_SHOULDRUNGAMEPLAY_HOOK)
     {
-        this->modules.VirtualMachine->Synchronize(
-            Pitaya::Core::PassKey<Pitaya::Engine::Engine>());
+        this->modules.VirtualMachine->Synchronize(Pitaya::Core::PassKey<Pitaya::Engine::Engine>());
 
-        this->modules.VirtualMachine->InvokeFrameCallback(
-            Pitaya::Core::PassKey<Pitaya::Engine::Engine>(),
+        this->modules.VirtualMachine->InvokeFrameCallback(Pitaya::Core::PassKey<Pitaya::Engine::Engine>(),
             Pitaya::Runtime::VirtualMachine::ScriptCallback::BeginFrame);
     }
 }
@@ -681,11 +808,12 @@ void Pitaya::Engine::Engine::FixedUpdate()
     if (shouldRunGameplay)
         INVOKE_PREFIXEDUPDATE_HOOK
 
-    if (auto* scene = this->modules.GameWorld->GetActiveScene())
+    if (const auto [scene, version] = this->modules.GameWorld->GetActiveSceneAndVersion(); scene)
     {
+        const uint64_t sceneKey = static_cast<uint64_t>(version) << 32;
         auto& ecs = scene->GetECS();
         // root transforms are already in physics world space.
-        const auto submitBody = [this, shouldRunGameplay](entt::entity entity, const Pitaya::Runtime::Transform& transform,
+        const auto submitBody = [this, shouldRunGameplay, sceneKey](entt::entity entity, const Pitaya::Runtime::Transform& transform,
             const Pitaya::Runtime::RigidBody* rigidBody, const Pitaya::Runtime::BoxCollider* collider)
         {
             Pitaya::Physics::BodyDescription description;
@@ -715,7 +843,7 @@ void Pitaya::Engine::Engine::FixedUpdate()
                 description.InitialLinearVelocity = rigidBody->GetInitialLinearVelocity();
                 description.InitialAngularVelocity = rigidBody->GetInitialAngularVelocity();
             }
-            this->modules.PhysicsSimulator->SubmitBody(Pitaya::Core::PassKey<Pitaya::Engine::Engine>(), entt::to_integral(entity), description, shouldRunGameplay);
+            this->modules.PhysicsSimulator->SubmitBody(Pitaya::Core::PassKey<Pitaya::Engine::Engine>(), sceneKey | entt::to_integral(entity), description, shouldRunGameplay);
         };
 
         for (auto [entity, transform, rigidBody] : ecs.GetView<Pitaya::Runtime::Transform, Pitaya::Runtime::RigidBody>(
@@ -757,20 +885,24 @@ void Pitaya::Engine::Engine::LateUpdate()
     INVOKE_PRELATEUPDATE_HOOK
 
 	// apply physics poses before GameWorld rebuilds hierarchy transforms.
-    if (auto* scene = this->modules.GameWorld->GetActiveScene())
+    if (const auto [scene, version] = this->modules.GameWorld->GetActiveSceneAndVersion(); scene)
     {
+        const uint64_t sceneKey = static_cast<uint64_t>(version) << 32;
         auto& ecs = scene->GetECS();
         const auto poses = this->modules.PhysicsSimulator->ReadBodyTransforms(Pitaya::Core::PassKey<Pitaya::Engine::Engine>());
         auto view = ecs.GetView<Pitaya::Runtime::Transform>(entt::exclude<Pitaya::Runtime::Disabled, Pitaya::Runtime::Parent>);
         for (auto [entity, rigidBody] : ecs.GetView<Pitaya::Runtime::RigidBody>().each())
         {
             rigidBody.SetNativeBodyHandle(view.contains(entity)
-                ? this->modules.PhysicsSimulator->GetBodyHandle(Pitaya::Core::PassKey<Pitaya::Engine::Engine>(), entt::to_integral(entity))
-                : Pitaya::Core::SlotMap<Pitaya::Physics::PhysicsBody>::Handle());
+                ? this->modules.PhysicsSimulator->GetBodyHandle(Pitaya::Core::PassKey<Pitaya::Engine::Engine>(), sceneKey | entt::to_integral(entity))
+                : Pitaya::Core::SlotMap<Pitaya::Physics::PhysicsBody>::Handle::Invalid);
         }
         for (const auto& pose : poses)
         {
-            const auto entity = static_cast<entt::entity>(pose.Key);
+            if ((pose.Key >> 32) != version)
+                continue;
+
+            const auto entity = static_cast<entt::entity>(static_cast<uint32_t>(pose.Key));
             if (!view.contains(entity))
                 continue;
 
@@ -798,7 +930,7 @@ void Pitaya::Engine::Engine::Render()
     this->modules.RenderPipeline->NewPipeline(Pitaya::Core::PassKey<Pitaya::Engine::Engine>());
 
 	// get active scene and submit scene data to render pipeline
-    if (auto* scene = this->modules.GameWorld->GetActiveScene())
+    if (const auto [scene, version] = this->modules.GameWorld->GetActiveSceneAndVersion(); scene)
     {
         auto& ecs = scene->GetECS();
         const auto& info = scene->GetInfo();
@@ -824,12 +956,14 @@ void Pitaya::Engine::Engine::Render()
             if (mesh.IsReady() && nativeMesh && !nativeMesh->SubMeshs.empty())
             {
                 auto* materialOverride = ecs.GetComponent<Pitaya::Runtime::MaterialOverride>(entity);   // try to get material override component
-                const auto& materials = materialOverride ? materialOverride->GetOverrideMaterials() : meshrenderer.GetMaterials();	// if there is a material override component, use the override materials list first, otherwise use the MeshRenderer's own materials list
+                const auto* overrides = materialOverride ? &materialOverride->GetOverrideMaterials() : nullptr;
+                const auto& materials = meshrenderer.GetMaterials();
                 for (uint32_t i = 0; i < nativeMesh->SubMeshs.size(); ++i)
                 {
                     uint32_t matIndex = nativeMesh->SubMeshs[i].MaterialIndex;
-                    Pitaya::Asset::Material* nativeMaterial = (matIndex < materials.size() && materials[matIndex].IsReady()) ? 
-                        materials[matIndex].GetNativeAssetData() : nullptr;
+                    auto* nativeMaterial = overrides && matIndex < overrides->size() ? (*overrides)[matIndex].Get() : nullptr;
+                    if (!nativeMaterial && matIndex < materials.size())
+                        nativeMaterial = materials[matIndex].Get();
 
                     this->modules.RenderPipeline->AddRenderItem(
                         Pitaya::Core::PassKey<Pitaya::Engine::Engine>(),
@@ -846,7 +980,7 @@ void Pitaya::Engine::Engine::Render()
             }
         }
         
-		// if editor mode, submit editor camera pass
+		// Submit scene cameras when the game viewport is visible or no editor is attached.
         if (INVOKE_SHOULDSUBMITSCENECAMERAPASS_HOOK)
         {
             // submit pass
@@ -884,6 +1018,7 @@ void Pitaya::Engine::Engine::EndFrame()
             Pitaya::Runtime::VirtualMachine::ScriptCallback::EndFrame);
 
     this->modules.GameWorld->FlushDestroyQueue(Pitaya::Core::PassKey<Pitaya::Engine::Engine>());
+    this->modules.Renderer->SubmitResources(Pitaya::Core::PassKey<Pitaya::Engine::Engine>(), this->modules.AssetHub->AccessResourceCommands(Pitaya::Core::PassKey<Pitaya::Engine::Engine>()), this->modules.AssetHub->AccessRetiredMaterials(Pitaya::Core::PassKey<Pitaya::Engine::Engine>()));
     this->modules.TaskScheduler->TuneThreadPool(Pitaya::Core::PassKey<Pitaya::Engine::Engine>());
 }
 void Pitaya::Engine::Engine::FrameSync()
@@ -893,6 +1028,27 @@ void Pitaya::Engine::Engine::FrameSync()
 }
 void Pitaya::Engine::Engine::Release()
 {
+    // shutdown modules
+    do
+    {
+        this->modules.FileSystem.Shutdown();
+        this->modules.AssetHub.Shutdown();
+        this->modules.VirtualMachine.Shutdown();
+        this->modules.GameWorld.Shutdown();
+        this->modules.TaskScheduler.Shutdown();
+        this->modules.PhysicsSimulator.Shutdown();
+        this->modules.RenderPipeline.Shutdown();
+        this->modules.Renderer.Shutdown();
+        this->modules.GraphicsDevice.Shutdown();
+        this->modules.InputMonitor.Shutdown();
+        this->modules.Configurator.Shutdown();
+        this->modules.Window.Shutdown();
+        this->modules.EventDispatcher.Shutdown();
+        this->modules.Chronometer.Shutdown();
+        this->modules.ThreadTracker.Shutdown();
+        this->modules.Logger.Shutdown();
+    } while (false);
+
     // release modules
     do
     {
@@ -903,10 +1059,11 @@ void Pitaya::Engine::Engine::Release()
         this->modules.GameWorld.Release();
         this->modules.TaskScheduler.Release();
         this->modules.PhysicsSimulator.Release();
-        this->modules.RHIDevice.Release();
         this->modules.RenderPipeline.Release();
         this->modules.Renderer.Release();
+        this->modules.GraphicsDevice.Release();
         this->modules.AssetHub.Release();
+        this->modules.FileSystem.Release();
         this->modules.Window.Release();
         this->modules.EventDispatcher.Release();
         this->modules.ThreadTracker.Release();
@@ -924,9 +1081,10 @@ void Pitaya::Engine::Engine::Release()
         this->modules.TaskScheduler.Destroy();
         this->modules.RenderPipeline.Destroy();
         this->modules.Renderer.Destroy();
-        this->modules.RHIDevice.Destroy();
+        this->modules.GraphicsDevice.Destroy();
         this->modules.Configurator.Destroy();
         this->modules.AssetHub.Destroy();
+        this->modules.FileSystem.Destroy();
         this->modules.Window.Destroy();
         this->modules.EventDispatcher.Destroy();
         this->modules.ThreadTracker.Destroy();

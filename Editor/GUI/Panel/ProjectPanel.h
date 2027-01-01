@@ -1,11 +1,14 @@
 #pragma once
 
 #include<Editor/GUI/Panel/Panel.h>
+#include<Editor/GUI/Utils/AssetDragDrop.h>
+#include<IO/Common/FileType.h>
 
 #include<eastl/string.h>
 #include<eastl/string_view.h>
 #include<eastl/vector.h>
 #include<filesystem>
+#include<span>
 #include<string>
 #include<unordered_map>
 
@@ -21,6 +24,7 @@ namespace Pitaya::Editor
             std::string name;
             bool isDirectory = false;
             bool isScript = false;
+            AssetDragDrop::Kind kind = AssetDragDrop::Kind::None;
         };
         struct DirectoryCache
         {
@@ -40,6 +44,9 @@ namespace Pitaya::Editor
         ProjectPanel(ProjectPanel&&) = delete;
         ProjectPanel& operator=(ProjectPanel&&) = delete;
 
+    public:
+        void ProcessFileChanges(std::span<const Pitaya::IO::FileChange> changes);
+
     private:
         void OnImGuiRender() override;
         void SetDirectory(const std::filesystem::path& directory);
@@ -48,12 +55,14 @@ namespace Pitaya::Editor
         const eastl::vector<FileNode>& GetCachedDirectoryNodes(const std::filesystem::path& directory);
 
     private:
-        bool DrawScriptMenu();
+        bool DrawProjectMenu();
+        void Reimport();
         void DrawCreateScriptDialog(bool create);
         const char* CreateScript();
 
     private:
         FileNode assetRoot;
+        AssetDragDrop::Kind selectedKind = AssetDragDrop::Kind::None;
         std::filesystem::path workspace;
         std::filesystem::path currentDirectory;
         std::filesystem::path selectedPath;

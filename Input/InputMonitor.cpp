@@ -1,7 +1,7 @@
 #include<Input/InputMonitor.h>
 #include<Event/Common/FuncTable.h>
 
-bool Pitaya::Input::InputMonitor::Initialize()
+bool Pitaya::Input::InputMonitor::Startup()
 {
 	keyToken = Pitaya::Event::Subscribe(
 		Pitaya::Event::EventType::Key, 
@@ -13,7 +13,7 @@ bool Pitaya::Input::InputMonitor::Initialize()
 
 	return true;
 }
-void Pitaya::Input::InputMonitor::Release()
+void Pitaya::Input::InputMonitor::Shutdown()
 {
 	Pitaya::Event::UnSubscribe(keyToken);
 	Pitaya::Event::UnSubscribe(mouseButtonToken);

@@ -59,6 +59,14 @@ namespace Pitaya::Physics
             {
                 physicsSimulator->Release();
             }
+            static bool Startup(PhysicsSimulator* physicsSimulator)
+            {
+                return physicsSimulator->Startup();
+            }
+            static void Shutdown(PhysicsSimulator* physicsSimulator)
+            {
+                physicsSimulator->Shutdown();
+            }
         };
         struct Callback
         {
@@ -68,11 +76,7 @@ namespace Pitaya::Physics
             {
 
             }
-            static void OnInitializeCompleted(PhysicsSimulator*) noexcept
-            {
-
-            }
-            static void OnReleaseCompleted(PhysicsSimulator*) noexcept
+            static void OnCreateFailed(PhysicsSimulator*) noexcept
             {
 
             }
@@ -80,7 +84,11 @@ namespace Pitaya::Physics
             {
 
             }
-            static void OnCreateFailed(PhysicsSimulator*) noexcept
+            static void OnDestroyFailed() noexcept
+            {
+
+            }
+            static void OnInitializeCompleted(PhysicsSimulator*) noexcept
             {
 
             }
@@ -88,11 +96,27 @@ namespace Pitaya::Physics
             {
 
             }
+            static void OnReleaseCompleted(PhysicsSimulator*) noexcept
+            {
+
+            }
             static void OnReleaseFailed(PhysicsSimulator*) noexcept
             {
 
             }
-            static void OnDestroyFailed() noexcept
+            static void OnStartupCompleted(PhysicsSimulator*) noexcept
+            {
+
+            }
+            static void OnStartupFailed(PhysicsSimulator* physicsSimulator) noexcept
+            {
+                physicsSimulator->Shutdown();
+            }
+            static void OnShutdownCompleted(PhysicsSimulator*) noexcept
+            {
+
+            }
+            static void OnShutdownFailed(PhysicsSimulator*) noexcept
             {
 
             }
@@ -551,13 +575,27 @@ namespace Pitaya::Physics
             physicsPacket.Reserve();
             bodyRegistry.Reserve(InitialBodyCapacity);
             snapshotBuffer.Reserve(InitialBodyCapacity);
-
+            return true;
+        }
+        inline void Release()
+        {
+			// clear the physics buffer state
+            std::scoped_lock readLock(snapshotReadMutex);
+            physicsPacket.Clear();
+            snapshotBuffer.Clear();
+            bodyRegistry.Clear();
+            stepInProgress = false;
+            wasSimulating = false;
+            accumulator = 0.0f;
+        }
+        inline bool Startup()
+        {
 			// set up the physics thread flag
             isRunning = true;
 
-			// register the physics thread with the thread tracker, which will start the thread and call PhysicsThread()
+			// Register PhysicsThreadEntry to start the physics thread.
             physicsThread = Pitaya::Thread::RegisterThread(Pitaya::Thread::ThreadType::Physics, "Physics",
-                &Pitaya::Physics::PhysicsSimulator::BootstrapPhysicsThread, this, nullptr);
+                &Pitaya::Physics::PhysicsSimulator::PhysicsThreadEntry, this, nullptr);
 
 			// if the registration failed, throw an exception
             if (physicsThread == Pitaya::Core::Thread::Identifier::Invalid)
@@ -565,7 +603,7 @@ namespace Pitaya::Physics
 
             return true;
         }
-        inline void Release()
+        inline void Shutdown()
         {
 			// signal the physics thread to exit and wait for it to finish
             {
@@ -581,15 +619,6 @@ namespace Pitaya::Physics
                 Pitaya::Thread::JoinThread(physicsThread);
                 physicsThread = Pitaya::Core::Thread::Identifier::Invalid;
             }
-
-			// clear the physics buffer state
-            std::scoped_lock readLock(snapshotReadMutex);
-            physicsPacket.Clear();
-            snapshotBuffer.Clear();
-            bodyRegistry.Clear();
-            stepInProgress = false;
-            wasSimulating = false;
-            accumulator = 0.0f;
         }
 
     public:
@@ -766,7 +795,7 @@ namespace Pitaya::Physics
         }
 
     private:
-        inline static void BootstrapPhysicsThread(void* physicsSimulator, void*)
+        inline static void PhysicsThreadEntry(void* physicsSimulator, void*)
         {
             static_cast<Pitaya::Physics::PhysicsSimulator*>(physicsSimulator)->PhysicsThread();
         }

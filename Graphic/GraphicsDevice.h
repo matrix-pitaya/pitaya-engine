@@ -25,43 +25,47 @@
 
 namespace Pitaya::Graphic
 {
-    class RHIDevice
+    class GraphicsDevice
     {
     public:
         struct Factory
         {
-            friend class Pitaya::Engine::Module<RHIDevice>;
+            friend class Pitaya::Engine::Module<GraphicsDevice>;
         private:
-            static RHIDevice* Create()
+            static GraphicsDevice* Create()
             {
-                return PITAYA_NEW(RHIDevice);
+                return PITAYA_NEW(GraphicsDevice);
             }
-            static void Destroy(RHIDevice* rhiDevice)
+            static void Destroy(GraphicsDevice* graphicsDevice)
             {
-                PITAYA_DELETE(rhiDevice);
+                PITAYA_DELETE(graphicsDevice);
             }
-            static bool Initialize(RHIDevice* rhiDevice)
+            static bool Initialize(GraphicsDevice* graphicsDevice)
             {
-                return rhiDevice->Initialize();
+                return graphicsDevice->Initialize();
             }
-            static void Release(RHIDevice* rhiDevice)
+            static void Release(GraphicsDevice* graphicsDevice)
             {
-                rhiDevice->Release();
+                graphicsDevice->Release();
+            }
+            static bool Startup(GraphicsDevice*)
+            {
+                return true;
+            }
+            static void Shutdown(GraphicsDevice*)
+            {
+
             }
         };
         struct Callback
         {
-            friend class Pitaya::Engine::Module<RHIDevice>;
+            friend class Pitaya::Engine::Module<GraphicsDevice>;
         private:
-            static void OnCreateCompleted(RHIDevice*) noexcept
+            static void OnCreateCompleted(GraphicsDevice*) noexcept
             {
 
             }
-            static void OnInitializeCompleted(RHIDevice*) noexcept
-            {
-
-            }
-            static void OnReleaseCompleted(RHIDevice*) noexcept
+            static void OnCreateFailed(GraphicsDevice*) noexcept
             {
 
             }
@@ -69,26 +73,46 @@ namespace Pitaya::Graphic
             {
 
             }
-            static void OnCreateFailed(RHIDevice*) noexcept
-            {
-
-            }
-            static void OnInitializeFailed(RHIDevice*) noexcept
-            {
-
-            }
-            static void OnReleaseFailed(RHIDevice*) noexcept
-            {
-
-            }
             static void OnDestroyFailed() noexcept
+            {
+
+            }
+            static void OnInitializeCompleted(GraphicsDevice*) noexcept
+            {
+
+            }
+            static void OnInitializeFailed(GraphicsDevice*) noexcept
+            {
+
+            }
+            static void OnReleaseCompleted(GraphicsDevice*) noexcept
+            {
+
+            }
+            static void OnReleaseFailed(GraphicsDevice*) noexcept
+            {
+
+            }
+            static void OnStartupCompleted(GraphicsDevice*) noexcept
+            {
+
+            }
+            static void OnStartupFailed(GraphicsDevice*) noexcept
+            {
+
+            }
+            static void OnShutdownCompleted(GraphicsDevice*) noexcept
+            {
+
+            }
+            static void OnShutdownFailed(GraphicsDevice*) noexcept
             {
 
             }
         };
 
     private:
-        struct RHIRegistry
+        struct GraphicsRegistry
         {
         public:
             template<GraphicResource T, typename... Args>
@@ -101,12 +125,12 @@ namespace Pitaya::Graphic
                 }
                 catch (const std::exception& e) 
                 {
-                    Pitaya::Log::Error(eastl::string("RHI: Create [") + typeid(T).name() + "] failed! " + e.what());
+                    Pitaya::Log::Error(eastl::string("GraphicsDevice: Create [") + typeid(T).name() + "] failed! " + e.what());
                     return Pitaya::Core::SlotMap<T>::Handle::Invalid;
                 }
                 catch (...)
                 {
-                    Pitaya::Log::Error(eastl::string("RHI: Create [") + typeid(T).name() + "] failed! unknown error!");
+                    Pitaya::Log::Error(eastl::string("GraphicsDevice: Create [") + typeid(T).name() + "] failed! unknown error!");
                     return Pitaya::Core::SlotMap<T>::Handle::Invalid;
                 }
             }
@@ -157,14 +181,14 @@ namespace Pitaya::Graphic
         };
 
     private:
-        RHIDevice() = default;
-        ~RHIDevice() = default;
+        GraphicsDevice() = default;
+        ~GraphicsDevice() = default;
 
     public:
-        RHIDevice(const RHIDevice&) = delete;
-        RHIDevice& operator=(const RHIDevice&) = delete;
-        RHIDevice(RHIDevice&&) = delete;
-        RHIDevice& operator=(RHIDevice&&) = delete;
+        GraphicsDevice(const GraphicsDevice&) = delete;
+        GraphicsDevice& operator=(const GraphicsDevice&) = delete;
+        GraphicsDevice(GraphicsDevice&&) = delete;
+        GraphicsDevice& operator=(GraphicsDevice&&) = delete;
 
     private:
         bool Initialize();
@@ -209,11 +233,11 @@ namespace Pitaya::Graphic
                 return true;
             }
 
-            Pitaya::Log::Error("RHIDevice::LinkVertexArray Failed! Invalid Handle.");
+            Pitaya::Log::Error("GraphicsDevice::LinkVertexArray Failed! Invalid Handle.");
             return false;
         }
 
     private:
-        RHIRegistry registry;
+        GraphicsRegistry registry;
     };
 }

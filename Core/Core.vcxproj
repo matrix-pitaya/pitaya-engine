@@ -165,13 +165,11 @@
   <ItemGroup>
     <ClInclude Include="Allocate\Allocate.h" />
     <ClInclude Include="Allocate\EASTL-Allocator.h" />
-    <ClInclude Include="Asset\AssetRef.h" />
     <ClInclude Include="Camera\CameraSnapshot.h" />
     <ClInclude Include="Camera\CameraState.h" />
     <ClInclude Include="Color\Color.h" />
     <ClInclude Include="Layout\def.h" />
     <ClInclude Include="Container\BidirectionalMap.h" />
-    <ClInclude Include="Asset\AssetState.h" />
     <ClInclude Include="Camera\CameraType.h" />
     <ClInclude Include="Direction\Direction.h" />
     <ClInclude Include="Container\SlotMap.h" />
@@ -197,7 +195,9 @@
     <ClInclude Include="Container\ThreadSafe\ThreadSafeSlotMap.h" />
     <ClInclude Include="Container\ThreadSafe\ThreadSafeQueue.h" />
     <ClInclude Include="Container\ThreadSafe\ThreadSafeHashMap.h" />
+    <ClInclude Include="Utils\ApplicationPaths.h" />
     <ClInclude Include="Utils\File.h" />
+    <ClInclude Include="Utils\Path.h" />
     <ClInclude Include="Utils\Math.h" />
     <ClInclude Include="Utils\Memory.h" />
     <ClInclude Include="Utils\System.h" />

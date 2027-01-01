@@ -1,7 +1,7 @@
 #include<Window/Frontend/Window.h>
 #include<Task/Common/FuncTable.h>
 #include<Event/Common/FuncTable.h>
-#include<Core/Utils/File.h>
+#include<Core/Utils/System.h>
 #include<Application/resource.h>	// get exe icon id
 #include<array>
 #include<memory>
@@ -251,7 +251,6 @@ bool Pitaya::Window::Window::Initialize(int width, int height, const char* title
 	glfwSetDropCallback(window, DropFileCallback);
 
 	SetGLFWWindowStyle(window);
-	glfwShowWindow(window);
 	FillGLFWWindowKeyMap(map);
 
 	std::construct_at(&backendStorage.Cast<GLFWWindowContext>(), GLFWWindowContext{ window });
@@ -268,6 +267,11 @@ void Pitaya::Window::Window::Release()
 	glfwTerminate();					//卸载库
 	std::destroy_at(&context);
 	isInitialized = false;
+}
+bool Pitaya::Window::Window::Startup()
+{
+	glfwShowWindow(backendStorage.Cast<GLFWWindowContext>().Window);
+	return true;
 }
 bool Pitaya::Window::Window::IsClose() const
 {

@@ -4,12 +4,12 @@
 
 namespace Pitaya::Graphic
 {
-	class RHIDevice;
+	class GraphicsDevice;
 	struct UniformBuffer
 	{
 		struct Factory
 		{
-			friend class RHIDevice;
+			friend class GraphicsDevice;
 		private:
 			static UniformBuffer Create(uint32_t size, uint32_t bindingPoint);
 			static void Destroy(UniformBuffer);

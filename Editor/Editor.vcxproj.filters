@@ -173,9 +173,6 @@
     <ClCompile Include="Script\ScriptCompiler.cpp">
       <Filter>源文件</Filter>
     </ClCompile>
-    <ClCompile Include="Script\ScriptProject.cpp">
-      <Filter>源文件</Filter>
-    </ClCompile>
     <ClCompile Include="Script\ScriptRegistry.cpp">
       <Filter>源文件</Filter>
     </ClCompile>
@@ -199,5 +196,8 @@
     <None Include="Script\ScriptTool.exe.config">
       <Filter>资源文件</Filter>
     </None>
+  </ItemGroup>
+  <ItemGroup>
+    <ClInclude Include="GUI\Utils\AssetDragDrop.h"><Filter>头文件</Filter></ClInclude>
   </ItemGroup>
 </Project>

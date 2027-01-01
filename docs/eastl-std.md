@@ -15,7 +15,7 @@
 | 队列、双端队列 | `std::queue`、`std::deque` | [任务队列](../Task/TaskScheduler.h)、[控制台历史记录](../Editor/GUI/Panel/ConsolePanel.h) |
 | 引擎内部文本 | 持有用 `eastl::string`，借用用 `eastl::string_view` | 任务名称、脚本类型名、日志消息 |
 | 路径、文件流、YAML 和外部文本接口 | `std::filesystem::path`、`std::string`、`std::string_view` | [目录缓存](../Editor/GUI/Panel/ProjectPanel.h) 直接用路径做键，[YAML 子节点缓存](../Serialize/Backend/YAML/YAMLSerializeContext.h) 用 `std::string` 做键，两者都使用 `std::unordered_map` |
-| 返回值、可选值、多种载荷 | `std::pair`、`std::optional`、`std::variant`、`std::visit` | [资产操作](../Asset/Common/AssetOperate.h) 用 `std::variant` 保存不同类型的载荷 |
+| 返回值、可选值、多种载荷 | `std::pair`、`std::optional`、`std::variant`、`std::visit` | [资产操作](../Render/Command/ResourceCommand.h) 用 `std::variant` 保存不同类型的载荷 |
 | 回调与并发 | `std::function`、`std::atomic`、`std::mutex`、`std::condition_variable` | 任务回调用 `std::function`，模块 `FuncTable` 沿用现有函数指针签名 |
 | 独占所有权 | `std::unique_ptr`、`std::make_unique` | [序列化工厂](../Serialize/Serializable.cpp) 返回独占的上下文。引擎模块仍按既有生命周期管理，传递内核时使用非持有指针 |
 | 算法、转发、类型工具 | `std::sort`、`std::move`、`std::forward`、`std::initializer_list` 和标准类型特征 | [Renderer](../Render/Frontend/Renderer.h) 直接用 `std::sort` 排序 `eastl::vector` 中的索引 |

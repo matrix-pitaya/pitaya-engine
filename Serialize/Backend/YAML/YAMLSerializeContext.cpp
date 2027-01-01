@@ -1,7 +1,8 @@
 #include<Serialize/Backend/YAML/YAMLSerializeContext.h>
 #include<Core/Utils/EASTL-STD-Transformer.h>
+#include<Core/Utils/Path.h>
 
-#include<fstream>
+#include<IO/Common/FuncTable.h>
 #include<string>
 #include<filesystem>
 
@@ -22,16 +23,11 @@ void Pitaya::Serialize::YAMLSerializeContext::Save()
     if (file.empty()) 
         throw std::runtime_error("YamlSerializeContext: No file path set");
 
-    if (!std::filesystem::exists(file.parent_path()))
-        std::filesystem::create_directories(file.parent_path());
-        
-    std::ofstream filestream(file, std::ios::trunc);
-    if (!filestream.is_open()) 
-        throw std::runtime_error("YamlSerializeContext: Failed to open file - " + file.string());
-
-    filestream << YAML::Dump(root);
-    filestream.flush();
-    filestream.close();
+    const auto text = YAML::Dump(root);
+    const auto target = Pitaya::IO::GetNativePath(file, Pitaya::IO::FileAccess::Write);
+    if (target.empty() || (target.has_parent_path() && Pitaya::IO::CreateDirectories(target.parent_path()) != Pitaya::IO::FileResult::Success) ||
+        Pitaya::IO::WriteText(target, text) != Pitaya::IO::FileResult::Success)
+        throw std::runtime_error("YAMLSerializeContext: Failed to save " + Pitaya::Core::ToUTF8(file));
 }
 Pitaya::Serialize::SerializeContext& Pitaya::Serialize::YAMLSerializeContext::GetSubContext(const std::string& key)
 {
@@ -137,17 +133,20 @@ void Pitaya::Serialize::YAMLSerializeContext::ToString(eastl::string& out) const
     out.assign(data.data(), data.size());
 }
 
-void Pitaya::Serialize::YAMLDeserializeContext::LoadFile(const std::filesystem::path& file)
+void Pitaya::Serialize::YAMLDeserializeContext::LoadFromFile(const std::filesystem::path& file)
 {
     if (isSubContext)
-        throw std::runtime_error("YAMLDeserializeContext: Sub context cannot call LoadFile");
+        throw std::runtime_error("YAMLDeserializeContext: Sub context cannot call LoadFromFile");
 
-    if (!std::filesystem::exists(file))
-        throw std::runtime_error("YamlDeserializeContext: File not exists - " + file.string());
-        
-    try 
+    std::ifstream stream;
+    if (Pitaya::IO::OpenRead(file, stream) != Pitaya::IO::FileResult::Success)
+        throw std::runtime_error("YAMLDeserializeContext: Failed to open " + Pitaya::Core::ToUTF8(file));
+
+    try
     {
-        root = YAML::LoadFile(file.string());
+        root = YAML::Load(stream);
+        if (stream.bad())
+            throw std::runtime_error("YAMLDeserializeContext: Read failed " + Pitaya::Core::ToUTF8(file));
         subContexts.clear();
     }
     catch (const YAML::Exception& e) 
@@ -155,10 +154,10 @@ void Pitaya::Serialize::YAMLDeserializeContext::LoadFile(const std::filesystem::
         throw std::runtime_error("YamlDeserializeContext: Parse failed - " + std::string(e.what()));
     }
 }
-void Pitaya::Serialize::YAMLDeserializeContext::LoadString(const std::string& data)
+void Pitaya::Serialize::YAMLDeserializeContext::LoadFromString(const std::string& data)
 {
     if (isSubContext)
-        throw std::runtime_error("YAMLDeserializeContext: Sub context cannot call LoadString");
+        throw std::runtime_error("YAMLDeserializeContext: Sub context cannot call LoadFromString");
 
     try 
     {
@@ -170,13 +169,13 @@ void Pitaya::Serialize::YAMLDeserializeContext::LoadString(const std::string& da
         throw std::runtime_error("YamlDeserializeContext: Parse string failed - " + std::string(e.what()));
     }
 }
-void Pitaya::Serialize::YAMLDeserializeContext::LoadString(const eastl::string& data)
+void Pitaya::Serialize::YAMLDeserializeContext::LoadFromString(const eastl::string& data)
 {
-    LoadString(Pitaya::Core::EASTL2STD<std::string>(data));
+    LoadFromString(Pitaya::Core::EASTL2STD<std::string>(data));
 }
-void Pitaya::Serialize::YAMLDeserializeContext::LoadString(const char* data)
+void Pitaya::Serialize::YAMLDeserializeContext::LoadFromString(const char* data)
 {
-    LoadString(std::string(data));
+    LoadFromString(std::string(data));
 }
 const Pitaya::Serialize::DeserializeContext& Pitaya::Serialize::YAMLDeserializeContext::GetSubContext(const std::string& key) const
 {

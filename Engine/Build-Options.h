@@ -21,6 +21,9 @@
 // Platform
 #if defined(_WIN32) || defined(_WIN64)
 	#define PITAYA_PLATFORM_WINDOWS
+	#ifndef NOMINMAX
+		#define NOMINMAX
+	#endif
 #elif defined(__ANDROID__)
 	#define PITAYA_PLATFORM_ANDROID
 #elif defined(__linux__)

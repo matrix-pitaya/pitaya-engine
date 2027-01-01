@@ -2,6 +2,7 @@
 
 #include<Context/Context.h>
 #include<cstdint>
+#include<filesystem>
 #include<stdexcept>
 #include<utility>
 
@@ -26,20 +27,25 @@ namespace Pitaya::Engine
 	public:
 		inline bool Verify() const
 		{
-			if (!OnGetActiveScene) { throw std::runtime_error("Delegates miss [GameWorld::GetActiveScene] Function!"); }
 			if (!OnGetActiveSceneAndVersion) { throw std::runtime_error("Delegates miss [GameWorld::GetActiveSceneAndVersion] Function!"); }
+			if (!OnSaveScene || !OnLoadScene) { throw std::runtime_error("Missing scene file functions."); }
 			return true;
 		}
 		inline void Nullify() noexcept
 		{
-			OnGetActiveScene = nullptr;
+			OnSaveScene = nullptr;
+			OnLoadScene = nullptr;
 			OnGetActiveSceneAndVersion = nullptr;
 		}
 
 	public:
-		inline Pitaya::Runtime::GameScene* InvokeOnGetActiveScene() const noexcept
+		inline bool InvokeOnSaveScene(const std::filesystem::path& path) const
 		{
-			return OnGetActiveScene();
+			return OnSaveScene(path);
+		}
+		inline bool InvokeOnLoadScene(const std::filesystem::path& path) const
+		{
+			return OnLoadScene(path);
 		}
 		inline std::pair<Pitaya::Runtime::GameScene*, uint32_t> InvokeOnGetActiveSceneAndVersion() const noexcept
 		{
@@ -47,16 +53,22 @@ namespace Pitaya::Engine
 		}
 
 	private:
-		Pitaya::Runtime::GameScene* (ENGINE_CALL *OnGetActiveScene)() noexcept = nullptr;
+		bool (ENGINE_CALL *OnSaveScene)(const std::filesystem::path&) = nullptr;
+		bool (ENGINE_CALL *OnLoadScene)(const std::filesystem::path&) = nullptr;
 		std::pair<Pitaya::Runtime::GameScene*, uint32_t> (ENGINE_CALL *OnGetActiveSceneAndVersion)() noexcept = nullptr;
 	};
 }
 
 namespace Pitaya::Runtime
 {
-	inline Pitaya::Runtime::GameScene* GetActiveScene() noexcept
+	inline bool SaveScene(const std::filesystem::path& path)
 	{
-		return Pitaya::Engine::Context::Instance().GetFuncTable<Pitaya::Runtime::GameWorld>().InvokeOnGetActiveScene();
+		return Pitaya::Engine::Context::Instance().GetFuncTable<GameWorld>().InvokeOnSaveScene(path);
+	}
+	// Replace the scene at the beginning of a frame, before collecting render items.
+	inline bool LoadScene(const std::filesystem::path& path)
+	{
+		return Pitaya::Engine::Context::Instance().GetFuncTable<GameWorld>().InvokeOnLoadScene(path);
 	}
 	inline std::pair<Pitaya::Runtime::GameScene*, uint32_t> GetActiveSceneAndVersion() noexcept
 	{

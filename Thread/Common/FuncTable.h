@@ -45,9 +45,9 @@ namespace Pitaya::Engine
 		}
 
 	public:
-		inline Pitaya::Core::Thread::Identifier InvokeOnRegisterThread(Pitaya::Thread::ThreadType type, eastl::string_view name, void(*Thread)(void*, void*), void* bootstraper, void* args)
+		inline Pitaya::Core::Thread::Identifier InvokeOnRegisterThread(Pitaya::Thread::ThreadType type, eastl::string_view name, void(*entry)(void*, void*), void* context, void* args)
 		{
-			return OnRegisterThread(type, name, Thread, bootstraper, args);
+			return OnRegisterThread(type, name, entry, context, args);
 		}
 		inline bool InvokeOnJoinThread(Pitaya::Core::Thread::Identifier id) noexcept
 		{
@@ -88,9 +88,9 @@ namespace Pitaya::Engine
 namespace Pitaya::Thread
 {
 	// The main thread manages the registry. Other threads can query only themselves.
-	inline Pitaya::Core::Thread::Identifier RegisterThread(Pitaya::Thread::ThreadType type, eastl::string_view name, void(*Thread)(void*, void*), void* bootstraper, void* args)
+	inline Pitaya::Core::Thread::Identifier RegisterThread(Pitaya::Thread::ThreadType type, eastl::string_view name, void(*entry)(void*, void*), void* context, void* args)
 	{
-		return Pitaya::Engine::Context::Instance().GetFuncTable<Pitaya::Thread::ThreadTracker>().InvokeOnRegisterThread(type, name, Thread, bootstraper, args);
+		return Pitaya::Engine::Context::Instance().GetFuncTable<Pitaya::Thread::ThreadTracker>().InvokeOnRegisterThread(type, name, entry, context, args);
 	}
 	// Join during shutdown and retain the thread information until the tracker is destroyed.
 	inline bool JoinThread(Pitaya::Core::Thread::Identifier id) noexcept

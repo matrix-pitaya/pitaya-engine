@@ -14,6 +14,7 @@
 #include<Editor/Common/TransformTool.h>
 
 #include<array>
+#include<filesystem>
 #include<atomic>
 #include<cstring>
 #include<glm.hpp>
@@ -73,10 +74,10 @@ namespace Pitaya::Editor
 			}
 
 		public:
-			void Draw(Pitaya::Core::PassKey<Editor>);	//MOUNT_POSTRENDERERPARSECOMMAND_HOOK first step
+			void Draw(Pitaya::Core::PassKey<Editor>);	//MOUNT_POSTRENDERPACKETPARSECOMMAND_HOOK first step
 
 		public:
-			inline void SwapBuffer(Pitaya::Core::PassKey<Editor>) noexcept	//MOUNT_POSTRENDERERSWAPBUFFER_HOOK
+			inline void SwapBuffer(Pitaya::Core::PassKey<Editor>) noexcept	//MOUNT_POSTRENDERPACKETSWAPBUFFER_HOOK
 			{
 				if (buffers[writeIndex].DrawData.Textures)
 					textureUploadPending.store(true, std::memory_order_release);
@@ -90,7 +91,7 @@ namespace Pitaya::Editor
 			{
 				buffers[writeIndex].DrawData.Clear();
 			}
-			inline void ReleaseBackDrawData(Pitaya::Core::PassKey<Editor>)	//MOUNT_POSTRENDERERPARSECOMMAND_HOOK invoke after Draw
+			inline void ReleaseBackDrawData(Pitaya::Core::PassKey<Editor>)	//MOUNT_POSTRENDERPACKETPARSECOMMAND_HOOK invoke after Draw
 			{
 				auto& data = buffers[1 - writeIndex].DrawData;
 				if (data.Textures)
@@ -100,7 +101,7 @@ namespace Pitaya::Editor
 				}
 				data.Clear();
 			}
-			inline bool HasRenderDrawData(Pitaya::Core::PassKey<Editor>)	//MOUNT_SHOULDWAKEUPRENDERTHREAD_HOOK
+			inline bool HasRenderDrawData(Pitaya::Core::PassKey<Editor>)	//MOUNT_HASADDITIONALDRAWDATA_HOOK
 			{
 				return buffers[1 - writeIndex].DrawData.CmdLists.Size > 0;
 			}
@@ -267,6 +268,8 @@ namespace Pitaya::Editor
 		void BeginFrame();
 		void SetupDockSpace();
 		void DrawMenuBar();
+		void RequestSceneFile(bool save);
+		void ApplySceneRequest();
 		void DrawToolbar();
 		void DrawStatusBar();
 		void DrawPanels();
@@ -283,7 +286,9 @@ namespace Pitaya::Editor
 		Pitaya::Editor::GUI::Panels panels;
 		Pitaya::Editor::GUI::Context context;
 
-		std::atomic<ImGuiContext*> imGuiContext = nullptr;
-		std::atomic<bool> isRenderReady = false;
+		std::filesystem::path scenePath;
+		std::filesystem::path pendingScene;
+		ImGuiContext* imGuiContext = nullptr;
+		bool saveRequested = false;
 	};
 }

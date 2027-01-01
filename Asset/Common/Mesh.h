@@ -5,6 +5,8 @@
 #include<Core/Container/SlotMap.h>
 #include<Graphic/Common/Identifier.h>
 #include<Graphic/Common/MeshType.h>
+#include<Graphic/Common/SubMesh.h>
+#include<Asset/Common/AssetRef.h>
 #include<Asset/Common/Material.h>
 
 #include<eastl/vector.h>
@@ -14,20 +16,12 @@ namespace Pitaya::Asset
 {
 	struct Mesh
 	{
-		struct SubMesh
-		{
-			uint32_t IndexCount = 0;         //索引数量
-			uint32_t BaseIndex = 0;          //EBO的起始位置
-			uint32_t BaseVertex = 0;         //VBO的顶点偏移
-			uint32_t MaterialIndex = 0;
-			Pitaya::Core::AABB BoundingBox;
-		};
-
 		Pitaya::Core::SlotMap<Pitaya::Graphic::VertexArray>::Handle VertexArrayHandle;
-		eastl::vector<SubMesh> SubMeshs;
 		Pitaya::Core::AABB BoundingBox;
 
-		eastl::vector<Pitaya::Core::AssetRef<Pitaya::Asset::Material>> Materials;
+		eastl::vector<Pitaya::Graphic::SubMesh> SubMeshs;
+
+		eastl::vector<Pitaya::Asset::AssetRef<Pitaya::Asset::Material>> Materials;
 		Pitaya::Graphic::MeshType Type = Pitaya::Graphic::MeshType::Static;
 
 		//骨骼数据专属

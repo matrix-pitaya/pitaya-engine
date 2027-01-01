@@ -17,10 +17,10 @@ namespace Pitaya::Serialize
         virtual ~DeserializeContext() = default;
 
     public:
-        virtual void LoadFile(const std::filesystem::path& file) = 0;
-        virtual void LoadString(const std::string& data) = 0;
-        virtual void LoadString(const eastl::string& data) = 0;
-        virtual void LoadString(const char* data) = 0;
+        virtual void LoadFromFile(const std::filesystem::path& file) = 0;
+        virtual void LoadFromString(const std::string& data) = 0;
+        virtual void LoadFromString(const eastl::string& data) = 0;
+        virtual void LoadFromString(const char* data) = 0;
 
     public:
         virtual const DeserializeContext& GetSubContext(const std::string& key) const = 0;

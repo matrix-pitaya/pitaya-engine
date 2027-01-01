@@ -1,4 +1,5 @@
 #include<Editor/GUI/GUI.h>
+#include<Editor/GUI/FileDialog/Tinyfiledialogs/tinyfiledialogs.h>
 #include<Editor/GUI/ImGui/imgui.h>
 #include<Editor/GUI/ImGui/imgui_internal.h>
 #include<Editor/GUI/IconFontCppHeaders/IconsFontAwesome6.h>
@@ -6,9 +7,12 @@
 #include<Editor/Editor.h>
 #include<Graphic/Common/FuncTable.h>
 #include<Log/Common/FuncTable.h>
+#include<Runtime/Common/FuncTable.h>
 #include<Core/Color/Color.h>
 #include<Core/Utils/Memory.h>
-#include<Core/Utils/File.h>
+#include<Core/Utils/Path.h>
+#include<Core/Utils/String.h>
+#include<IO/Common/FuncTable.h>
 #include<Core/Utils/System.h>
 #include<Application/Built-in.h>
 #include<Hook/def.h>
@@ -26,11 +30,10 @@
 #include<cmath>
 #include<exception>
 #include<stdexcept>
-#include<thread>
-#include<chrono> 
 #include<iostream>
 #include<cstdio>
 #include<filesystem>
+#include<utility>
 
 #ifndef ENABLE_VIRTUAL_TERMINAL_PROCESSING
 #define ENABLE_VIRTUAL_TERMINAL_PROCESSING 0x0004
@@ -130,24 +133,21 @@ namespace
 bool Pitaya::Editor::GUI::Initialize_Main(void* nativeWindow)
 {
 	IMGUI_CHECKVERSION();
-	auto* context = ImGui::CreateContext();
+	imGuiContext = ImGui::CreateContext();
+	ImGui::SetCurrentContext(imGuiContext);
 	SetStyle();
-	ImGui::SetCurrentContext(context);
 #if defined(PITAYA_WINDOW_GLFW) && defined(PITAYA_GRAPHICS_OPENGL)
-	ImGui_ImplGlfw_InitForOpenGL(static_cast<GLFWwindow*>(nativeWindow), true);
+	if (!ImGui_ImplGlfw_InitForOpenGL(static_cast<GLFWwindow*>(nativeWindow), true))
+		return false;
 #endif
-	imGuiContext.store(context, std::memory_order_release);
-	while (!isRenderReady.load(std::memory_order_acquire)){ std::this_thread::yield(); }
 	return drawer.Initialize(nativeWindow);
 }
 bool Pitaya::Editor::GUI::Initialize_Render(Pitaya::Core::SlotMap<Pitaya::Graphic::FrameBuffer>::Handle gameRtHandle, Pitaya::Core::SlotMap<Pitaya::Graphic::FrameBuffer>::Handle editorRtHandle)
 {
-	ImGuiContext* context = nullptr;
-	while (!(context = imGuiContext.load(std::memory_order_acquire))) { std::this_thread::yield(); }
-	ImGui::SetCurrentContext(context);
+	ImGui::SetCurrentContext(imGuiContext);
 #if defined(PITAYA_GRAPHICS_OPENGL)
-	ImGui_ImplOpenGL3_Init("#version 130");
-	ImGui_ImplOpenGL3_CreateDeviceObjects();
+	if (!ImGui_ImplOpenGL3_Init("#version 130") || !ImGui_ImplOpenGL3_CreateDeviceObjects())
+		return false;
 #endif
 	Pitaya::Graphic::FrameBuffer gameRtFrambuffer;
 	Pitaya::Graphic::FrameBuffer editorRtFrambuffer;
@@ -156,47 +156,37 @@ bool Pitaya::Editor::GUI::Initialize_Render(Pitaya::Core::SlotMap<Pitaya::Graphi
 	{ return false; }
 	panels.gameViewportPanel.textureId = reinterpret_cast<void*>(static_cast<uint64_t>(gameRtFrambuffer.ColorAttachmentId));
 	panels.sceneViewportPanel.textureId = reinterpret_cast<void*>(static_cast<uint64_t>(editorRtFrambuffer.ColorAttachmentId));
-	isRenderReady.store(true, std::memory_order_release);
 	return true;
 }
 void Pitaya::Editor::GUI::Release_Main()
 {
-	drawer.Release();
-	const auto start = std::chrono::steady_clock::now();
-	const auto wait = std::chrono::milliseconds(2000);
-	while (isRenderReady.load(std::memory_order_acquire))
-	{
-		auto elapsed = std::chrono::steady_clock::now() - start;
-		if (elapsed > wait)
-		{
-			Pitaya::Log::Error("GUI Shutdown Timed Out! Force clearing...");
-			break;
-		}
+	if (!imGuiContext)
+		return;
 
-		std::this_thread::yield();
-	}
-	ImGuiContext* context = imGuiContext.load(std::memory_order_acquire);
-	if (context)
-	{
-		ImGui::SetCurrentContext(context);
+	ImGui::SetCurrentContext(imGuiContext);
+	drawer.Release();
 #if defined(PITAYA_WINDOW_GLFW)
+	if (ImGui::GetIO().BackendPlatformUserData)
 		ImGui_ImplGlfw_Shutdown();
 #endif
-		ImGui::DestroyContext(context);
-		imGuiContext.store(nullptr, std::memory_order_release);
-	}
+	ImGui::DestroyContext(imGuiContext);
+	imGuiContext = nullptr;
 }
 void Pitaya::Editor::GUI::Release_Render()
 {
+	if (!imGuiContext)
+		return;
+
+	ImGui::SetCurrentContext(imGuiContext);
 #if defined(PITAYA_GRAPHICS_OPENGL)
-	ImGui_ImplOpenGL3_Shutdown();
+	if (ImGui::GetIO().BackendRendererUserData)
+		ImGui_ImplOpenGL3_Shutdown();
 #endif
 	ImGui::SetCurrentContext(nullptr);
-	isRenderReady.store(false, std::memory_order_release);
 }
 void Pitaya::Editor::GUI::SetStyle()
 {
-	static const std::string imguiInPath = (Pitaya::Core::GetWorkspace() / "imgui.ini").string();
+	static const std::string imguiInPath = Pitaya::Core::ToUTF8(Pitaya::IO::GetRoot(Pitaya::IO::Directory::Workspace) / "imgui.ini");
 	ImGuiIO& io = ImGui::GetIO();
 	io.IniFilename = imguiInPath.c_str();
 	io.ConfigFlags |= ImGuiConfigFlags_NavEnableKeyboard;
@@ -411,6 +401,28 @@ void Pitaya::Editor::GUI::DrawMenuBar()
 {
 	if (ImGui::BeginMenuBar())
 	{
+        if (ImGui::BeginMenu("File"))
+        {
+            ImGui::BeginDisabled(Pitaya::Editor::Editor::Instance().GetStateMachine().IsGameplayActive());
+            if (ImGui::MenuItem("Open Scene..."))
+                RequestSceneFile(false);
+            if (ImGui::MenuItem("Save Scene"))
+            {
+                if (scenePath.empty())
+                {
+                    RequestSceneFile(true);
+                }
+                else
+                {
+                    pendingScene = scenePath;
+                    saveRequested = true;
+                }
+            }
+            if (ImGui::MenuItem("Save Scene As..."))
+                RequestSceneFile(true);
+            ImGui::EndDisabled();
+            ImGui::EndMenu();
+        }
 		if (ImGui::BeginMenu("Panel"))
 		{
 			for (auto* panel : panels.Each())
@@ -450,6 +462,70 @@ void Pitaya::Editor::GUI::DrawMenuBar()
 		}
 		ImGui::EndMenuBar();
 	}
+}
+void Pitaya::Editor::GUI::RequestSceneFile(bool save)
+{
+	const char* filters[] = { "*.scene" };
+	auto initial = scenePath;
+	if (initial.empty())
+	{
+		const auto& folder = Pitaya::IO::GetRoot(Pitaya::IO::Directory::Scene);
+		if (save && Pitaya::IO::CreateDirectories(folder) != Pitaya::IO::FileResult::Success)
+			Pitaya::Log::Warning("Could not create the default scene directory.");
+		initial = folder / "Untitled.scene";
+	}
+
+	const auto text = initial.u8string();
+	const char* name = reinterpret_cast<const char*>(text.c_str());
+	const char* chosen = save
+		? tinyfd_saveFileDialog("Save Scene As", name, 1, filters, "Pitaya Scene")
+		: tinyfd_openFileDialog("Open Scene", name, 1, filters, "Pitaya Scene", 0);
+	if (!chosen)
+		return;
+
+	std::filesystem::path path(reinterpret_cast<const char8_t*>(chosen));
+	if (save && path.extension().empty())
+	{
+		path += ".scene";
+		if (Pitaya::IO::Exists(path) &&
+			!tinyfd_messageBox("Replace Scene", "Replace the existing scene file?", "yesno", "warning", 0))
+			return;
+	}
+	if (Pitaya::Core::ToLower(path.extension().string()) != ".scene")
+	{
+		Pitaya::Log::Warning("Select a Pitaya .scene file.");
+		return;
+	}
+	if (!save && !tinyfd_messageBox("Open Scene", "Discard unsaved changes to the current scene?", "yesno", "warning", 0))
+		return;
+
+	pendingScene = std::move(path);
+	saveRequested = save;
+}
+void Pitaya::Editor::GUI::ApplySceneRequest()
+{
+	// Render items still borrow pointers from the scene while the menu is open.
+	// Apply the request before collecting any items for the next frame.
+	if (pendingScene.empty())
+		return;
+
+	const auto path = std::exchange(pendingScene, std::filesystem::path{});
+	if (Pitaya::Editor::Editor::Instance().GetStateMachine().IsGameplayActive())
+		return;
+
+	const auto text = path.generic_u8string();
+	const auto* filename = reinterpret_cast<const char*>(text.c_str());
+	const bool success = saveRequested ? Pitaya::Runtime::SaveScene(path) : Pitaya::Runtime::LoadScene(path);
+	if (!success)
+	{
+		Pitaya::Log::Error("Failed to {} scene {}", saveRequested ? "save" : "open", filename);
+		return;
+	}
+
+	scenePath = path;
+	if (!saveRequested)
+		context.Selection = {};
+	Pitaya::Log::Info("{} scene {}", saveRequested ? "Saved" : "Opened", filename);
 }
 void Pitaya::Editor::GUI::DrawToolbar()
 {

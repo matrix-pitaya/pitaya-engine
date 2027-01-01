@@ -20,6 +20,18 @@
     </ClCompile>
   </ItemGroup>
   <ItemGroup>
+    <ClInclude Include="Common\AssetRef.h">
+      <Filter>头文件</Filter>
+    </ClInclude>
+    <ClInclude Include="Common\AssetRequest.h">
+      <Filter>头文件</Filter>
+    </ClInclude>
+    <ClInclude Include="Common\AssetState.h">
+      <Filter>头文件</Filter>
+    </ClInclude>
+    <ClInclude Include="Common\MaterialData.h">
+      <Filter>头文件</Filter>
+    </ClInclude>
     <ClInclude Include="Common\Material.h">
       <Filter>头文件</Filter>
     </ClInclude>
@@ -39,9 +51,6 @@
       <Filter>头文件</Filter>
     </ClInclude>
     <ClInclude Include="Common\TextureUsage.h">
-      <Filter>头文件</Filter>
-    </ClInclude>
-    <ClInclude Include="Common\AssetOperate.h">
       <Filter>头文件</Filter>
     </ClInclude>
     <ClInclude Include="Common\AssetType.h">

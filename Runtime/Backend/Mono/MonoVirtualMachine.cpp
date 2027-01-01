@@ -1,5 +1,6 @@
 #include<Runtime/Frontend/VirtualMachine.h>
-#include<Core/Utils/File.h>
+#include<Core/Utils/Path.h>
+#include<IO/Common/FuncTable.h>
 #include<Input/Common/FuncTable.h>
 #include<Log/Common/FuncTable.h>
 #include<Time/Common/FuncTable.h>
@@ -134,16 +135,16 @@ namespace
 
 bool Pitaya::Runtime::VirtualMachine::InitializeVirtualMachineContext()
 {
-	const auto executableDirectory = Pitaya::Core::GetExecutableDirectory();
+	const auto& executableDirectory = Pitaya::IO::GetRoot(Pitaya::IO::Directory::Executable);
 	const auto monoDirectory = executableDirectory / "mono";
-	const auto libraryDirectory = (monoDirectory / "lib").string();
-	const auto configDirectory = (monoDirectory / "etc").string();
+	const auto libraryDirectory = Pitaya::Core::ToUTF8(monoDirectory / "lib");
+	const auto configDirectory = Pitaya::Core::ToUTF8(monoDirectory / "etc");
 #if defined(PITAYA_PLATFORM_WINDOWS)
 	constexpr char pathSeparator = ';';
 #else
 	constexpr char pathSeparator = ':';
 #endif
-	const auto assemblyPaths = executableDirectory.string() + pathSeparator + (Pitaya::Core::GetWorkspace() / "lib").string();
+	const auto assemblyPaths = Pitaya::Core::ToUTF8(executableDirectory) + pathSeparator + Pitaya::Core::ToUTF8(Pitaya::IO::GetRoot(Pitaya::IO::Directory::Workspace) / "lib");
 	mono_set_dirs(libraryDirectory.c_str(), configDirectory.c_str());
 	mono_set_assemblies_path(assemblyPaths.c_str());
 
@@ -283,7 +284,7 @@ bool Pitaya::Runtime::VirtualMachine::LoadProgramInContext(const std::filesystem
 		return false;
 	}
 
-	const auto programPath = path.string();
+	const auto programPath = Pitaya::Core::ToUTF8(path);
 	char domainName[] = "PitayaGameDomain";
 	virtualMachine->ProgramDomain = mono_domain_create_appdomain(domainName, nullptr);
 	if (!virtualMachine->ProgramDomain)
@@ -299,7 +300,7 @@ bool Pitaya::Runtime::VirtualMachine::LoadProgramInContext(const std::filesystem
 		return false;
 	}
 
-	const auto corePath = (Pitaya::Core::GetExecutableDirectory() / "Pitaya.ScriptCore.dll").string();
+	const auto corePath = Pitaya::Core::ToUTF8(Pitaya::IO::GetRoot(Pitaya::IO::Directory::Executable) / "Pitaya.ScriptCore.dll");
 	auto* core = mono_domain_assembly_open(virtualMachine->ProgramDomain, corePath.c_str());
 	if (!core)
 	{

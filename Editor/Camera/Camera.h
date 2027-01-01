@@ -2,7 +2,6 @@
 
 #include<Core/Camera/CameraState.h>
 #include<Core/Direction/Direction.h>
-#include<Core/Asset/AssetRef.h>
 #include<Core/StateFlags/StateFlags.h>
 #include<Core/PassKey/PassKey.h>
 
@@ -11,7 +10,6 @@
 #include<Render/Common/PostProcessSetting.h>
 #include<Render/Common/RenderLayer.h>
 
-#include<atomic>
 
 namespace Pitaya::Render { class Renderer; }
 
@@ -106,7 +104,6 @@ namespace Pitaya::Editor
 		Pitaya::Core::StateFlags<Pitaya::Render::RenderLayer> cullingMask = static_cast<Pitaya::Render::RenderLayer>(0xFFFFFFFF);
 		Pitaya::Asset::RenderTarget renderTarget;
 		Pitaya::Render::PostProcessSetting setting;
-		std::atomic<bool> falg = false;
 
 		//Transform
 		glm::vec3 position = glm::vec3(0.0f, 0.0f, 5.0f);

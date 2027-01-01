@@ -5,12 +5,12 @@
 
 namespace Pitaya::Graphic
 {
-    class RHIDevice;
+    class GraphicsDevice;
     struct Texture2DArray
     {
         struct Factory
         {
-            friend class RHIDevice;
+            friend class GraphicsDevice;
         private:
             static Texture2DArray Create(int width, int height, int layers, PixelFormat format);
             static void Destroy(Texture2DArray);

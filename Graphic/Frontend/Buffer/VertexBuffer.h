@@ -6,12 +6,12 @@
 
 namespace Pitaya::Graphic
 {
-	class RHIDevice;
+	class GraphicsDevice;
 	struct VertexBuffer
 	{
 		struct Factory
 		{
-			friend class RHIDevice;
+			friend class GraphicsDevice;
 		private:
 			static VertexBuffer Create(const float* vertices, uint32_t size, BufferLayout layout);
 			static void Destroy(VertexBuffer);

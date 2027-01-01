@@ -8,12 +8,12 @@
 
 namespace Pitaya::Graphic
 {
-	class RHIDevice;
+	class GraphicsDevice;
 	struct Shader
 	{
 		struct Factory
 		{
-			friend class RHIDevice;
+			friend class GraphicsDevice;
 		private:
 			static Shader Create(const char* vertexSource, size_t vertexSize, const char* fragmentSource, size_t fragmentSize);
 			static Shader Create(const char* vertexSource, size_t vertexSize, const char* fragmentSource, size_t fragmentSize, const char* geometrySource, size_t geometrySize);

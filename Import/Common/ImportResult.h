@@ -6,13 +6,15 @@
 
 #include<Graphic/Common/Identifier.h>
 #include<Graphic/Common/MeshType.h>
+#include<Graphic/Common/ShaderType.h>
+#include<Graphic/Common/SubMesh.h>
 #include<Graphic/Layout/BufferLayout.h>
 #include<Graphic/Layout/BufferElement.h>
 #include<Graphic/Frontend/Buffer/FrameBuffer.h>
-#include<Asset/Common/Mesh.h>
 #include<Asset/Common/TextureUsage.h>
 
 #include<array>
+#include<filesystem>
 #include<eastl/vector.h>
 #include<glm.hpp>
 #include<string>
@@ -51,6 +53,18 @@ namespace Pitaya::Import
 		Pitaya::Core::GUID GUID;
 	};
 
+	struct MaterialSource
+	{
+		std::string Name;
+		glm::vec4 BaseColorFactor{ 1.0f };
+		glm::vec4 EmissiveFactor{ 0.0f, 0.0f, 0.0f, 1.0f };
+		float MetallicFactor = 0.0f;
+		float RoughnessFactor = 0.5f;
+		// Paths relative to the model, in PBR slot order.
+		// Albedo, normal, metallic, roughness, occlusion, emissive.
+		std::array<std::filesystem::path, 6> Textures = {};
+	};
+
 	struct MeshPreloadResult
 	{
 		struct MeshNodeInfo
@@ -80,6 +94,7 @@ namespace Pitaya::Import
 		uint32_t SubMeshCount = 0;
 		eastl::vector<SubMeshPreloadResult> SubMeshPreloadResults;
 		eastl::vector<Pitaya::Core::GUID> MaterialGUIDs;
+		eastl::vector<MaterialSource> MaterialSources;
 		eastl::vector<MeshNodeInfo> MeshNodeInfos;
 
 		uint32_t TotalVertexCount = 0;
@@ -91,8 +106,9 @@ namespace Pitaya::Import
 		eastl::vector<float> Vertices;							//顶点数据 VertexBuffer
 		eastl::vector<uint32_t> Indices;							//索引数据 IndexBuffer
 		Pitaya::Graphic::BufferLayout VertexLayout;					//顶点布局 VertexBuffer::SetLayout
-		eastl::vector<Pitaya::Asset::Mesh::SubMesh> SubMeshs;
+		eastl::vector<Pitaya::Graphic::SubMesh> SubMeshs;
 		eastl::vector<Pitaya::Core::GUID> MaterialGUIDs;
+		eastl::vector<MaterialSource> MaterialSources;
 		Pitaya::Core::AABB BoundingBox;
 		bool IsValid = false;
 	};
@@ -102,8 +118,9 @@ namespace Pitaya::Import
 		eastl::vector<float> Vertices;
 		eastl::vector<uint32_t> Indices;
 		Pitaya::Graphic::BufferLayout VertexLayout;
-		eastl::vector<Pitaya::Asset::Mesh::SubMesh> SubMeshs;
+		eastl::vector<Pitaya::Graphic::SubMesh> SubMeshs;
 		eastl::vector<Pitaya::Core::GUID> MaterialGUIDs;
+		eastl::vector<MaterialSource> MaterialSources;
 		Pitaya::Core::AABB BoundingBox;
 		uint32_t BoneCount = 0;						
 		eastl::vector<glm::mat4> BoneInverseMatrices;
@@ -121,5 +138,8 @@ namespace Pitaya::Import
 	struct RenderTargetImportResult
 	{
 		Pitaya::Core::GUID GUID;
+        Pitaya::Graphic::FrameBufferSpecification SceneFrameBufferSpecification;
+        Pitaya::Graphic::FrameBufferSpecification PingPongFrameBufferSpecification;
+        Pitaya::Graphic::FrameBufferSpecification FinalFrameBufferSpecification;
 	};
 }

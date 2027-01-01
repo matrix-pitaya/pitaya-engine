@@ -8,7 +8,6 @@
 #include<chrono>
 
 #if defined(PITAYA_PLATFORM_WINDOWS)
-#define NOMINMAX
 #include<windows.h>
 #endif
 

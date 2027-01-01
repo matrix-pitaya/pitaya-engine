@@ -26,6 +26,13 @@ namespace Pitaya::Asset
 		bool ClearDepth = true;
 		bool ClearStencil = true;
 
+    public:
+		inline bool HasFrameBuffers() const noexcept
+		{
+			return SceneFrameBufferHandle && PingPongFrameBufferHandles[0] &&
+				PingPongFrameBufferHandles[1] && FinalFrameBufferHandle;
+		}
+
     private:
         void Serialize(Pitaya::Serialize::SerializeContext& context) const override
         {

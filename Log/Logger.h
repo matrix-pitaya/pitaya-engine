@@ -45,6 +45,14 @@ namespace Pitaya::Log
 			{
 				logger->Release();
 			}
+			static bool Startup(Logger* logger)
+			{
+				return logger->Startup();
+			}
+			static void Shutdown(Logger* logger)
+			{
+				logger->Shutdown();
+			}
 		};
 		struct Callback
 		{
@@ -54,11 +62,7 @@ namespace Pitaya::Log
 			{
 
 			}
-			static void OnInitializeCompleted(Logger*) noexcept
-			{
-
-			}
-			static void OnReleaseCompleted(Logger*) noexcept
+			static void OnCreateFailed(Logger*) noexcept
 			{
 
 			}
@@ -66,7 +70,11 @@ namespace Pitaya::Log
 			{
 
 			}
-			static void OnCreateFailed(Logger*) noexcept
+			static void OnDestroyFailed() noexcept
+			{
+
+			}
+			static void OnInitializeCompleted(Logger*) noexcept
 			{
 
 			}
@@ -74,23 +82,30 @@ namespace Pitaya::Log
 			{
 
 			}
+			static void OnReleaseCompleted(Logger*) noexcept
+			{
+
+			}
 			static void OnReleaseFailed(Logger*) noexcept
 			{
 
 			}
-			static void OnDestroyFailed() noexcept
+			static void OnStartupCompleted(Logger*) noexcept
 			{
 
 			}
-		};
+			static void OnStartupFailed(Logger* logger) noexcept
+			{
+				logger->Shutdown();
+			}
+			static void OnShutdownCompleted(Logger*) noexcept
+			{
 
-	private:
-		struct [[deprecated("Use Byte Stream")]] LogMessage
-		{
-			time_t time;
-			std::array<char, 1024> message;
-			Pitaya::Core::Thread::Identifier thread;
-			Pitaya::Log::LogLevel level;
+			}
+			static void OnShutdownFailed(Logger*) noexcept
+			{
+
+			}
 		};
 
 	private:
@@ -106,20 +121,29 @@ namespace Pitaya::Log
 	private:
 		bool Initialize();
 		void Release();
+		bool Startup();
+		void Shutdown();
 
 	public:
 		void Write(Pitaya::Log::LogLevel level, eastl::string_view message);
 
 	private:
-		inline static void BootstrapLogThread(void* log, void*)
+		void LogThread();
+
+	private:
+		inline static void LogThreadEntry(void* log, void*)
 		{
 			static_cast<Pitaya::Log::Logger*>(log)->LogThread();
 		}
-		void LogThread();
 
 	private:
 		void ParseBuffer(const eastl::vector<std::byte>& buffer);
 		void Flush();
+
+	private:
+		inline static constexpr const char* fileName = "log.txt";
+		inline static constexpr const uint32_t WakeupLogCountThreshold = 32;
+		inline static constexpr const std::chrono::milliseconds WaitTimeoutThreshold = std::chrono::milliseconds(10);
 
 	private:
 		std::ofstream ofs;
@@ -130,9 +154,5 @@ namespace Pitaya::Log
 		eastl::vector<std::byte> back;
 		Pitaya::Core::Thread::Identifier logThread;
 		uint32_t frontMessageCount = 0;
-
-		inline static constexpr const char* fileName = "log.txt";
-		inline static constexpr const uint32_t WakeupLogCountThreshold = 32;
-		inline static constexpr const std::chrono::milliseconds WaitTimeoutThreshold = std::chrono::milliseconds(10);
 	};
 }

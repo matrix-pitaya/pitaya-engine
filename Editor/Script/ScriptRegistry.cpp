@@ -1,4 +1,5 @@
 #include<Editor/Script/ScriptRegistry.h>
+#include<IO/Common/FuncTable.h>
 #include<Log/Common/FuncTable.h>
 
 #include<algorithm>
@@ -7,14 +8,17 @@
 
 bool Pitaya::Editor::ScriptRegistry::Load(const std::filesystem::path& path)
 {
-	std::ifstream file(path);
-	if (!file)
+	std::ifstream file;
+	if (Pitaya::IO::OpenRead(path, file) != Pitaya::IO::FileResult::Success)
 		return false;
 
 	eastl::vector<ScriptInfo> types;
 	std::string line;
 	while (std::getline(file, line))
 	{
+		if (line.ends_with('\r'))
+			line.pop_back();
+
 		// The type name may be followed by tab-separated UTF-8 source paths.
 		auto offset = line.find('\t');
 		const auto length = offset == std::string::npos ? line.size() : offset;

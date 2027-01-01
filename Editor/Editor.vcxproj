@@ -225,7 +225,6 @@
     <ClCompile Include="GUI\Panel\PreferencesPanel.cpp" />
     <ClCompile Include="GUI\Panel\ProjectPanel.cpp" />
     <ClCompile Include="Script\ScriptCompiler.cpp" />
-    <ClCompile Include="Script\ScriptProject.cpp" />
     <ClCompile Include="Script\ScriptRegistry.cpp" />
     <ClCompile Include="GUI\Panel\ProfilerPanel.cpp" />
     <ClCompile Include="GUI\Panel\SceneViewportPanel.cpp" />
@@ -267,4 +266,7 @@
   </Target>
   <ImportGroup Label="ExtensionTargets">
   </ImportGroup>
+  <ItemGroup>
+    <ClInclude Include="GUI\Utils\AssetDragDrop.h" />
+  </ItemGroup>
 </Project>

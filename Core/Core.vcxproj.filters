@@ -51,7 +51,13 @@
     <ClInclude Include="Utils\Type.h">
       <Filter>头文件</Filter>
     </ClInclude>
+    <ClInclude Include="Utils\ApplicationPaths.h">
+      <Filter>头文件</Filter>
+    </ClInclude>
     <ClInclude Include="Utils\File.h">
+      <Filter>头文件</Filter>
+    </ClInclude>
+    <ClInclude Include="Utils\Path.h">
       <Filter>头文件</Filter>
     </ClInclude>
     <ClInclude Include="Utils\String.h">
@@ -103,12 +109,6 @@
       <Filter>头文件</Filter>
     </ClInclude>
     <ClInclude Include="Camera\CameraType.h">
-      <Filter>头文件</Filter>
-    </ClInclude>
-    <ClInclude Include="Asset\AssetState.h">
-      <Filter>头文件</Filter>
-    </ClInclude>
-    <ClInclude Include="Asset\AssetRef.h">
       <Filter>头文件</Filter>
     </ClInclude>
     <ClInclude Include="Utils\Memory.h">

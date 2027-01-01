@@ -2,6 +2,7 @@
 #include<Engine/API/func.h>
 #include<Editor/API/def.h>
 #include<Hook/def.h>
+#include<Core/Utils/ApplicationPaths.h>
 #include<Core/Utils/File.h>
 #include<Core/Utils/Memory.h>
 #include<Core/Utils/System.h>
@@ -28,7 +29,7 @@ namespace
 #if defined(PITAYA_PLATFORM_WINDOWS)
         if (Editordll) { FreeLibrary(static_cast<HMODULE>(Editordll)); Editordll = nullptr; }
         const std::filesystem::path dllPath = Pitaya::Core::GetExecutableDirectory() / "Editor.dll";
-        Editordll = LoadLibraryA(dllPath.string().c_str());
+        Editordll = LoadLibraryW(dllPath.c_str());
         if (Editordll)
         {
             auto func = reinterpret_cast<void(EDITOR_CALL*)(int, char**)>(GetProcAddress(static_cast<HMODULE>(Editordll), "AttachRuntimeEnv"));

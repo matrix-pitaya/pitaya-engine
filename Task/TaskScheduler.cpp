@@ -7,15 +7,23 @@
 
 bool Pitaya::Task::TaskScheduler::Initialize()
 {
-	size_t cpuCoreCount = std::thread::hardware_concurrency();
-	cpuCoreCount = cpuCoreCount == 0 ? 4 : cpuCoreCount;
-
-	// Reserve capacity for the main, log, render, physics and system threads.
-	const size_t target = cpuCoreCount * 3 / 5;
+	const size_t cpuCoreCount = std::thread::hardware_concurrency();
 	maxThreadCount = std::max(MinThreadCount, cpuCoreCount / 2);
+	jobThreads.reserve(maxThreadCount);
+	return true;
+}
+void Pitaya::Task::TaskScheduler::Release()
+{
+	jobThreads.set_capacity(0);
+	busyChecks = 0;
+	idleChecks = 0;
+}
+bool Pitaya::Task::TaskScheduler::Startup()
+{
+	// Leave capacity for the main, log, render, physics and system threads.
+	const size_t target = std::thread::hardware_concurrency() * 3 / 5;
 	const size_t initialCount = std::clamp(target > 5 ? target - 5 : 0, MinThreadCount, maxThreadCount);
 
-	jobThreads.reserve(maxThreadCount);
 	isRunning.store(true, std::memory_order_release);
 	for (size_t i = 0; i < initialCount; ++i)
 	{
@@ -25,7 +33,7 @@ bool Pitaya::Task::TaskScheduler::Initialize()
 	nextTuneTime = std::chrono::steady_clock::now() + TuneInterval;
 	return true;
 }
-void Pitaya::Task::TaskScheduler::Release()
+void Pitaya::Task::TaskScheduler::Shutdown()
 {
 	{
 		std::lock_guard lock(mutex);
@@ -38,8 +46,6 @@ void Pitaya::Task::TaskScheduler::Release()
 		Pitaya::Thread::JoinThread(threadId);
 	jobThreads.clear();
 	retiredThread = Pitaya::Core::Thread::Identifier::Invalid;
-	busyChecks = 0;
-	idleChecks = 0;
 }
 bool Pitaya::Task::TaskScheduler::AddJobThread()
 {
@@ -48,7 +54,7 @@ bool Pitaya::Task::TaskScheduler::AddJobThread()
 	try
 	{
 		const auto id = Pitaya::Thread::RegisterThread(Pitaya::Thread::ThreadType::Job, name,
-			&Pitaya::Task::TaskScheduler::BootstrapJobThread, this, nullptr);
+			&Pitaya::Task::TaskScheduler::JobThreadEntry, this, nullptr);
 		if (id == Pitaya::Core::Thread::Identifier::Invalid)
 			return false;
 

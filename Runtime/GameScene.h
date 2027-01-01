@@ -2,7 +2,7 @@
 
 #include<Core/Allocate/Allocate.h>
 #include<Core/PassKey/PassKey.h>
-#include<Core/Asset/AssetRef.h>
+#include<Asset/Common/AssetRef.h>
 #include<Asset/Common/SkyBox.h>
 #include<Runtime/Component/Metadata.h>
 #include<Runtime/Component/Transform.h>
@@ -369,7 +369,7 @@ namespace Pitaya::Runtime
 		};
 		struct Info
 		{
-			Pitaya::Core::AssetRef<Pitaya::Asset::SkyBox> SkyBox = nullptr;
+			Pitaya::Asset::AssetRef<Pitaya::Asset::SkyBox> SkyBox = nullptr;
 			glm::vec3 AmbientColor = glm::vec3(0.2f);
 		};
 

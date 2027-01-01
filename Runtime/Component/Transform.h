@@ -115,6 +115,16 @@ namespace Pitaya::Runtime
             localdirty = true;
             worlddirty = true;
         }
+        // Restore all three values without applying incremental edit thresholds.
+        inline void SetLocalTRS(glm::vec3 position, glm::quat rotation, glm::vec3 scale) noexcept
+        {
+            localPosition = position;
+            localRotation = rotation;
+            localEulerAngles = glm::eulerAngles(rotation);
+            localScale = scale;
+            localdirty = true;
+            worlddirty = true;
+        }
         inline void SetLocalFromMatrix(const glm::mat4& matrix) noexcept
         {
             glm::vec3 skew;

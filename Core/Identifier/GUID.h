@@ -13,7 +13,6 @@
 #include<string>
 
 #if defined(PITAYA_PLATFORM_WINDOWS)
-#define NOMINMAX
 #include<objbase.h>
 #endif
 

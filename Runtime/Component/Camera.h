@@ -2,7 +2,7 @@
 
 #include<Core/Camera/CameraState.h>
 #include<Core/StateFlags/StateFlags.h>
-#include<Core/Asset/AssetRef.h>
+#include<Asset/Common/AssetRef.h>
 #include<Asset/Common/RenderTarget.h>
 #include<Asset/Common/FuncTable.h>
 #include<Render/Common/PostProcessSetting.h>
@@ -25,13 +25,18 @@ namespace Pitaya::Runtime
 		{
 			return postProcessSetting;
 		}
+		inline const Pitaya::Asset::AssetRef<Pitaya::Asset::RenderTarget>& GetRenderTarget() const noexcept
+		{
+			return renderTarget;
+		}
 		inline Pitaya::Asset::RenderTarget* GetNativeRenderTarget() noexcept
 		{
 			return renderTarget.GetNativeAssetData();
 		}
 		inline bool GetRenderTargetIsReady() const noexcept
 		{
-			return renderTarget.IsReady();
+			const auto* target = renderTarget.Get();
+			return target && target->HasFrameBuffers();
 		}
 		inline bool GetIsRenderToMainDisplayRT() const noexcept
 		{
@@ -61,7 +66,7 @@ namespace Pitaya::Runtime
 	private:
 		Pitaya::Core::CameraState cameraState;
 		Pitaya::Core::StateFlags<Pitaya::Render::RenderLayer> cullingMask = static_cast<Pitaya::Render::RenderLayer>(~static_cast<uint32_t>(Pitaya::Render::RenderLayer::EditorOnly));
-		Pitaya::Core::AssetRef<Pitaya::Asset::RenderTarget> renderTarget = nullptr;	//为nullptr则渲染到MainDisplayRT
+		Pitaya::Asset::AssetRef<Pitaya::Asset::RenderTarget> renderTarget = nullptr;	//为nullptr则渲染到MainDisplayRT
 		Pitaya::Render::PostProcessSetting postProcessSetting;		//TODO 换成Asset 然后生成PostProcessSetting 
 	};
 }

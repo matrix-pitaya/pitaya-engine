@@ -58,6 +58,10 @@ bool Pitaya::Import::Import(Pitaya::Core::GUID guid, const std::filesystem::path
 {
     return ShaderImporter().Import(guid, folder, vertexPath, fragmentPath, geometryPath, out);
 }
+bool Pitaya::Import::Import(Pitaya::Core::GUID guid, const std::filesystem::path& file, std::variant<StaticMeshImportResult, SkinnedMeshImportResult>& out, Pitaya::Import::MeshAPI api)
+{
+    return CreateMeshImporter(api)->Import(guid, file, out);
+}
 bool Pitaya::Import::Import(Pitaya::Core::GUID guid, const std::filesystem::path& file, Pitaya::Import::MeshPreloadResult& out, Pitaya::Import::MeshAPI api)
 {
     return CreateMeshImporter(api)->Import(guid, file, out);

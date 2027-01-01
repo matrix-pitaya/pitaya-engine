@@ -3,7 +3,7 @@
 #include<Core/Allocate/Allocate.h>
 #include<Core/Storage/Storage.h>
 #include<Core/Camera/CameraSnapshot.h>
-#include<Core/Asset/AssetRef.h>
+#include<Core/Container/ThreadSafe/ThreadSafeQueue.h>
 #include<Core/Utils/Console.h>
 #include<Core/Utils/System.h>
 #include<Core/Utils/Check.h>
@@ -31,6 +31,7 @@
 #include<Render/Command/PostProcessCommand.h>
 #include<Render/Command/BeginShadowPassCommand.h>
 #include<Render/Command/DrawSkyboxCommand.h>
+#include<Render/Command/ResourceCommand.h>
 #include<Render/Bake-Input/IBLBakeInput.h>
 #include<Render/Bake-Input/BRDFLUTBakeInput.h>
 #include<Render/Specific/RenderPass.h>
@@ -47,9 +48,9 @@
 #include<Graphic/Frontend/Buffer/VertexArray.h>
 #include<Graphic/Frontend/Buffer/FrameBuffer.h>
 
-#include<Asset/Common/FuncTable.h>
 #include<Asset/Common/Shader.h>
 #include<Asset/Common/Texture.h>
+#include<Asset/Common/TextureUsage.h>
 #include<Asset/Common/Material.h>
 #include<Asset/Common/RenderTarget.h>
 #include<Asset/Common/SkyBox.h>
@@ -57,13 +58,20 @@
 
 #include<Application/Built-in.h>
 
+#include<eastl/fixed_vector.h>
+#include<eastl/unordered_map.h>
+#include<eastl/vector.h>
 #include<memory>
 #include<array>
-#include<atomic>
+#include<chrono>
+#include<queue>
 #include<numeric>
 #include<type_traits>
 #include<utility>
-#include<eastl/vector.h>
+#include<variant>
+#include<cstring>
+#include<exception>
+#include<stdexcept>
 #include<algorithm>
 #include<condition_variable>
 #include<mutex>
@@ -91,13 +99,21 @@ namespace Pitaya::Render
             {
                 PITAYA_DELETE(renderer);
             }
-            static bool Initialize(Renderer* renderer, void* nativeWindow)
+            static bool Initialize(Renderer* renderer)
             {
-                return renderer->Initialize(nativeWindow);
+                return renderer->Initialize();
             }
             static void Release(Renderer* renderer)
             {
                 renderer->Release();
+            }
+            static bool Startup(Renderer* renderer, void* nativeWindow)
+            {
+                return renderer->Startup(nativeWindow);
+            }
+            static void Shutdown(Renderer* renderer)
+            {
+                renderer->Shutdown();
             }
         };
         struct Callback
@@ -108,11 +124,7 @@ namespace Pitaya::Render
             {
 
             }
-            static void OnInitializeCompleted(Renderer*) noexcept
-            {
-
-            }
-            static void OnReleaseCompleted(Renderer*) noexcept
+            static void OnCreateFailed(Renderer*) noexcept
             {
 
             }
@@ -120,7 +132,11 @@ namespace Pitaya::Render
             {
 
             }
-            static void OnCreateFailed(Renderer*) noexcept
+            static void OnDestroyFailed() noexcept
+            {
+
+            }
+            static void OnInitializeCompleted(Renderer*) noexcept
             {
 
             }
@@ -128,11 +144,27 @@ namespace Pitaya::Render
             {
 
             }
+            static void OnReleaseCompleted(Renderer*) noexcept
+            {
+
+            }
             static void OnReleaseFailed(Renderer*) noexcept
             {
 
             }
-            static void OnDestroyFailed() noexcept
+            static void OnStartupCompleted(Renderer*) noexcept
+            {
+
+            }
+            static void OnStartupFailed(Renderer* renderer) noexcept
+            {
+                renderer->Shutdown();
+            }
+            static void OnShutdownCompleted(Renderer*) noexcept
+            {
+
+            }
+            static void OnShutdownFailed(Renderer*) noexcept
             {
 
             }
@@ -207,7 +239,7 @@ namespace Pitaya::Render
                 Pitaya::Core::SlotMap<Pitaya::Graphic::FrameBuffer>::Handle BakeFBOHandle;
             } IBL;
 
-            inline void Build(Pitaya::Core::PassKey<Pitaya::Render::Renderer>, const Pitaya::Render::Renderer const* renderer)
+            inline void Build(Pitaya::Core::PassKey<Pitaya::Render::Renderer>, const Pitaya::Render::Renderer* renderer)
             {
                 Specific.EmptyVAOHandle = Pitaya::Graphic::CreateVertexArray();  PITAYA_CHECK(Specific.EmptyVAOHandle)
                 CameraSnapshotUBO.Handle = Pitaya::Graphic::CreateUniformBuffer(sizeof(Pitaya::Core::CameraSnapshot),
@@ -397,8 +429,6 @@ namespace Pitaya::Render
                 eastl::vector<std::byte> CommandBuffer;
                 eastl::vector<InstanceInfo> InstanceInfo;
                 eastl::vector<glm::mat4> BoneMatrices;
-                eastl::vector<std::byte> MaterialParams;
-                eastl::vector<uint32_t> MaterialTexturePatches;
                 eastl::vector<LightInfo> Lights;
                 eastl::vector<std::byte> ShadowSSBOData;
                 SceneInfoSetup SceneInfoSetup;
@@ -411,8 +441,6 @@ namespace Pitaya::Render
                     CommandBuffer.clear();
                     InstanceInfo.clear();
                     BoneMatrices.clear();
-                    MaterialParams.clear();
-                    MaterialTexturePatches.clear();
                     Lights.clear();
                     ShadowSSBOData.clear();
                     SceneInfoSetup = {};
@@ -425,8 +453,6 @@ namespace Pitaya::Render
                     CommandBuffer.reserve(64 * 1024);
                     InstanceInfo.reserve(1024);
                     BoneMatrices.reserve(1024);
-                    MaterialParams.reserve(4096 * sizeof(float));
-                    MaterialTexturePatches.reserve(512);
                     Lights.reserve(10);
                     ShadowSSBOData.reserve(64 * 1024);
                 }
@@ -450,17 +476,17 @@ namespace Pitaya::Render
             RenderPacket& operator=(RenderPacket&&) = delete;
 
         public:
-            inline void ParseCommand(const Pitaya::Render::Renderer const* renderer)
+            inline void ParseCommand(const Pitaya::Render::Renderer* renderer)
             {
                 size_t offset = 0;
                 const size_t bufferSize = buffers[1 - writeIndex].CommandBuffer.size();
-                std::byte* rawData = const_cast<std::byte*>(buffers[1 - writeIndex].CommandBuffer.data());
+                auto* rawData = buffers[1 - writeIndex].CommandBuffer.data();
                 while (offset < bufferSize)
                 {
                     void* ptr = rawData + offset;
                     size_t space = bufferSize - offset;
 
-                    if (!std::align(alignof(CommandHeader), sizeof(CommandHeader), ptr, space)) { break; }
+                    PITAYA_CHECK(std::align(alignof(CommandHeader), sizeof(CommandHeader), ptr, space))
 
                     offset = static_cast<std::byte*>(ptr) - rawData;
 
@@ -471,37 +497,36 @@ namespace Pitaya::Render
                     switch (header.type)
                     {
                         case Pitaya::Render::RenderCommandType::BeginPass:
-                            renderer->ExecuteCommand(FetchCommand<Pitaya::Render::BeginPassCommand>(offset));
+                            renderer->ExecuteCommand(FetchCommand<Pitaya::Render::BeginPassCommand>(offset, header.size));
                             break;
 
                         case Pitaya::Render::RenderCommandType::InstanceDraw:
-                            renderer->ExecuteCommand(FetchCommand<Pitaya::Render::InstancedDrawCommand>(offset));
+                            renderer->ExecuteCommand(FetchCommand<Pitaya::Render::InstancedDrawCommand>(offset, header.size));
                             break;
 
                         case Pitaya::Render::RenderCommandType::PostProcess:
-                            renderer->ExecuteCommand(FetchCommand<Pitaya::Render::PostProcessCommand>(offset));
+                            renderer->ExecuteCommand(FetchCommand<Pitaya::Render::PostProcessCommand>(offset, header.size));
                             break;
 
                         case Pitaya::Render::RenderCommandType::BlitToScreen:
-                            renderer->ExecuteCommand(FetchCommand<Pitaya::Render::BlitToScreenCommand>(offset));
+                            renderer->ExecuteCommand(FetchCommand<Pitaya::Render::BlitToScreenCommand>(offset, header.size));
                             break;
 
                         case Pitaya::Render::RenderCommandType::BeginShadowPass:
-                            renderer->ExecuteCommand(FetchCommand<Pitaya::Render::BeginShadowPassCommand>(offset));
+                            renderer->ExecuteCommand(FetchCommand<Pitaya::Render::BeginShadowPassCommand>(offset, header.size));
                             break;
 
                         case Pitaya::Render::RenderCommandType::DrawSkybox:
-                            renderer->ExecuteCommand(FetchCommand<Pitaya::Render::DrawSkyboxCommand>(offset));
+                            renderer->ExecuteCommand(FetchCommand<Pitaya::Render::DrawSkyboxCommand>(offset, header.size));
                             break;
 
                         case Pitaya::Render::RenderCommandType::Invalid:
                         default:
-                            offset += header.size;
-                            break;
+                            PITAYA_CHECK(false && "Unknown render command")
                     }
                 }
-                buffers[1 - writeIndex].Clear();	//清空缓冲区
-                INVOKE_POSTRENDERERPARSECOMMAND_HOOK
+                buffers[1 - writeIndex].Clear();	// clear buffer
+                INVOKE_POSTRENDERPACKETPARSECOMMAND_HOOK
             }
 
         public:
@@ -536,10 +561,11 @@ namespace Pitaya::Render
 
         private:
             template <typename T>
-            inline const T* FetchCommand(size_t& offset)
+            inline const T* FetchCommand(size_t& offset, uint32_t size) const
             {
-                if (offset + sizeof(T) > buffers[1 - writeIndex].CommandBuffer.size()) { return nullptr; }
-                const T* ptr = reinterpret_cast<const T*>(&buffers[1 - writeIndex].CommandBuffer[offset]);
+                const auto& buffer = buffers[1 - writeIndex].CommandBuffer;
+                PITAYA_CHECK(size == sizeof(T) && sizeof(T) <= buffer.size() - offset)
+                const auto* ptr = reinterpret_cast<const T*>(buffer.data() + offset);
                 offset += sizeof(T);
                 return ptr;
             }
@@ -560,12 +586,11 @@ namespace Pitaya::Render
                     skinnedPass.emplace_back(std::move(cmd));
                 }
             }
-            inline void CompilePass(const Pitaya::Render::Renderer* renderer, bool sortByKey)
+            inline void CompilePass(Pitaya::Render::Renderer* renderer, bool sortByKey)
             {
                 uint32_t beforeBatch = skinnedPass.size() + staticPass.size();
                 if (beforeBatch == 0) { return; }
 
-                uint32_t currentMaterialOffset = 0;
                 auto ProcessQueue =
                     [&](eastl::vector<DrawCommand>& currentPass) -> uint32_t
                     {
@@ -583,11 +608,13 @@ namespace Pitaya::Render
                         bool isBatching = false;
                         uint32_t drawtimes = 0;
                         InstancedDrawCommand currentBatch;
+                        uint32_t matByteOffset = 0;
                         for (size_t i = 0; i < currentPass.size(); ++i)
                         {
                             const auto& cmd = currentPass[sortByKey ? sortedIndices[i] : i];
                             bool canBatch = isBatching &&
                                 cmd.VertexArrayHandle == currentBatch.VertexArrayHandle &&
+                                cmd.ShaderHandle == currentBatch.ShaderHandle &&
                                 cmd.BaseIndex == currentBatch.BaseIndex &&
                                 cmd.BaseVertex == currentBatch.BaseVertex &&
                                 cmd.IndexCount == currentBatch.IndexCount &&
@@ -612,45 +639,7 @@ namespace Pitaya::Render
                                 currentBatch.ShaderHandle = cmd.ShaderHandle;
                                 currentBatch.InstanceCount = 0;
                                 currentBatch.BaseInstance = static_cast<uint32_t>(buffers[writeIndex].InstanceInfo.size());
-                            }
-
-                            // 提交实例材质
-                            uint32_t matByteOffset = 0;
-                            if (cmd.MaterialPtr)	// fallback 材质为 null, fallback shader 不使用材质参数
-                            {
-                                const auto& layout = cmd.MaterialPtr->Shader->ParamLayout;
-                                matByteOffset = currentMaterialOffset;
-                                currentMaterialOffset += layout.TotalBytes;
-
-                                auto baseSize = buffers[writeIndex].MaterialParams.size();
-                                buffers[writeIndex].MaterialParams.resize(baseSize + layout.TotalBytes);
-                                auto* block = buffers[writeIndex].MaterialParams.data() + baseSize;
-
-                                Pitaya::Core::SlotMap<Pitaya::Graphic::Texture2D>::Handle tex2Dhandle;  //用于将Index转化为Handle
-                                for (const auto& slot : layout.Slots)
-                                {
-                                    switch (slot.Type)
-                                    {
-                                        case Pitaya::Asset::ParamType::Vector:
-                                            if (slot.Index < cmd.MaterialPtr->VectorParams.size())
-                                                { std::memcpy(block + slot.Offset, &cmd.MaterialPtr->VectorParams[slot.Index], slot.Size); }
-                                            break;
-
-                                        case Pitaya::Asset::ParamType::Float:
-                                            if (slot.Index < cmd.MaterialPtr->FloatParams.size())
-                                                { std::memcpy(block + slot.Offset, &cmd.MaterialPtr->FloatParams[slot.Index], slot.Size); }
-                                            break;
-
-                                        case Pitaya::Asset::ParamType::Texture:
-                                            tex2Dhandle = (slot.Index < cmd.MaterialPtr->Textures.size() && cmd.MaterialPtr->Textures[slot.Index].IsReady() && cmd.MaterialPtr->Textures[slot.Index]->Type == Pitaya::Graphic::TextureType::Texture2D) ?
-                                                cmd.MaterialPtr->Textures[slot.Index]->Texture2DHandle : renderer->renderKit.Fallback.TextureHandle;
-                                            std::memcpy(block + slot.Offset, &tex2Dhandle, sizeof(tex2Dhandle));
-                                            buffers[writeIndex].MaterialTexturePatches.push_back(matByteOffset + slot.Offset);
-                                            break;
-
-                                        default: break;
-                                    }
-                                }
+                                matByteOffset = renderer->renderRegistry.GetMaterialPool().Acquire(cmd.MaterialPtr);
                             }
 
                             // 提交实例数据
@@ -691,12 +680,12 @@ namespace Pitaya::Render
                 afterBath += ProcessQueue(skinnedPass);	 // 先处理骨骼队列
                 afterBath += ProcessQueue(staticPass);	 // 后处理无骨骼的静态物体队列
 
-                Core::Print(Core::Color::Red, "[Batch] Before:%d to After:%d", beforeBatch, afterBath);
+                Pitaya::Core::Print(Pitaya::Core::Color::Red, "[Batch] Before:%d to After:%d", beforeBatch, afterBath);
             }
             inline void SwapBuffer()
             {
                 writeIndex = 1 - writeIndex;
-                INVOKE_POSTRENDERERSWAPBUFFER_HOOK
+                INVOKE_POSTRENDERPACKETSWAPBUFFER_HOOK
             }
             inline void Reserve()
             {
@@ -714,11 +703,19 @@ namespace Pitaya::Render
             }
 
         public:
-            inline auto& GetWriteBuffer() noexcept
+            inline const auto& GetWriteBuffer() const noexcept
             {
                 return buffers[writeIndex];
             }
             inline const auto& GetReadBuffer() const noexcept
+            {
+                return buffers[1 - writeIndex];
+            }
+            inline auto& GetWriteBuffer() noexcept
+            {
+                return buffers[writeIndex];
+            }
+            inline auto& GetReadBuffer() noexcept
             {
                 return buffers[1 - writeIndex];
             }
@@ -728,6 +725,520 @@ namespace Pitaya::Render
             std::array<Buffer, 2> buffers;	// [writeIndex] = main thread write, [1-writeIndex] = render thread read
             eastl::vector<DrawCommand> skinnedPass;
             eastl::vector<DrawCommand> staticPass;
+        };
+        class RenderRegistry
+        {
+        public:
+            class MaterialPool
+            {
+            public:
+                // PBR fits one slot. Larger layouts occupy consecutive slots.
+                inline static constexpr uint32_t SlotSize = 96;
+
+            public:
+                struct Update
+                {
+                    uint32_t Offset = 0;
+                    bool HasTexture = false;
+                    eastl::fixed_vector<std::byte, SlotSize> Data;
+                    eastl::fixed_vector<uint32_t, 6> TextureOffsets;
+                };
+
+            private:
+                struct Entry
+                {
+                    Update Params;
+                    Pitaya::Core::SlotMap<Pitaya::Graphic::Shader>::Handle Shader;
+                    uint64_t Frame = 0;
+                    uint32_t DrawOffset = 0;
+                };
+                struct Range
+                {
+                    uint32_t Offset;
+                    uint32_t Size;
+                };
+
+            public:
+                inline void Reserve()
+                {
+                    entries.reserve(128);
+                    staged.reserve(64);
+                    updates.reserve(64);
+
+                    // Slot zero always contains a valid PBR block using the render kit's fallback texture.
+                    Pitaya::Asset::Material fallback;
+                    fallback.Apply(Pitaya::Asset::MaterialData());
+                    const auto layout = Pitaya::Asset::MaterialData::CreateLayout();
+                    PITAYA_CHECK(layout.TotalBytes == SlotSize)
+                    auto& block = staged.emplace_back();
+                    InitializeBlock(block, layout);
+                    Capture(block, &fallback, layout);
+                }
+                inline void Clear()
+                {
+                    entries.clear();
+                    freeRanges.clear();
+                    retired.clear();
+                    staged.clear();
+                    updates.clear();
+                    nextOffset = SlotSize;
+                    frame = 1;
+                }
+
+            public:
+                // Only the main thread reads material objects. The render thread receives owned snapshots.
+                inline uint32_t Acquire(const Pitaya::Asset::Material* material)
+                {
+                    if (!material)
+                        return 0;
+
+                    auto* shader = material->Shader.Get();
+                    if (!shader || !shader->ParamLayout.TotalBytes)
+                        return 0;
+
+                    auto& entry = entries[material->SortId];
+                    if (entry.Frame == frame)
+                        return entry.DrawOffset;
+
+                    entry.Frame = frame;
+                    const auto& layout = shader->ParamLayout;
+                    auto& block = entry.Params;
+                    const bool reset = block.Data.size() != layout.TotalBytes || entry.Shader != shader->ShaderHandle;
+                    if (reset)
+                    {
+                        if (block.Offset && RangeSize(block.Data.size()) != RangeSize(layout.TotalBytes))
+                        {
+                            RetireBlock(block);
+                            block.Offset = 0;
+                        }
+                        InitializeBlock(block, layout);
+                        entry.Shader = shader->ShaderHandle;
+                    }
+
+                    // Compare once per visible material, including texture generations and public parameter edits.
+                    const bool changed = Capture(block, material, layout);
+                    if (layout.TotalBytes == SlotSize && layout.TextureCount == 6 && !block.HasTexture)
+                    {
+                        entry.DrawOffset = 0;
+                        return 0;
+                    }
+
+                    if (!block.Offset)
+                        block.Offset = Allocate(RangeSize(layout.TotalBytes));
+
+                    if (reset || changed || !entry.DrawOffset)
+                        staged.push_back(block);
+
+                    entry.DrawOffset = block.Offset;
+                    return entry.DrawOffset;
+                }
+                inline void Retire(uint32_t materialId)
+                {
+                    auto it = entries.find(materialId);
+                    if (it == entries.end())
+                        return;
+
+                    RetireBlock(it->second.Params);
+                    entries.erase(it);
+                }
+
+            public:
+                // EndRenderFrame waits for the previous frame's fence before handing off these updates.
+                inline void Commit()
+                {
+                    updates.swap(staged);
+                    staged.clear();
+
+                    for (const auto& range : retired)
+                        freeRanges.push_back(range);
+
+                    retired.clear();
+                    ++frame;
+                }
+                inline auto& GetUpdates() noexcept
+                {
+                    return updates;
+                }
+
+            private:
+                inline uint32_t Allocate(uint32_t size)
+                {
+                    for (size_t i = freeRanges.size(); i > 0; --i)
+                    {
+                        auto& range = freeRanges[i - 1];
+                        if (range.Size != size)
+                            continue;
+
+                        const auto offset = range.Offset;
+                        range = freeRanges.back();
+                        freeRanges.pop_back();
+                        return offset;
+                    }
+
+                    if (size > UINT32_MAX - nextOffset)
+                        throw std::length_error("Material buffer offset overflow.");
+
+                    const auto offset = nextOffset;
+                    nextOffset += size;
+                    return offset;
+                }
+                inline void RetireBlock(const Update& block)
+                {
+                    if (block.Offset)
+                        retired.push_back({ block.Offset, RangeSize(block.Data.size()) });
+                }
+                static inline uint32_t RangeSize(size_t bytes)
+                {
+                    const size_t size = (bytes + SlotSize - 1) / SlotSize * SlotSize;
+                    if (size > UINT32_MAX)
+                        throw std::length_error("Material block is too large.");
+
+                    return static_cast<uint32_t>(size);
+                }
+                static inline void InitializeBlock(Update& block, const Pitaya::Asset::MaterialParamLayout& layout)
+                {
+                    block.Data.assign(layout.TotalBytes, std::byte{});
+                    block.TextureOffsets.clear();
+                    for (const auto& slot : layout.Slots)
+                    {
+                        PITAYA_CHECK(slot.Offset <= layout.TotalBytes && slot.Size <= layout.TotalBytes - slot.Offset)
+                        if (slot.Type == Pitaya::Asset::ParamType::Texture)
+                            block.TextureOffsets.push_back(slot.Offset);
+                    }
+                }
+                static inline bool Capture(Update& block, const Pitaya::Asset::Material* material, const Pitaya::Asset::MaterialParamLayout& layout)
+                {
+                    bool changed = false;
+                    block.HasTexture = false;
+                    const auto write = [&](const Pitaya::Asset::ParamSlot& slot, const auto& value)
+                    {
+                        auto* destination = block.Data.data() + slot.Offset;
+                        PITAYA_CHECK(slot.Size == sizeof(value))
+                        if (std::memcmp(destination, &value, sizeof(value)) != 0)
+                        {
+                            std::memcpy(destination, &value, sizeof(value));
+                            changed = true;
+                        }
+                    };
+
+                    for (const auto& slot : layout.Slots)
+                    {
+                        switch (slot.Type)
+                        {
+                            case Pitaya::Asset::ParamType::Vector:
+                                write(slot, slot.Index < material->VectorParams.size() ? material->VectorParams[slot.Index] : glm::vec4(0.0f));
+                                break;
+
+                            case Pitaya::Asset::ParamType::Float:
+                                write(slot, slot.Index < material->FloatParams.size() ? material->FloatParams[slot.Index] : 0.0f);
+                                break;
+
+                            case Pitaya::Asset::ParamType::Texture:
+                                write(slot, ResolveTexture(block, material, slot.Index));
+                                break;
+
+                            default:
+                                break;
+                        }
+                    }
+                    return changed;
+                }
+                static inline Pitaya::Core::SlotMap<Pitaya::Graphic::Texture2D>::Handle ResolveTexture(Update& block, const Pitaya::Asset::Material* material, uint32_t index)
+                {
+                    Pitaya::Core::SlotMap<Pitaya::Graphic::Texture2D>::Handle handle;
+                    if (const auto* texture = material->ResolveTexture(index))
+                        handle = texture->Texture2DHandle;
+
+                    if (handle)
+                        block.HasTexture = true;
+
+                    return handle;
+                }
+
+            private:
+                uint64_t frame = 1;
+                uint32_t nextOffset = SlotSize;
+                eastl::unordered_map<uint32_t, Entry> entries;
+                eastl::vector<Range> freeRanges;
+                eastl::vector<Range> retired;
+                eastl::vector<Update> staged;
+                eastl::vector<Update> updates;
+            };
+
+        public:
+            // Submit, HasPendingCommands and AcquireCommands share the renderer's submission lock.
+            inline void Submit(eastl::vector<ResourceCommand>& commands)
+            {
+                if (commands.empty())
+                    return;
+
+                if (pendingCommands.empty())
+                {
+                    pendingCommands.swap(commands);
+                    return;
+                }
+
+                // Preserve submission order while the render thread is still consuming an earlier slice.
+                for (auto& command : commands)
+                    pendingCommands.push_back(std::move(command));
+                commands.clear();
+            }
+            inline bool HasPendingCommands() const noexcept
+            {
+                return !activeCommands.empty() || !pendingCommands.empty();
+            }
+            inline void AcquireCommands()
+            {
+                if (activeCommands.empty() && !pendingCommands.empty())
+                    activeCommands.swap(pendingCommands);
+            }
+            inline std::chrono::steady_clock::time_point GetNextUploadTime() const noexcept
+            {
+                return nextUploadTime;
+            }
+
+        public:
+            // Only the render thread consumes active commands, outside the submission lock.
+            inline void Execute(Renderer* renderer, bool drain)
+            {
+                if (activeCommands.empty())
+                    return;
+
+                const auto start = std::chrono::steady_clock::now();
+                nextUploadTime = start + IdleInterval;
+                size_t count = 0;
+                do
+                {
+                    auto& command = activeCommands[commandCursor];
+                    ExecuteCommand(renderer, command);
+                    // Release decoded pixels and mesh data even if the next slice runs several frames later.
+                    command.Data.emplace<std::monostate>();
+                    ++commandCursor;
+                    ++count;
+                } while (commandCursor < activeCommands.size() &&
+                    (drain || (count < MaxCommandsPerSlice && std::chrono::steady_clock::now() - start < UploadBudget)));
+
+                if (commandCursor == activeCommands.size())
+                {
+                    activeCommands.clear();
+                    commandCursor = 0;
+                }
+            }
+            inline void TakeResults(std::queue<ResourceResult>& out)
+            {
+                results.PopAll(out);
+            }
+            inline void Clear()
+            {
+                materialPool.Clear();
+                pendingCommands.clear();
+                activeCommands.clear();
+                commandCursor = 0;
+                results.PopAll();
+                nextUploadTime = {};
+            }
+            inline void Reserve()
+            {
+                materialPool.Reserve();
+                pendingCommands.reserve(64);
+                activeCommands.reserve(64);
+            }
+            inline MaterialPool& GetMaterialPool() noexcept
+            {
+                return materialPool;
+            }
+
+        private:
+            inline void ExecuteCommand(Renderer* renderer, ResourceCommand& command)
+            {
+                if (const auto* resources = std::get_if<ResourceHandles>(&command.Data))
+                {
+                    DestroyResources(*resources);
+                    return;
+                }
+
+                ResourceResult result{ command.Id, command.Revision, command.Type };
+                result.Success = std::visit([&]<typename T>(T & data) -> bool
+                {
+                    if constexpr (std::is_same_v<T, Pitaya::Import::Texture2DImportResult> ||
+                        std::is_same_v<T, Pitaya::Import::TextureCubemapImportResult>)
+                        return command.Type == ResourceType::Texture && Upload(data, result.Handles);
+                    else if constexpr (std::is_same_v<T, Pitaya::Import::ShaderImportResult>)
+                        return command.Type == ResourceType::Shader && Upload(data, result.Handles);
+                    else if constexpr (std::is_same_v<T, Pitaya::Import::StaticMeshImportResult> ||
+                        std::is_same_v<T, Pitaya::Import::SkinnedMeshImportResult>)
+                        return command.Type == ResourceType::Mesh && UploadMesh(data, result.Handles);
+                    else if constexpr (std::is_same_v<T, Pitaya::Import::RenderTargetImportResult>)
+                        return command.Type == ResourceType::RenderTarget && Upload(data, result.Handles);
+                    else if constexpr (std::is_same_v<T, Pitaya::Import::SkyBoxImportResult>)
+                        return command.Type == ResourceType::SkyBox && Upload(renderer, data, result.Handles);
+                    else
+                        return false;
+                }, command.Data);
+
+                if (!result.Success)
+                {
+                    DestroyResources(result.Handles);
+                    result.Handles = {};
+                }
+                results.Push(std::move(result));
+            }
+
+        private:
+            static inline void DestroyResources(const ResourceHandles& handles)
+            {
+                if (handles.VertexArrayHandle) { Pitaya::Graphic::DestroyVertexArray(handles.VertexArrayHandle); }
+                if (handles.VertexBufferHandle) { Pitaya::Graphic::DestroyVertexBuffer(handles.VertexBufferHandle); }
+                if (handles.IndexBufferHandle) { Pitaya::Graphic::DestroyIndexBuffer(handles.IndexBufferHandle); }
+                if (handles.ShaderHandle) { Pitaya::Graphic::DestroyShader(handles.ShaderHandle); }
+                if (handles.Texture2DHandle) { Pitaya::Graphic::DestroyTexture2D(handles.Texture2DHandle); }
+                if (handles.TextureCubemapHandle) { Pitaya::Graphic::DestroyTextureCubemap(handles.TextureCubemapHandle); }
+                if (handles.SceneFrameBufferHandle) { Pitaya::Graphic::DestroyFrameBuffer(handles.SceneFrameBufferHandle); }
+                for (const auto handle : handles.PingPongFrameBufferHandles) if (handle) { Pitaya::Graphic::DestroyFrameBuffer(handle); }
+                if (handles.FinalFrameBufferHandle) { Pitaya::Graphic::DestroyFrameBuffer(handles.FinalFrameBufferHandle); }
+                if (handles.EquirectHandle) { Pitaya::Graphic::DestroyTexture2D(handles.EquirectHandle); }
+                if (handles.EnvCubemapHandle) { Pitaya::Graphic::DestroyTextureCubemap(handles.EnvCubemapHandle); }
+                if (handles.IrradianceHandle) { Pitaya::Graphic::DestroyTextureCubemap(handles.IrradianceHandle); }
+                if (handles.PrefilteredHandle) { Pitaya::Graphic::DestroyTextureCubemap(handles.PrefilteredHandle); }
+            }
+            static inline bool ValidPixels(int width, int height, size_t bytes, Pitaya::Asset::TextureUsage usage)
+            {
+                // The upload source for HDR is RGBA32F, regardless of storage precision on the device.
+                const size_t stride = usage == Pitaya::Asset::TextureUsage::HDR ? 4 * sizeof(float) : 4;
+                return width > 0 && height > 0 && bytes % stride == 0 &&
+                    static_cast<uint64_t>(width) * height == bytes / stride;
+            }
+            static inline bool Upload(const Pitaya::Import::Texture2DImportResult& data, ResourceHandles& handles)
+            {
+                const auto format = Pitaya::Asset::TextureUsageToPixelFormat(data.Usage);
+                if (format == Pitaya::Graphic::PixelFormat::Invalid || !ValidPixels(data.Width, data.Height, data.Data.size(), data.Usage))
+                    return false;
+
+                handles.Texture2DHandle = Pitaya::Graphic::CreateTexture2D(data.Data.data(), data.Width, data.Height,
+                    format, data.IsGenerateMipmap, data.isNearest);
+                return static_cast<bool>(handles.Texture2DHandle);
+            }
+            static inline bool Upload(const Pitaya::Import::TextureCubemapImportResult& data, ResourceHandles& handles)
+            {
+                const auto format = Pitaya::Asset::TextureUsageToPixelFormat(data.Usage);
+                if (format == Pitaya::Graphic::PixelFormat::Invalid)
+                    return false;
+
+                const void* faces[6];
+                for (size_t i = 0; i < data.Data.size(); ++i)
+                {
+                    if (data.Width[i] != data.Width[0] || data.Height[i] != data.Width[0] ||
+                        !ValidPixels(data.Width[i], data.Height[i], data.Data[i].size(), data.Usage))
+                        return false;
+
+                    faces[i] = data.Data[i].data();
+                }
+                handles.TextureCubemapHandle = Pitaya::Graphic::CreateTextureCubemap(faces, data.Width.data(), data.Height.data(),
+                    format, data.IsGenerateMipmap, data.isNearest);
+                return static_cast<bool>(handles.TextureCubemapHandle);
+            }
+            static inline bool Upload(const Pitaya::Import::ShaderImportResult& data, ResourceHandles& handles)
+            {
+                if (data.VertexSource.empty() || data.FragmentSource.empty())
+                    return false;
+
+                if (data.Type == Pitaya::Graphic::Shader::VF)
+                {
+                    handles.ShaderHandle = Pitaya::Graphic::CreateShader(data.VertexSource.c_str(), data.VertexSource.size(),
+                        data.FragmentSource.c_str(), data.FragmentSource.size());
+                }
+                else if (data.Type == Pitaya::Graphic::Shader::VFG && !data.GeometrySource.empty())
+                {
+                    handles.ShaderHandle = Pitaya::Graphic::CreateShader(data.VertexSource.c_str(), data.VertexSource.size(),
+                        data.FragmentSource.c_str(), data.FragmentSource.size(), data.GeometrySource.c_str(), data.GeometrySource.size());
+                }
+                return static_cast<bool>(handles.ShaderHandle);
+            }
+            template<typename MeshData>
+            static inline bool UploadMesh(MeshData& data, ResourceHandles& handles)
+            {
+                const auto stride = data.VertexLayout.GetStride();
+                if (data.Vertices.empty() || data.Indices.empty() || !stride ||
+                    data.Vertices.size() > UINT32_MAX / sizeof(float) || data.Indices.size() > UINT32_MAX / sizeof(uint32_t))
+                    return false;
+
+                const auto bytes = static_cast<uint32_t>(data.Vertices.size() * sizeof(float));
+                if (bytes % stride != 0)
+                    return false;
+
+                handles.VertexArrayHandle = Pitaya::Graphic::CreateVertexArray();
+                if (!handles.VertexArrayHandle)
+                    return false;
+
+                handles.VertexBufferHandle = Pitaya::Graphic::CreateVertexBuffer(data.Vertices.data(), bytes, std::move(data.VertexLayout));
+                if (!handles.VertexBufferHandle)
+                    return false;
+
+                handles.IndexBufferHandle = Pitaya::Graphic::CreateIndexBuffer(data.Indices.data(), static_cast<uint32_t>(data.Indices.size()));
+                return handles.IndexBufferHandle && Pitaya::Graphic::LinkVertexArray(
+                    handles.VertexArrayHandle, handles.VertexBufferHandle, handles.IndexBufferHandle);
+            }
+            static inline bool ValidFrameBuffer(const Pitaya::Graphic::FrameBufferSpecification& spec)
+            {
+                return spec.Width && spec.Height && spec.Samples && spec.Width <= INT32_MAX &&
+                    spec.Height <= INT32_MAX && spec.Samples <= INT32_MAX &&
+                    spec.ColorFormat < Pitaya::Graphic::PixelFormat::Invalid && !Pitaya::Graphic::PixelFormatIsDepth(spec.ColorFormat) &&
+                    (spec.DepthFormat == Pitaya::Graphic::PixelFormat::Invalid || Pitaya::Graphic::PixelFormatIsDepth(spec.DepthFormat));
+            }
+            static inline bool Upload(const Pitaya::Import::RenderTargetImportResult& data, ResourceHandles& handles)
+            {
+                if (!ValidFrameBuffer(data.SceneFrameBufferSpecification) ||
+                    !ValidFrameBuffer(data.PingPongFrameBufferSpecification) || !ValidFrameBuffer(data.FinalFrameBufferSpecification))
+                    return false;
+
+                handles.SceneFrameBufferHandle = Pitaya::Graphic::CreateFrameBuffer(data.SceneFrameBufferSpecification);
+                if (!handles.SceneFrameBufferHandle)
+                    return false;
+
+                for (auto& handle : handles.PingPongFrameBufferHandles)
+                {
+                    handle = Pitaya::Graphic::CreateFrameBuffer(data.PingPongFrameBufferSpecification);
+                    if (!handle)
+                        return false;
+                }
+                handles.FinalFrameBufferHandle = Pitaya::Graphic::CreateFrameBuffer(data.FinalFrameBufferSpecification);
+                return static_cast<bool>(handles.FinalFrameBufferHandle);
+            }
+            static inline bool Upload(Renderer* renderer, const Pitaya::Import::SkyBoxImportResult& data, ResourceHandles& handles)
+            {
+                if (!ValidPixels(data.Width, data.Height, data.Data.size() * sizeof(float), Pitaya::Asset::TextureUsage::HDR))
+                    return false;
+
+                handles.EquirectHandle = Pitaya::Graphic::CreateTexture2D(data.Data.data(), data.Width, data.Height,
+                    Pitaya::Graphic::PixelFormat::RGBA16F, false, false);
+                if (!handles.EquirectHandle)
+                    return false;
+
+                handles.EnvCubemapHandle = Pitaya::Graphic::CreateEmptyTextureCubemap(512, 10, Pitaya::Graphic::PixelFormat::RGBA16F);
+                if (!handles.EnvCubemapHandle)
+                    return false;
+
+                handles.IrradianceHandle = Pitaya::Graphic::CreateEmptyTextureCubemap(32, 1, Pitaya::Graphic::PixelFormat::RGBA16F);
+                if (!handles.IrradianceHandle)
+                    return false;
+
+                handles.PrefilteredHandle = Pitaya::Graphic::CreateEmptyTextureCubemap(256, 6, Pitaya::Graphic::PixelFormat::RGBA16F);
+                return handles.PrefilteredHandle &&
+                    renderer->Bake({ handles.EquirectHandle, handles.EnvCubemapHandle, handles.IrradianceHandle, handles.PrefilteredHandle });
+            }
+
+        private:
+            inline static constexpr size_t MaxCommandsPerSlice = 5;
+            inline static constexpr std::chrono::milliseconds UploadBudget{2};
+            inline static constexpr std::chrono::milliseconds IdleInterval{16};
+
+        private:
+            size_t commandCursor = 0;
+            std::chrono::steady_clock::time_point nextUploadTime;
+            eastl::vector<ResourceCommand> pendingCommands;
+            eastl::vector<ResourceCommand> activeCommands;
+            Pitaya::Core::ThreadSafeQueue<ResourceResult> results;
+            Pitaya::Render::Renderer::RenderRegistry::MaterialPool materialPool;
         };
 
     private:
@@ -741,39 +1252,48 @@ namespace Pitaya::Render
         Renderer& operator=(Renderer&&) = delete;
 
     private:
-        inline bool Initialize(void* nativeWindow)
+        inline bool Initialize()
         {
-            // reserve render packet
             renderPacket.Reserve();
-
-            // start render thread
-            isRunning.store(true, std::memory_order_release);
-            renderThread = Pitaya::Thread::RegisterThread(Pitaya::Thread::ThreadType::Render, "Render",
-                &Pitaya::Render::Renderer::BootstrapRenderThread, this, nativeWindow);
-
-			// if render thread register failed, throw exception
-            if (renderThread == Pitaya::Core::Thread::Identifier::Invalid)
-                throw std::runtime_error("Render Thread Register Fail!");
-
-            // invoke hook func
-            INVOKE_POSTRENDERERINTIALIZE_HOOK(nativeWindow)
+            renderRegistry.Reserve();
             return true;
         }
         inline void Release()
         {
-            // terminate render thread
-            {
-                std::lock_guard lock(mutex);
-                isRunning.store(false, std::memory_order_release);
-            }
-            cond.notify_one();
-            Pitaya::Thread::JoinThread(renderThread);
-
-            // clear render packet
             renderPacket.Clear();
+            renderRegistry.Clear();
+        }
+        inline bool Startup(void* nativeWindow)
+        {
+            // Prepare the editor's main-thread state before the render thread can access it.
+            if (!INVOKE_PRERENDERERSTARTUP_HOOK(nativeWindow))
+                return false;
 
-            //invoke hook func
-            INVOKE_POSTRENDERERRELEASE_HOOK
+            isRunning = true;
+            renderReady = false;
+            renderThread = Pitaya::Thread::RegisterThread(Pitaya::Thread::ThreadType::Render, "Render",
+                &Pitaya::Render::Renderer::RenderThreadEntry, this, nativeWindow);
+            if (renderThread == Pitaya::Core::Thread::Identifier::Invalid)
+                throw std::runtime_error("Render Thread Register Fail!");
+
+            std::unique_lock lock(mutex);
+            cond.wait(lock, [this] { return renderReady || !isRunning; });
+            return renderReady;
+        }
+        inline void Shutdown() noexcept
+        {
+            {
+                std::scoped_lock lock(mutex);
+                isRunning = false;
+            }
+            if (renderThread != Pitaya::Core::Thread::Identifier::Invalid)
+            {
+                cond.notify_all();
+                Pitaya::Thread::JoinThread(renderThread);
+                renderThread = Pitaya::Core::Thread::Identifier::Invalid;
+            }
+
+            INVOKE_POSTRENDERERSHUTDOWN_HOOK
         }
 
     private:
@@ -783,28 +1303,89 @@ namespace Pitaya::Render
     private:
         inline void RenderThread(void* nativeWindow)
         {
-            InitializeRenderContext(nativeWindow);
-            renderKit.Build(Pitaya::Core::PassKey<Pitaya::Render::Renderer>(), this);
-            INVOKE_POSTRENDERCONTEXTINITIALIZED_HOOK(renderKit.MainDisplayRenderTarget.FinalFrameBufferHandle)
+            bool contextInitialized = false;
+            bool kitBuilt = false;
+            try
+            {
+                contextInitialized = InitializeRenderContext(nativeWindow);
+                if (contextInitialized)
+                {
+                    renderKit.Build(Pitaya::Core::PassKey<Pitaya::Render::Renderer>(), this);
+                    kitBuilt = true;
+                }
+            }
+            catch (const std::exception& error)
+            {
+                Pitaya::Log::Error("Render thread startup failed: {}", error.what());
+            }
+            catch (...)
+            {
+                Pitaya::Log::Error("Render thread startup failed.");
+            }
 
+            const bool ready = kitBuilt && INVOKE_POSTRENDERCONTEXTINITIALIZED_HOOK(renderKit.MainDisplayRenderTarget.FinalFrameBufferHandle);
+            {
+                std::scoped_lock lock(mutex);
+                renderReady = ready;
+                if (!ready)
+                    isRunning = false;
+            }
+            cond.notify_one();
+
+            if (!ready)
+            {
+                if (contextInitialized)
+                    ReleaseRenderResources(kitBuilt);
+                return;
+            }
+
+            // render thread loop
             while (true)
             {
-                std::unique_lock<std::mutex> lock(mutex);
-                cond.wait(lock, [this] { return renderPacket.IsRemain() || INVOKE_SHOULDWAKEUPRENDERTHREAD_HOOK ||
-                    Pitaya::Asset::IsUploadedToGPU(Pitaya::Core::PassKey<Pitaya::Render::Renderer>()) || !isRunning.load(std::memory_order_acquire); });
-                if (!isRunning.load(std::memory_order_acquire)) { break; }
+                bool drawFrame = false;
+                bool stopping = false;
 
-                Pitaya::Asset::SyncAssetToGPU(Pitaya::Core::PassKey<Pitaya::Render::Renderer>());
-                if (renderPacket.IsRemain() || INVOKE_SHOULDWAKEUPRENDERTHREAD_HOOK)
+                {
+                    std::unique_lock lock(mutex);
+                    cond.wait(lock, [&] { return framePending || !isRunning || renderRegistry.HasPendingCommands(); });
+                    // A sleeping or minimized player still advances uploads, at most one slice per idle interval.
+                    const auto nextIdleSlice = renderRegistry.GetNextUploadTime();
+                    if (!framePending && isRunning && std::chrono::steady_clock::now() < nextIdleSlice)
+                        cond.wait_until(lock, nextIdleSlice, [this] { return framePending || !isRunning; });
+
+                    drawFrame = framePending;
+                    stopping = !isRunning;
+                    if (stopping && !drawFrame && !renderRegistry.HasPendingCommands())
+                        break;
+
+                    renderRegistry.AcquireCommands();
+                }
+
+                // A release in this batch may target handles used by the last submitted frame.
+                if (drawFrame)
                 {
                     NewRenderFrame();
                     renderPacket.ParseCommand(this);
                     SwapBuffer();
                     WaitFence();
+
+                    {
+                        std::scoped_lock lock(mutex);
+                        framePending = false;
+                    }
+                    cond.notify_one();
                 }
+
+                renderRegistry.Execute(this, stopping);
             }
 
-            INVOKE_PRERENDERCONTEXTINRELEASED_HOOK
+            ReleaseRenderResources(true);
+        }
+        inline void ReleaseRenderResources(bool kitBuilt) noexcept
+        {
+            if (kitBuilt)
+                INVOKE_PRERENDERCONTEXTRELEASE_HOOK
+
             Pitaya::Graphic::DestroyAllGPUResource();
             ReleaseRenderContext();
         }
@@ -822,9 +1403,30 @@ namespace Pitaya::Render
         void ExecuteCommand(const Pitaya::Render::BeginShadowPassCommand*) const;
         void ExecuteCommand(const Pitaya::Render::DrawSkyboxCommand*) const;
 
-    public:
+    private:
         bool Bake(const Pitaya::Render::IBLBakeInput&) const;
         bool Bake(const Pitaya::Render::BRDFLUTBakeInput&) const;
+
+    public:
+        inline void SubmitResources(Pitaya::Core::PassKey<Pitaya::Engine::Engine>, eastl::vector<ResourceCommand>& commands, eastl::vector<uint32_t>& retiredMaterials)
+        {
+            for (const auto id : retiredMaterials)
+                renderRegistry.GetMaterialPool().Retire(id);
+            retiredMaterials.clear();
+
+            if (commands.empty())
+                return;
+
+            {
+                std::scoped_lock lock(mutex);
+                renderRegistry.Submit(commands);
+            }
+            cond.notify_one();
+        }
+        inline void TakeResourceResults(Pitaya::Core::PassKey<Pitaya::Engine::Engine>, std::queue<ResourceResult>& out)
+        {
+            renderRegistry.TakeResults(out);
+        }
 
     public:
         inline void BeginRenderFrame(Pitaya::Core::PassKey<RenderPipeline>)
@@ -1196,8 +1798,14 @@ namespace Pitaya::Render
 
             //交换渲染缓冲区
             {
-                std::lock_guard<std::mutex> lock(mutex);
+                std::unique_lock lock(mutex);
+                // The render thread owns the read buffer until the frame has retired.
+                cond.wait(lock, [this] { return !framePending || !isRunning; });
+                if (!isRunning) { return; }
                 renderPacket.SwapBuffer();
+                framePending = renderPacket.IsRemain() || INVOKE_HASADDITIONALDRAWDATA_HOOK;
+                if (framePending)
+                    renderRegistry.GetMaterialPool().Commit();
             }
 
             //唤醒渲染线程工作
@@ -1205,19 +1813,24 @@ namespace Pitaya::Render
         }
 
     private:
-        inline static void BootstrapRenderThread(void* renderer, void* nativeWindow)
+        inline static void RenderThreadEntry(void* renderer, void* nativeWindow)
         {
             static_cast<Pitaya::Render::Renderer*>(renderer)->RenderThread(nativeWindow);
         }
 
     private:
+        bool isRunning = false;
+        bool renderReady = false;
+        bool framePending = false;
+
+    private:
         std::mutex mutex;
         std::condition_variable cond;
-        std::atomic<bool> isRunning { false };
         Pitaya::Core::Thread::Identifier renderThread;
         Pitaya::Core::Storage<sizeof(void*)> backendStorage;
         Pitaya::Render::Renderer::RenderKit renderKit;
         Pitaya::Render::Renderer::RenderPacket renderPacket;
+        Pitaya::Render::Renderer::RenderRegistry renderRegistry;
     };
 }
 

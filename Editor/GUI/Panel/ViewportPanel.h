@@ -1,7 +1,6 @@
 #pragma once
 
 #include<Editor/GUI/Panel/Panel.h>
-#include<Core/Asset/AssetRef.h>
 #include<Asset/Common/RenderTarget.h>
 #include<Asset/Common/FuncTable.h>
 #include<eastl/string_view.h>

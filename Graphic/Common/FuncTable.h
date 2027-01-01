@@ -12,7 +12,7 @@
 namespace Pitaya::Engine
 {
 	template<>
-	struct FuncTable<Pitaya::Graphic::RHIDevice>
+	struct FuncTable<Pitaya::Graphic::GraphicsDevice>
 	{
 		friend class Pitaya::Engine::Engine;
 	private:
@@ -305,146 +305,146 @@ namespace Pitaya::Graphic
 {
 	inline void DestroyAllGPUResource()
 	{
-		Pitaya::Engine::Context::Instance().GetFuncTable<Pitaya::Graphic::RHIDevice>().InvokeOnDestroyAllGPUResource();
+		Pitaya::Engine::Context::Instance().GetFuncTable<Pitaya::Graphic::GraphicsDevice>().InvokeOnDestroyAllGPUResource();
 	}
 	inline bool LinkVertexArray(Pitaya::Core::SlotMap<Pitaya::Graphic::VertexArray>::Handle vaoHandle,
 		Pitaya::Core::SlotMap<Pitaya::Graphic::VertexBuffer>::Handle vboHandle, Pitaya::Core::SlotMap<Pitaya::Graphic::IndexBuffer>::Handle eboHandle)
 	{
-		return Pitaya::Engine::Context::Instance().GetFuncTable<Pitaya::Graphic::RHIDevice>().InvokeOnLinkVertexArray(vaoHandle, vboHandle, eboHandle);
+		return Pitaya::Engine::Context::Instance().GetFuncTable<Pitaya::Graphic::GraphicsDevice>().InvokeOnLinkVertexArray(vaoHandle, vboHandle, eboHandle);
 	}
 
 	inline auto CreateVertexArray()
 	{
-		return Pitaya::Engine::Context::Instance().GetFuncTable<Pitaya::Graphic::RHIDevice>().InvokeOnCreateVertexArray();
+		return Pitaya::Engine::Context::Instance().GetFuncTable<Pitaya::Graphic::GraphicsDevice>().InvokeOnCreateVertexArray();
 	}
 	inline auto CreateVertexBuffer(const float* vertices, uint32_t size, Pitaya::Graphic::BufferLayout layout)
 	{
-		return Pitaya::Engine::Context::Instance().GetFuncTable<Pitaya::Graphic::RHIDevice>().InvokeOnCreateVertexBuffer(vertices, size, layout);
+		return Pitaya::Engine::Context::Instance().GetFuncTable<Pitaya::Graphic::GraphicsDevice>().InvokeOnCreateVertexBuffer(vertices, size, layout);
 	}
 	inline auto CreateIndexBuffer(const uint32_t* indices, uint32_t count)
 	{
-		return Pitaya::Engine::Context::Instance().GetFuncTable<Pitaya::Graphic::RHIDevice>().InvokeOnCreateIndexBuffer(indices, count);
+		return Pitaya::Engine::Context::Instance().GetFuncTable<Pitaya::Graphic::GraphicsDevice>().InvokeOnCreateIndexBuffer(indices, count);
 	}
 	inline auto CreateShader(const char* vertexSource, size_t vertexSize, const char* fragmentSource, size_t fragmentSize)
 	{
-		return Pitaya::Engine::Context::Instance().GetFuncTable<Pitaya::Graphic::RHIDevice>().InvokeOnCreateShaderVF(vertexSource, vertexSize, fragmentSource, fragmentSize);
+		return Pitaya::Engine::Context::Instance().GetFuncTable<Pitaya::Graphic::GraphicsDevice>().InvokeOnCreateShaderVF(vertexSource, vertexSize, fragmentSource, fragmentSize);
 	}
 	inline auto CreateShader(const char* vertexSource, size_t vertexSize, const char* fragmentSource, size_t fragmentSize, const char* geometrySource, size_t geometrySize)
 	{
-		return Pitaya::Engine::Context::Instance().GetFuncTable<Pitaya::Graphic::RHIDevice>().InvokeOnCreateShaderVFG(vertexSource, vertexSize, fragmentSource, fragmentSize, geometrySource, geometrySize);
+		return Pitaya::Engine::Context::Instance().GetFuncTable<Pitaya::Graphic::GraphicsDevice>().InvokeOnCreateShaderVFG(vertexSource, vertexSize, fragmentSource, fragmentSize, geometrySource, geometrySize);
 	}
 	inline auto CreateTexture2D(const void* data, int width, int height, Pitaya::Graphic::PixelFormat format, bool isGenerateMipmap, bool isNearest)
 	{
-		return Pitaya::Engine::Context::Instance().GetFuncTable<Pitaya::Graphic::RHIDevice>().InvokeOnCreateTexture2D(data, width, height, format, isGenerateMipmap, isNearest);
+		return Pitaya::Engine::Context::Instance().GetFuncTable<Pitaya::Graphic::GraphicsDevice>().InvokeOnCreateTexture2D(data, width, height, format, isGenerateMipmap, isNearest);
 	}
 	inline auto CreateTextureCubemap(const void** datas, const int* widths, const int* heights, Pitaya::Graphic::PixelFormat format, bool isGenerateMipmap, bool isNearest)
 	{
-		return Pitaya::Engine::Context::Instance().GetFuncTable<Pitaya::Graphic::RHIDevice>().InvokeOnCreateTextureCubemap(datas, widths, heights, format, isGenerateMipmap, isNearest);
+		return Pitaya::Engine::Context::Instance().GetFuncTable<Pitaya::Graphic::GraphicsDevice>().InvokeOnCreateTextureCubemap(datas, widths, heights, format, isGenerateMipmap, isNearest);
 	}
 	inline auto CreateEmptyTextureCubemap(int size, int mipLevels, Pitaya::Graphic::PixelFormat format)
 	{
-		return Pitaya::Engine::Context::Instance().GetFuncTable<Pitaya::Graphic::RHIDevice>().InvokeOnCreateEmptyTextureCubemap(size, mipLevels, format);
+		return Pitaya::Engine::Context::Instance().GetFuncTable<Pitaya::Graphic::GraphicsDevice>().InvokeOnCreateEmptyTextureCubemap(size, mipLevels, format);
 	}
 	inline auto CreateTexture2DArray(int width, int height, int layers, Pitaya::Graphic::PixelFormat format)
 	{
-		return Pitaya::Engine::Context::Instance().GetFuncTable<Pitaya::Graphic::RHIDevice>().InvokeOnCreateTexture2DArray(width, height, layers, format);
+		return Pitaya::Engine::Context::Instance().GetFuncTable<Pitaya::Graphic::GraphicsDevice>().InvokeOnCreateTexture2DArray(width, height, layers, format);
 	}
 	inline auto CreateUniformBuffer(uint32_t size, uint32_t bindingPoint)
 	{
-		return Pitaya::Engine::Context::Instance().GetFuncTable<Pitaya::Graphic::RHIDevice>().InvokeOnCreateUniformBuffer(size, bindingPoint);
+		return Pitaya::Engine::Context::Instance().GetFuncTable<Pitaya::Graphic::GraphicsDevice>().InvokeOnCreateUniformBuffer(size, bindingPoint);
 	}
 	inline auto CreateFrameBuffer(const Pitaya::Graphic::FrameBufferSpecification& spec)
 	{
-		return Pitaya::Engine::Context::Instance().GetFuncTable<Pitaya::Graphic::RHIDevice>().InvokeOnCreateFrameBuffer(spec);
+		return Pitaya::Engine::Context::Instance().GetFuncTable<Pitaya::Graphic::GraphicsDevice>().InvokeOnCreateFrameBuffer(spec);
 	}
 	inline auto CreateEmptyFrameBuffer()
 	{
-		return Pitaya::Engine::Context::Instance().GetFuncTable<Pitaya::Graphic::RHIDevice>().InvokeOnCreateEmptyFrameBuffer();
+		return Pitaya::Engine::Context::Instance().GetFuncTable<Pitaya::Graphic::GraphicsDevice>().InvokeOnCreateEmptyFrameBuffer();
 	}
 	inline auto CreateShaderStorageBuffer(uint32_t size, uint32_t bindingPoint)
 	{
-		return Pitaya::Engine::Context::Instance().GetFuncTable<Pitaya::Graphic::RHIDevice>().InvokeOnCreateShaderStorageBuffer(size, bindingPoint);
+		return Pitaya::Engine::Context::Instance().GetFuncTable<Pitaya::Graphic::GraphicsDevice>().InvokeOnCreateShaderStorageBuffer(size, bindingPoint);
 	}
 
 	inline bool DestroyVertexArray(Pitaya::Core::SlotMap<Pitaya::Graphic::VertexArray>::Handle handle)
 	{
-		return Pitaya::Engine::Context::Instance().GetFuncTable<Pitaya::Graphic::RHIDevice>().InvokeOnDestroyVertexArray(handle);
+		return Pitaya::Engine::Context::Instance().GetFuncTable<Pitaya::Graphic::GraphicsDevice>().InvokeOnDestroyVertexArray(handle);
 	}
 	inline bool DestroyVertexBuffer(Pitaya::Core::SlotMap<Pitaya::Graphic::VertexBuffer>::Handle handle)
 	{
-		return Pitaya::Engine::Context::Instance().GetFuncTable<Pitaya::Graphic::RHIDevice>().InvokeOnDestroyVertexBuffer(handle);
+		return Pitaya::Engine::Context::Instance().GetFuncTable<Pitaya::Graphic::GraphicsDevice>().InvokeOnDestroyVertexBuffer(handle);
 	}
 	inline bool DestroyIndexBuffer(Pitaya::Core::SlotMap<Pitaya::Graphic::IndexBuffer>::Handle handle)
 	{
-		return Pitaya::Engine::Context::Instance().GetFuncTable<Pitaya::Graphic::RHIDevice>().InvokeOnDestroyIndexBuffer(handle);
+		return Pitaya::Engine::Context::Instance().GetFuncTable<Pitaya::Graphic::GraphicsDevice>().InvokeOnDestroyIndexBuffer(handle);
 	}
 	inline bool DestroyShader(Pitaya::Core::SlotMap<Pitaya::Graphic::Shader>::Handle handle)
 	{
-		return Pitaya::Engine::Context::Instance().GetFuncTable<Pitaya::Graphic::RHIDevice>().InvokeOnDestroyShader(handle);
+		return Pitaya::Engine::Context::Instance().GetFuncTable<Pitaya::Graphic::GraphicsDevice>().InvokeOnDestroyShader(handle);
 	}
 	inline bool DestroyTexture2D(Pitaya::Core::SlotMap<Pitaya::Graphic::Texture2D>::Handle handle)
 	{
-		return Pitaya::Engine::Context::Instance().GetFuncTable<Pitaya::Graphic::RHIDevice>().InvokeOnDestroyTexture2D(handle);
+		return Pitaya::Engine::Context::Instance().GetFuncTable<Pitaya::Graphic::GraphicsDevice>().InvokeOnDestroyTexture2D(handle);
 	}
 	inline bool DestroyTextureCubemap(Pitaya::Core::SlotMap<Pitaya::Graphic::TextureCubemap>::Handle handle)
 	{
-		return Pitaya::Engine::Context::Instance().GetFuncTable<Pitaya::Graphic::RHIDevice>().InvokeOnDestroyTextureCubemap(handle);
+		return Pitaya::Engine::Context::Instance().GetFuncTable<Pitaya::Graphic::GraphicsDevice>().InvokeOnDestroyTextureCubemap(handle);
 	}
 	inline bool DestroyTexture2DArray(Pitaya::Core::SlotMap<Pitaya::Graphic::Texture2DArray>::Handle handle)
 	{
-		return Pitaya::Engine::Context::Instance().GetFuncTable<Pitaya::Graphic::RHIDevice>().InvokeOnDestroyTexture2DArray(handle);
+		return Pitaya::Engine::Context::Instance().GetFuncTable<Pitaya::Graphic::GraphicsDevice>().InvokeOnDestroyTexture2DArray(handle);
 	}
 	inline bool DestroyUniformBuffer(Pitaya::Core::SlotMap<Pitaya::Graphic::UniformBuffer>::Handle handle)
 	{
-		return Pitaya::Engine::Context::Instance().GetFuncTable<Pitaya::Graphic::RHIDevice>().InvokeOnDestroyUniformBuffer(handle);
+		return Pitaya::Engine::Context::Instance().GetFuncTable<Pitaya::Graphic::GraphicsDevice>().InvokeOnDestroyUniformBuffer(handle);
 	}
 	inline bool DestroyFrameBuffer(Pitaya::Core::SlotMap<Pitaya::Graphic::FrameBuffer>::Handle handle)
 	{
-		return Pitaya::Engine::Context::Instance().GetFuncTable<Pitaya::Graphic::RHIDevice>().InvokeOnDestroyFrameBuffer(handle);
+		return Pitaya::Engine::Context::Instance().GetFuncTable<Pitaya::Graphic::GraphicsDevice>().InvokeOnDestroyFrameBuffer(handle);
 	}
 	inline bool DestroyShaderStorageBuffer(Pitaya::Core::SlotMap<Pitaya::Graphic::ShaderStorageBuffer>::Handle handle)
 	{
-		return Pitaya::Engine::Context::Instance().GetFuncTable<Pitaya::Graphic::RHIDevice>().InvokeOnDestroyShaderStorageBuffer(handle);
+		return Pitaya::Engine::Context::Instance().GetFuncTable<Pitaya::Graphic::GraphicsDevice>().InvokeOnDestroyShaderStorageBuffer(handle);
 	}
 
 	inline bool GetVertexArray(Pitaya::Core::SlotMap<Pitaya::Graphic::VertexArray>::Handle handle, Pitaya::Graphic::VertexArray& outItem)
 	{
-		return Pitaya::Engine::Context::Instance().GetFuncTable<Pitaya::Graphic::RHIDevice>().InvokeOnGetVertexArray(handle, outItem);
+		return Pitaya::Engine::Context::Instance().GetFuncTable<Pitaya::Graphic::GraphicsDevice>().InvokeOnGetVertexArray(handle, outItem);
 	}
 	inline bool GetVertexBuffer(Pitaya::Core::SlotMap<Pitaya::Graphic::VertexBuffer>::Handle handle, Pitaya::Graphic::VertexBuffer& outItem)
 	{
-		return Pitaya::Engine::Context::Instance().GetFuncTable<Pitaya::Graphic::RHIDevice>().InvokeOnGetVertexBuffer(handle, outItem);
+		return Pitaya::Engine::Context::Instance().GetFuncTable<Pitaya::Graphic::GraphicsDevice>().InvokeOnGetVertexBuffer(handle, outItem);
 	}
 	inline bool GetIndexBuffer(Pitaya::Core::SlotMap<Pitaya::Graphic::IndexBuffer>::Handle handle, Pitaya::Graphic::IndexBuffer& outItem)
 	{
-		return Pitaya::Engine::Context::Instance().GetFuncTable<Pitaya::Graphic::RHIDevice>().InvokeOnGetIndexBuffer(handle, outItem);
+		return Pitaya::Engine::Context::Instance().GetFuncTable<Pitaya::Graphic::GraphicsDevice>().InvokeOnGetIndexBuffer(handle, outItem);
 	}
 	inline bool GetShader(Pitaya::Core::SlotMap<Pitaya::Graphic::Shader>::Handle handle, Pitaya::Graphic::Shader& outItem)
 	{
-		return Pitaya::Engine::Context::Instance().GetFuncTable<Pitaya::Graphic::RHIDevice>().InvokeOnGetShader(handle, outItem);
+		return Pitaya::Engine::Context::Instance().GetFuncTable<Pitaya::Graphic::GraphicsDevice>().InvokeOnGetShader(handle, outItem);
 	}
 	inline bool GetTexture2D(Pitaya::Core::SlotMap<Pitaya::Graphic::Texture2D>::Handle handle, Pitaya::Graphic::Texture2D& outItem)
 	{
-		return Pitaya::Engine::Context::Instance().GetFuncTable<Pitaya::Graphic::RHIDevice>().InvokeOnGetTexture2D(handle, outItem);
+		return Pitaya::Engine::Context::Instance().GetFuncTable<Pitaya::Graphic::GraphicsDevice>().InvokeOnGetTexture2D(handle, outItem);
 	}
 	inline bool GetTextureCubemap(Pitaya::Core::SlotMap<Pitaya::Graphic::TextureCubemap>::Handle handle, Pitaya::Graphic::TextureCubemap& outItem)
 	{
-		return Pitaya::Engine::Context::Instance().GetFuncTable<Pitaya::Graphic::RHIDevice>().InvokeOnGetTextureCubemap(handle, outItem);
+		return Pitaya::Engine::Context::Instance().GetFuncTable<Pitaya::Graphic::GraphicsDevice>().InvokeOnGetTextureCubemap(handle, outItem);
 	}
 	inline bool GetTexture2DArray(Pitaya::Core::SlotMap<Pitaya::Graphic::Texture2DArray>::Handle handle, Pitaya::Graphic::Texture2DArray& outItem)
 	{
-		return Pitaya::Engine::Context::Instance().GetFuncTable<Pitaya::Graphic::RHIDevice>().InvokeOnGetTexture2DArray(handle, outItem);
+		return Pitaya::Engine::Context::Instance().GetFuncTable<Pitaya::Graphic::GraphicsDevice>().InvokeOnGetTexture2DArray(handle, outItem);
 	}
 	inline bool GetUniformBuffer(Pitaya::Core::SlotMap<Pitaya::Graphic::UniformBuffer>::Handle handle, Pitaya::Graphic::UniformBuffer& outItem)
 	{
-		return Pitaya::Engine::Context::Instance().GetFuncTable<Pitaya::Graphic::RHIDevice>().InvokeOnGetUniformBuffer(handle, outItem);
+		return Pitaya::Engine::Context::Instance().GetFuncTable<Pitaya::Graphic::GraphicsDevice>().InvokeOnGetUniformBuffer(handle, outItem);
 	}
 	inline bool GetFrameBuffer(Pitaya::Core::SlotMap<Pitaya::Graphic::FrameBuffer>::Handle handle, Pitaya::Graphic::FrameBuffer& outItem)
 	{
-		return Pitaya::Engine::Context::Instance().GetFuncTable<Pitaya::Graphic::RHIDevice>().InvokeOnGetFrameBuffer(handle, outItem);
+		return Pitaya::Engine::Context::Instance().GetFuncTable<Pitaya::Graphic::GraphicsDevice>().InvokeOnGetFrameBuffer(handle, outItem);
 	}
 	inline bool GetShaderStorageBuffer(Pitaya::Core::SlotMap<Pitaya::Graphic::ShaderStorageBuffer>::Handle handle, Pitaya::Graphic::ShaderStorageBuffer& outItem)
 	{
-		return Pitaya::Engine::Context::Instance().GetFuncTable<Pitaya::Graphic::RHIDevice>().InvokeOnGetShaderStorageBuffer(handle, outItem);
+		return Pitaya::Engine::Context::Instance().GetFuncTable<Pitaya::Graphic::GraphicsDevice>().InvokeOnGetShaderStorageBuffer(handle, outItem);
 	}
 }

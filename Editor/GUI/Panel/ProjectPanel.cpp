@@ -3,12 +3,13 @@
 #include<Editor/GUI/Utils/InputText.h>
 #include<Editor/GUI/Utils/Layout.h>
 #include<Editor/GUI/Utils/ScriptDragDrop.h>
-#include<Core/Utils/File.h>
+#include<IO/Common/FuncTable.h>
+#include<Core/Utils/Path.h>
 #include<Core/Utils/String.h>
+#include<Log/Common/FuncTable.h>
 
 #include<algorithm>
-#include<cerrno>
-#include<cstdio>
+#include<string>
 #include<string_view>
 
 namespace
@@ -39,14 +40,15 @@ namespace
             return IM_COL32(232, 180, 79, 255);
         return script ? IM_COL32(124, 202, 162, 255) : IM_COL32(177, 177, 177, 255);
     }
-    bool IsScriptDirectory(const std::filesystem::path& directory, const std::filesystem::path& workspace)
+    bool IsScriptDirectory(const std::filesystem::path& directory)
     {
-        const auto relative = directory.lexically_relative(workspace / "Asset" / "Script");
+        const auto relative = directory.lexically_relative(Pitaya::IO::GetRoot(Pitaya::IO::Directory::Script));
         return !relative.empty() && *relative.begin() != "..";
     }
     bool IsValidScriptName(std::string_view type)
     {
-        constexpr std::string_view reserved[] = {
+        constexpr std::string_view reserved[] =
+        {
             "abstract", "as", "base", "bool", "break", "byte", "case", "catch", "char", "checked", "class",
             "const", "continue", "decimal", "default", "delegate", "do", "double", "else", "enum", "event",
             "explicit", "extern", "false", "finally", "fixed", "float", "for", "foreach", "goto", "if", "implicit",
@@ -71,19 +73,51 @@ namespace
     }
 }
 
+void Pitaya::Editor::ProjectPanel::ProcessFileChanges(std::span<const Pitaya::IO::FileChange> changes)
+{
+    if (directoryCache.empty())
+        return;
+
+    const auto invalidate = [&](const std::filesystem::path& directory)
+    {
+        const auto found = directoryCache.find(directory);
+        if (found == directoryCache.end())
+            return;
+
+        found->second.nextCheckTime = 0.0;
+        found->second.lastWriteTime = {};
+    };
+    for (const auto& change : changes)
+    {
+        if (change.Type == Pitaya::IO::FileChangeType::Rescan)
+        {
+            directoryCache.clear();
+            return;
+        }
+
+        invalidate(change.Path.parent_path());
+        invalidate(change.Path);
+        if (!change.Previous.empty())
+        {
+            invalidate(change.Previous.parent_path());
+            invalidate(change.Previous);
+        }
+    }
+}
+
 void Pitaya::Editor::ProjectPanel::OnImGuiRender()
 {
     // The workspace is fixed by the launch arguments.
     if (workspace.empty())
     {
-        workspace = Pitaya::Core::GetWorkspace();
+        workspace = Pitaya::IO::GetRoot(Pitaya::IO::Directory::Workspace);
         if (workspace.empty())
         {
             ImGui::TextDisabled("No workspace loaded.");
             return;
         }
 
-        assetRoot.path = workspace / "Asset";
+        assetRoot.path = Pitaya::IO::GetRoot(Pitaya::IO::Directory::Asset);
         assetRoot.name = "Asset";
         assetRoot.isDirectory = true;
         SetDirectory(assetRoot.path);
@@ -94,7 +128,10 @@ void Pitaya::Editor::ProjectPanel::OnImGuiRender()
     if (ImGui::BeginChild(treeMode ? "FolderTreeMode" : "GridContentMode"))
     {
         if (ImGui::IsWindowHovered() && ImGui::IsMouseClicked(ImGuiMouseButton_Right))
+        {
             selectedPath = currentDirectory;
+            selectedKind = AssetDragDrop::Kind::None;
+        }
 
         if (treeMode)
         {
@@ -106,7 +143,7 @@ void Pitaya::Editor::ProjectPanel::OnImGuiRender()
         }
 
         revealScript = false;
-        create = DrawScriptMenu();
+        create = DrawProjectMenu();
     }
     ImGui::EndChild();
 
@@ -118,6 +155,7 @@ void Pitaya::Editor::ProjectPanel::SetDirectory(const std::filesystem::path& dir
 {
     currentDirectory = directory;
     selectedPath = directory;
+    selectedKind = AssetDragDrop::Kind::None;
     directoryLabel = GetPathLabel(directory.lexically_relative(workspace));
 }
 
@@ -158,10 +196,13 @@ void Pitaya::Editor::ProjectPanel::DrawDirectoryTree(const FileNode& node)
         else
         {
             selectedPath = node.path;
+            selectedKind = node.kind;
         }
     }
     if (node.isScript)
         ScriptDragDrop::Source(Editor::Instance().GetScriptRegistry(), node.path);
+    else
+        AssetDragDrop::Source(node.kind, node.path, node.name.c_str());
     if (revealScript && selectedPath == node.path)
         ImGui::SetScrollHereY();
 
@@ -207,10 +248,13 @@ void Pitaya::Editor::ProjectPanel::DrawDirectoryContents()
         else if (clicked || ImGui::IsItemClicked(ImGuiMouseButton_Right))
         {
             selectedPath = node.path;
+            selectedKind = node.kind;
         }
 
         if (node.isScript)
             ScriptDragDrop::Source(Editor::Instance().GetScriptRegistry(), node.path);
+        else
+            AssetDragDrop::Source(node.kind, node.path, node.name.c_str());
 
         if (revealScript && selectedPath == node.path)
             ImGui::SetScrollHereY();
@@ -244,9 +288,8 @@ const eastl::vector<Pitaya::Editor::ProjectPanel::FileNode>& Pitaya::Editor::Pro
         return cache.nodes;
 
     cache.nextCheckTime = now + 0.5;
-    std::error_code error;
-    const auto modified = std::filesystem::last_write_time(directory, error);
-    if (error)
+    std::filesystem::file_time_type modified;
+    if (Pitaya::IO::GetLastWriteTime(directory, modified) != Pitaya::IO::FileResult::Success)
     {
         cache.nodes.clear();
         cache.lastWriteTime = {};
@@ -256,30 +299,39 @@ const eastl::vector<Pitaya::Editor::ProjectPanel::FileNode>& Pitaya::Editor::Pro
         return cache.nodes;
 
     cache.nodes.clear();
-    std::filesystem::directory_iterator it(directory, error);
-    for (; !error && it != std::filesystem::directory_iterator(); it.increment(error))
+    const auto relative = directory.lexically_relative(Pitaya::IO::GetRoot(Pitaya::IO::Directory::Project));
+    const bool isResource = !relative.empty() && *relative.begin() != "..";
+    const auto result = Pitaya::IO::EnumerateDirectory(directory, false, [&](const std::filesystem::directory_entry& entry)
     {
-        const bool isDirectory = it->is_directory(error);
+        std::error_code error;
+        const bool isDirectory = entry.is_directory(error);
         if (error)
-            break;
+            return false;
+
+        auto label = GetPathLabel(entry.path().filename());
+        const auto kind = isDirectory ? AssetDragDrop::Kind::None : AssetDragDrop::Classify(label);
+        if (kind == AssetDragDrop::Kind::Metadata || (!isDirectory && label.starts_with(".pitaya-") && label.ends_with(".tmp")))
+            return true;
 
         auto& node = cache.nodes.emplace_back();
-        node.path = it->path();
-        node.name = GetPathLabel(node.path.filename());
+        node.path = entry.path();
+        node.name = std::move(label);
+        node.kind = isResource ? kind : AssetDragDrop::Kind::None;
         node.isDirectory = isDirectory;
         node.isScript = !isDirectory && node.name.size() > 3 && ImStricmp(node.name.c_str() + node.name.size() - 3, ".cs") == 0;
-    }
+        return true;
+    });
 
     std::sort(cache.nodes.begin(), cache.nodes.end(), [](const FileNode& a, const FileNode& b)
         {
             return a.isDirectory != b.isDirectory ? a.isDirectory : a.name < b.name;
         });
-    if (!error)
+    if (result == Pitaya::IO::FileResult::Success)
         cache.lastWriteTime = modified;
     return cache.nodes;
 }
 
-bool Pitaya::Editor::ProjectPanel::DrawScriptMenu()
+bool Pitaya::Editor::ProjectPanel::DrawProjectMenu()
 {
     ContextMenuStyle style;
     if (!ImGui::BeginPopupContextWindow("ProjectMenu"))
@@ -287,6 +339,12 @@ bool Pitaya::Editor::ProjectPanel::DrawScriptMenu()
 
     auto& editor = Pitaya::Editor::Editor::Instance();
     auto& compiler = editor.GetScriptCompiler();
+    if (selectedKind != AssetDragDrop::Kind::None)
+    {
+        if (ImGui::MenuItemEx("Reimport", ICON_FA_ARROWS_ROTATE))
+            Reimport();
+        ImGui::Separator();
+    }
     const bool create = ImGui::MenuItemEx("Create C# Script", ICON_FA_FILE_CODE);
     if (ImGui::MenuItemEx("Compile Scripts", ICON_FA_GEARS, nullptr, false,
         !compiler.IsRefreshing() && !editor.GetStateMachine().IsGameplayActive()))
@@ -295,16 +353,49 @@ bool Pitaya::Editor::ProjectPanel::DrawScriptMenu()
     return create;
 }
 
+void Pitaya::Editor::ProjectPanel::Reimport()
+{
+    std::filesystem::path path;
+    Pitaya::Core::GUID id;
+    if (!Pitaya::Asset::RegisterAssetFile(selectedPath, {}, path, id))
+    {
+        Pitaya::Log::Error("Cannot register {}. Check the source file and its metadata.", GetPathLabel(selectedPath));
+        return;
+    }
+
+    bool scheduled = Pitaya::Asset::ReloadAsset(id);
+    if (!scheduled)
+    {
+        // A cold source has no cache entry to reload. Start its first import.
+        switch (selectedKind)
+        {
+        case AssetDragDrop::Kind::Mesh:         scheduled = Pitaya::Asset::LoadAsset<Pitaya::Asset::Mesh>(id) != nullptr; break;
+        case AssetDragDrop::Kind::Material:     scheduled = Pitaya::Asset::LoadAsset<Pitaya::Asset::Material>(id) != nullptr; break;
+        case AssetDragDrop::Kind::RenderTarget: scheduled = Pitaya::Asset::LoadAsset<Pitaya::Asset::RenderTarget>(id) != nullptr; break;
+        case AssetDragDrop::Kind::Shader:       scheduled = Pitaya::Asset::LoadAsset<Pitaya::Asset::Shader>(id) != nullptr; break;
+        case AssetDragDrop::Kind::HDR:          scheduled = Pitaya::Asset::LoadAsset<Pitaya::Asset::SkyBox>(id) != nullptr; break;
+        case AssetDragDrop::Kind::Texture:      scheduled = Pitaya::Asset::LoadAsset<Pitaya::Asset::Texture>(id) != nullptr; break;
+        case AssetDragDrop::Kind::Dependency:
+            Pitaya::Log::Warning("No loaded model references {}. Reimport the model file first.", GetPathLabel(path));
+            return;
+        default: return;
+        }
+    }
+    if (scheduled)
+        Pitaya::Log::Info("Queued reimport of {}", GetPathLabel(path));
+    else
+        Pitaya::Log::Error("Cannot queue reimport of {}", GetPathLabel(path));
+}
+
 void Pitaya::Editor::ProjectPanel::DrawCreateScriptDialog(bool create)
 {
     if (!create && !ImGui::IsPopupOpen("Create C# Script"))
         return;
     if (create)
     {
-        std::error_code error;
-        scriptDirectory = std::filesystem::is_directory(selectedPath, error) ? selectedPath : selectedPath.parent_path();
-        if (!IsScriptDirectory(scriptDirectory, workspace))
-            scriptDirectory = workspace / "Asset" / "Script";
+        scriptDirectory = Pitaya::IO::IsDirectory(selectedPath) ? selectedPath : selectedPath.parent_path();
+        if (!IsScriptDirectory(scriptDirectory))
+            scriptDirectory = Pitaya::IO::GetRoot(Pitaya::IO::Directory::Script);
 
         scriptDirectoryLabel = GetPathLabel(scriptDirectory.lexically_relative(workspace));
         scriptName.clear();
@@ -360,9 +451,8 @@ const char* Pitaya::Editor::ProjectPanel::CreateScript()
     if (!IsValidScriptName(scriptName.c_str()))
         return "Use a valid, non-reserved class name (A-Z, a-z, 0-9, _).";
 
-    std::error_code error;
-    auto directory = std::filesystem::canonical(workspace, error);
-    if (error || !IsScriptDirectory(scriptDirectory, workspace))
+    auto directory = workspace;
+    if (!IsScriptDirectory(scriptDirectory))
         return "Choose a folder inside Asset/Script.";
 
     // Check each folder before descending so a junction cannot redirect script creation.
@@ -371,30 +461,20 @@ const char* Pitaya::Editor::ProjectPanel::CreateScript()
         if (folder == "..")
             return "Choose a folder inside Asset/Script.";
         directory /= folder;
-        std::filesystem::create_directory(directory, error);
-        if (error || std::filesystem::canonical(directory, error) != directory)
+        if (Pitaya::IO::CreateDirectories(directory) != Pitaya::IO::FileResult::Success ||
+            Pitaya::Core::NormalizePath(directory) != directory)
             return "Cannot create scripts in this folder.";
     }
 
     const auto path = scriptDirectory / (std::string(scriptName.c_str()) + ".cs");
-    // Exclusive creation keeps existing scripts intact even if another editor saves first.
-#if defined(PITAYA_PLATFORM_WINDOWS)
-    std::FILE* file = nullptr;
-    const auto result = _wfopen_s(&file, path.c_str(), L"wbx");
-    if (result)
-        return result == EEXIST ? "This file already exists." : "Cannot create the script file.";
-#else
-    std::FILE* file = std::fopen(path.c_str(), "wbx");
-    if (!file)
-        return errno == EEXIST ? "This file already exists." : "Cannot create the script file.";
-#endif
-
-    const int written = std::fprintf(file,
+    std::string source =
         "using Pitaya;\n"
         "using Pitaya.Core;\n\n"
         "namespace Game\n"
         "{\n"
-        "    public sealed class %s : global::Pitaya.Behaviour\n"
+        "    public sealed class ";
+    source += scriptName.c_str();
+    source += " : global::Pitaya.Behaviour\n"
         "    {\n"
         "        public void Start()\n"
         "        {\n"
@@ -403,12 +483,13 @@ const char* Pitaya::Editor::ProjectPanel::CreateScript()
         "        {\n"
         "        }\n"
         "    }\n"
-        "}\n", scriptName.c_str());
-    if (std::fclose(file) != 0 || written < 0)
-    {
-        std::filesystem::remove(path, error);
+        "}\n";
+
+    const auto result = Pitaya::IO::WriteText(path, source, Pitaya::IO::FileWriteMode::CreateNew);
+    if (result == Pitaya::IO::FileResult::AlreadyExists)
+        return "This file already exists.";
+    if (result != Pitaya::IO::FileResult::Success)
         return "Failed to write the script file.";
-    }
 
     SetDirectory(scriptDirectory);
     selectedPath = path;

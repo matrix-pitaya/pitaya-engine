@@ -1,11 +1,13 @@
 #include<Config/Configurator.h>
+#include<Core/Utils/ApplicationPaths.h>
 #include<Core/Utils/File.h>
 #include<Graphic/Common/PixelFormat.h>
 #include<Log/Common/FuncTable.h>
 #include<Event/Common/FuncTable.h>
 #include<eastl/string.h>
+#include<string>
 
-bool Pitaya::Config::Configurator::Initialize()
+bool Pitaya::Config::Configurator::Startup()
 {
 	windowFramebufferResetSizeToken = Pitaya::Event::Subscribe(
 		Pitaya::Event::EventType::WindowFramebufferResetSize,
@@ -13,7 +15,7 @@ bool Pitaya::Config::Configurator::Initialize()
 
 	return true;
 }
-void Pitaya::Config::Configurator::Release()
+void Pitaya::Config::Configurator::Shutdown()
 {
 	Pitaya::Event::UnSubscribe(windowFramebufferResetSizeToken);
 
@@ -22,8 +24,9 @@ void Pitaya::Config::Configurator::Release()
 bool Pitaya::Config::Configurator::Import()
 {
 	const std::filesystem::path path = Pitaya::Core::GetWorkspace() / fileName;
-	if (!std::filesystem::exists(path)) { return false; }
-	return info.DeserializeFromFile(path, Pitaya::Serialize::API::YAML);
+	std::string text;
+	if (!Pitaya::Core::ReadFileToString(path, text)) { return false; }
+	return info.DeserializeFromString(text, Pitaya::Serialize::API::YAML);
 }
 bool Pitaya::Config::Configurator::Export()
 {

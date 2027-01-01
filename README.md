@@ -32,7 +32,7 @@ Pitaya 采用严格的分层架构，确保核心逻辑与底层实现解耦：
 - ⚡ **全局事件系统 (Event System):** 基于消息总线的解耦通信机制，简化模块间交互。
 - ⌨️ **输入系统 (Input System):** 支持状态轮询与事件回调，抽象了键盘、鼠标的底层输入。
 - 🕒 **高精度时间系统 (Time System):** 毫秒级 deltaTime 计算与全局时钟管理。
-- 📥 **异步资源管理系统(Async Asset System):** 多线程分层加载 / 释放资源，主线程提交请求、任务线程加载 CPU 数据、渲染线程创建 GPU 资源，结合引用计数保障生命周期安全。
+- 📥 **异步资源管理系统(Async Asset System):** 多线程分层加载 / 释放资源，主线程提交请求、任务线程加载 CPU 数据、渲染线程创建 GPU 资源，结合引用计数保障生命周期安全。 [使用与验证](docs/asset-pipeline.md)
 - 🚦 **资源状态原子控制(Atomic State Flags):** CPU/GPU 双端原子标志位管控资源全生命周期，规避多线程竞态与访问异常。
 - 🧩 **线程池任务系统(Thread Pool):** 轻量级线程池实现任务异步调度与优先级管理，最大化多核 CPU 利用率，减少线程创建 / 销毁开销。
 - 🔒 **线程安全容器(Thread Safe Container):** 封装线程安全的队列、哈希表、双向表等容器，简化多线程场景下的并发编程。
@@ -89,61 +89,17 @@ Pitaya 采用严格的分层架构，确保核心逻辑与底层实现解耦：
     thirdparty/GLFW/dll      中的  glfw3.dll 
     ```
 
-### 创建和挂载 C# 脚本
-
-1. 放好完整的 Mono 目录后，用 `Release | x64` 生成 `Pitaya.sln`。引擎解决方案中唯一的 C# 项目是 `ScriptCore`，生成的 `Pitaya.ScriptCore.dll` 与编辑器工具 `Pitaya.ScriptTool.exe` 都放在 `Pitaya.exe` 旁。Windows 编辑器通过 Mono 启动脚本工具，使用 Roslyn、.NET Framework 4.7.2 参考程序集和 Mono.Cecil 0.11。
-2. 在 Project 面板空白处右键选择 **Create → C# Script**，输入类名，例如 `Spin`。默认生成 `Asset/Script/Spin.cs`，也可以右键选择该目录下的子文件夹。模板类继承 `Pitaya.Behaviour`。
-3. 在 **Preferences → Scripting** 中设置 **Auto Refresh & Compile Scripts**。默认开启，选项随工作区保存在 `imgui.ini`。关闭后可在该页或 Project 右键菜单选择 **Compile Scripts**。播放和暂停期间不会重新编译，Stop 后才会处理变更。编译失败时请查看 Console，编辑器会保留上次成功的程序集和脚本列表。
-4. 选中实体，打开 **Inspector → Add Component**，输入类名或完整类型名并选择脚本。列表显示继承 `Pitaya.Behaviour`、有无参构造函数的非抽象、非泛型顶层类。同名类会显示命名空间。也可以从 Project 将已编译的脚本拖到 Hierarchy 的目标实体或 Inspector。每个实体可挂多个脚本，同一个脚本可以重复挂载。每次挂载都有独立的实例，可通过各自的 **Script** 下拉框更换类型。
-5. 要测试移动效果，给两个初始位置不同、没有动态刚体的 Cube 分别添加 `PlayerController`。点击 Play 后两个 Cube 会沿 X 轴正方向移动。暂停后移动停止，恢复后继续。Stop 会卸载脚本，场景保留运行结束时的位置。
-
-### 在 Visual Studio 中编辑工作区脚本
-
-首次打开工作区时，Editor 会在根目录补齐 `GameLogic.sln` 和 `GameLogic.csproj`。用 Visual Studio 打开这个 `GameLogic.sln` 即可获得 C# 补全和类型检查。工作区项目直接引用引擎目录的 `Pitaya.ScriptCore.dll`。移动引擎或工作区后，可在 **Preferences → External Tools → Regenerate project files** 更新引用。此操作不编译脚本，也不改写自建工程。
-
-Visual Studio 和 Editor 都只编译 `Asset/Script/**/*.cs`，输出到工作区的 `lib/GameLogic.dll`。生成引擎时不会构建工作区脚本。默认工作区为 `exe/x64/Release/workspace`。首次生成 Release 版编辑器时，构建脚本会将 [示例脚本](Samples/Scripts) 复制到该工作区，跳过已有同名文件。后续构建不会恢复你删除的示例。请单独备份或版本管理自己的工作区，仓库默认忽略 `exe/`。
-
-### 脚本中的输入、时间和 GameObject
-
-脚本继承 `Pitaya.Behaviour` 后，从 `Awake` 开始就能使用 `gameObject`。`gameObject.name` 可读写，`gameObject.transform` 与原有的 `transform` 指向同一个变换。实体销毁或切换场景后，旧引用的 `gameObject.isValid` 和 `entity.isValid` 都会返回 `false`。
-
-每个运行帧在输入采样后、脚本回调前，虚拟机分别调用 `Input` 和 `Time` 的私有同步方法，各更新一次缓存。脚本读取 `Input`、`Time.delta` 和 `Time.fixedDelta` 时直接使用 C# 缓存。同一帧内的多次 `FixedUpdate` 看到相同的按键状态，单次触发的操作建议放在 `Update`。原先直接调用 `Time.GetDelta()` 或 `Time.GetFixedDelta()` 的脚本需改用对应属性并重新编译。
-
-| C# 接口 | 与 C++ 一致的含义 |
-| --- | --- |
-| `Input.GetKeyDown(KeyCode.D)` | 按住期间每帧为真，包含刚按下的那一帧 |
-| `Input.GetKeyPressed(KeyCode.Space)` | 刚按下的那一帧为真 |
-| `Input.GetKeyReleased(KeyCode.Mouse0)` | 刚松开鼠标左键的那一帧为真 |
-
-将下面的脚本保存为 `KeyboardMover.cs` 并挂到一个没有动态刚体的实体上。按住 D 沿 X 轴移动，按空格回到局部原点。
-
-```csharp
-using Pitaya;
-
-public sealed class KeyboardMover : Behaviour
-{
-    public void Update()
-    {
-        if (Input.GetKeyPressed(KeyCode.Space))
-            gameObject.transform.localPosition = Vector3.zero;
-        else if (Input.GetKeyDown(KeyCode.D))
-            gameObject.transform.localPosition += Vector3.right * 5f * Time.delta;
-    }
-}
-```
-
-`gameObject.SetActive(false)` 会立即改变 `activeSelf`。`activeInHierarchy` 在 `GameWorld.LateUpdate` 处理父子层级后更新，脚本在下一次 `BeginFrame` 同步启停。停用后可从 Inspector 或其他仍在运行的脚本重新激活。
-
-脚本 API 默认不保证线程安全。由 C# 调用方确保在主线程回调里访问 `GameObject`、`Entity`、`Transform`、`Input` 和 `Time`。需要后台计算时，先在主线程复制数值，再将计算结果安全地传回主线程，在 `Update` 中确认实体仍有效后写回。引擎保留场景和实体有效性检查，不检查调用线程。
-
 ---
 
 ## 📂 目录导航 (Project Map)
+
+工作区目录映射、写入方式和自动刷新规则见[文件系统说明](docs/file-system.md)。
 
 ```text
 Pitaya/
 ├── Application/				# 程序入口
 ├── Engine/						# 引擎层
+├── IO/                         # 文件系统、挂载目录和文件变更通知
 ├── Modules/					# 引擎子模块层
 ├── Tools/						# 工具层
 ├── Core/						# 核心层
@@ -178,4 +134,3 @@ Pitaya/
 ## 📄 许可证 (License)
 
 本项目基于 **[MIT License](LICENSE)** 协议开源。你可以自由地在商业或非商业项目中引用、修改。
-

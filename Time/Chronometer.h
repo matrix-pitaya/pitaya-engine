@@ -34,6 +34,14 @@ namespace Pitaya::Time
             {
                 chronometer->Release();
             }
+            static bool Startup(Chronometer* chronometer)
+            {
+                return chronometer->Startup();
+            }
+            static void Shutdown(Chronometer*)
+            {
+
+            }
         };
         struct Callback
         {
@@ -43,11 +51,7 @@ namespace Pitaya::Time
             {
 
             }
-            static void OnInitializeCompleted(Chronometer*) noexcept
-            {
-
-            }
-            static void OnReleaseCompleted(Chronometer*) noexcept
+            static void OnCreateFailed(Chronometer*) noexcept
             {
 
             }
@@ -55,7 +59,11 @@ namespace Pitaya::Time
             {
 
             }
-            static void OnCreateFailed(Chronometer*) noexcept
+            static void OnDestroyFailed() noexcept
+            {
+
+            }
+            static void OnInitializeCompleted(Chronometer*) noexcept
             {
 
             }
@@ -63,11 +71,27 @@ namespace Pitaya::Time
             {
 
             }
+            static void OnReleaseCompleted(Chronometer*) noexcept
+            {
+
+            }
             static void OnReleaseFailed(Chronometer*) noexcept
             {
 
             }
-            static void OnDestroyFailed() noexcept
+            static void OnStartupCompleted(Chronometer*) noexcept
+            {
+
+            }
+            static void OnStartupFailed(Chronometer*) noexcept
+            {
+
+            }
+            static void OnShutdownCompleted(Chronometer*) noexcept
+            {
+
+            }
+            static void OnShutdownFailed(Chronometer*) noexcept
             {
 
             }
@@ -86,6 +110,7 @@ namespace Pitaya::Time
     private:
         bool Initialize();
         void Release();
+        bool Startup();
 
     public:
         inline void Tick(Pitaya::Core::PassKey<Pitaya::Engine::Engine>) noexcept

@@ -4,6 +4,7 @@
 #include<Core/PassKey/PassKey.h>
 #include<Context/Common/Module.h>
 #include<cstdint>
+#include<filesystem>
 #include<utility>
 
 namespace Pitaya::Runtime
@@ -32,6 +33,14 @@ namespace Pitaya::Runtime
 			{
 				gameWorld->Release();
 			}
+			static bool Startup(GameWorld* gameWorld)
+			{
+				return gameWorld->Startup();
+			}
+			static void Shutdown(GameWorld*)
+			{
+
+			}
 		};
 		struct Callback
 		{
@@ -41,11 +50,7 @@ namespace Pitaya::Runtime
 			{
 
 			}
-			static void OnInitializeCompleted(GameWorld*) noexcept
-			{
-
-			}
-			static void OnReleaseCompleted(GameWorld*) noexcept
+			static void OnCreateFailed(GameWorld*) noexcept
 			{
 
 			}
@@ -53,7 +58,11 @@ namespace Pitaya::Runtime
 			{
 
 			}
-			static void OnCreateFailed(GameWorld*) noexcept
+			static void OnDestroyFailed() noexcept
+			{
+
+			}
+			static void OnInitializeCompleted(GameWorld*) noexcept
 			{
 
 			}
@@ -61,11 +70,27 @@ namespace Pitaya::Runtime
 			{
 				gameWorld->Release();
 			}
+			static void OnReleaseCompleted(GameWorld*) noexcept
+			{
+
+			}
 			static void OnReleaseFailed(GameWorld*) noexcept
 			{
 
 			}
-			static void OnDestroyFailed() noexcept
+			static void OnStartupCompleted(GameWorld*) noexcept
+			{
+
+			}
+			static void OnStartupFailed(GameWorld*) noexcept
+			{
+
+			}
+			static void OnShutdownCompleted(GameWorld*) noexcept
+			{
+
+			}
+			static void OnShutdownFailed(GameWorld*) noexcept
 			{
 
 			}
@@ -84,6 +109,7 @@ namespace Pitaya::Runtime
 	private:
 		bool Initialize();
 		void Release();
+		bool Startup();
 
 	private:
 		void ReplaceActiveScene(GameScene* scene) noexcept;
@@ -93,10 +119,10 @@ namespace Pitaya::Runtime
 		void FlushDestroyQueue(Pitaya::Core::PassKey<Pitaya::Engine::Engine>);
 
 	public:
-		inline GameScene* GetActiveScene() const noexcept
-		{
-			return activeScene;
-		}
+		bool SaveScene(const std::filesystem::path& path);
+		bool LoadScene(const std::filesystem::path& path);
+
+	public:
 		inline std::pair<GameScene*, uint32_t> GetActiveSceneAndVersion() const noexcept
 		{
 			return { activeScene, sceneVersion };

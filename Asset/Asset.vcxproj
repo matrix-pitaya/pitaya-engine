@@ -165,7 +165,10 @@
   <ItemGroup>
     <ClInclude Include="Common\FuncTable.h" />
     <ClInclude Include="AssetHub.h" />
-    <ClInclude Include="Common\AssetOperate.h" />
+    <ClInclude Include="Common\AssetRef.h" />
+    <ClInclude Include="Common\AssetRequest.h" />
+    <ClInclude Include="Common\AssetState.h" />
+    <ClInclude Include="Common\MaterialData.h" />
     <ClInclude Include="Common\Material.h" />
     <ClInclude Include="Common\Mesh.h" />
     <ClInclude Include="Common\RenderTarget.h" />

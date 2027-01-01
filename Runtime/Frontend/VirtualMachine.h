@@ -3,7 +3,8 @@
 #include<Core/Allocate/Allocate.h>
 #include<Core/PassKey/PassKey.h>
 #include<Core/Storage/Storage.h>
-#include<Core/Utils/File.h>
+#include<Core/Utils/Path.h>
+#include<IO/Common/FuncTable.h>
 #include<Context/Common/Module.h>
 #include<Engine/Common/GameplayRequest.h>
 #include<Runtime/Common/FuncTable.h>
@@ -49,6 +50,14 @@ namespace Pitaya::Runtime
 			{
 				virtualMachine->Release();
 			}
+			static bool Startup(VirtualMachine* virtualMachine)
+			{
+				return virtualMachine->Startup();
+			}
+			static void Shutdown(VirtualMachine* virtualMachine)
+			{
+				virtualMachine->Shutdown();
+			}
 		};
 		struct Callback
 		{
@@ -58,11 +67,7 @@ namespace Pitaya::Runtime
 			{
 
 			}
-			static void OnInitializeCompleted(VirtualMachine*) noexcept
-			{
-
-			}
-			static void OnReleaseCompleted(VirtualMachine*) noexcept
+			static void OnCreateFailed(VirtualMachine*) noexcept
 			{
 
 			}
@@ -70,7 +75,11 @@ namespace Pitaya::Runtime
 			{
 
 			}
-			static void OnCreateFailed(VirtualMachine*) noexcept
+			static void OnDestroyFailed() noexcept
+			{
+
+			}
+			static void OnInitializeCompleted(VirtualMachine*) noexcept
 			{
 
 			}
@@ -78,11 +87,27 @@ namespace Pitaya::Runtime
 			{
 
 			}
+			static void OnReleaseCompleted(VirtualMachine*) noexcept
+			{
+
+			}
 			static void OnReleaseFailed(VirtualMachine*) noexcept
 			{
 
 			}
-			static void OnDestroyFailed() noexcept
+			static void OnStartupCompleted(VirtualMachine*) noexcept
+			{
+
+			}
+			static void OnStartupFailed(VirtualMachine* virtualMachine) noexcept
+			{
+				virtualMachine->Shutdown();
+			}
+			static void OnShutdownCompleted(VirtualMachine*) noexcept
+			{
+
+			}
+			static void OnShutdownFailed(VirtualMachine*) noexcept
 			{
 
 			}
@@ -447,25 +472,65 @@ namespace Pitaya::Runtime
 		}
 		inline void Release() noexcept
 		{
-			UnloadProgram();
 			ReleaseVirtualMachineContext();
+		}
+		inline bool Startup()
+		{
+			// A failed Play request leaves the VM available for a later request.
+			if (INVOKE_SHOULDRUNGAMEPLAY_HOOK)
+				Play();
+
+			return true;
+		}
+		inline void Shutdown() noexcept
+		{
+			Stop();
 		}
 
 	private:
-		inline bool LoadProgram(const std::filesystem::path& path)
+		inline bool Play()
 		{
-			if (!LoadProgramInContext(path))
+			const auto path = Pitaya::IO::GetRoot(Pitaya::IO::Directory::Workspace) / "lib" / "GameLogic.dll";
+			uintmax_t size;
+			const auto status = Pitaya::IO::GetFileSize(path, size);
+			if (status != Pitaya::IO::FileResult::Success && status != Pitaya::IO::FileResult::NotFound)
+			{
+				Pitaya::Log::Error("Failed to check script program {}", Pitaya::Core::ToUTF8(path));
 				return false;
+			}
 
-			scriptSession.Begin();
+			if (status == Pitaya::IO::FileResult::Success)
+			{
+				if (!LoadProgramInContext(path))
+					return false;
+
+				scriptSession.Begin();
+				return true;
+			}
+
+			// Workspaces without scripts can run without a game assembly.
+			if (const auto [scene, version] = Pitaya::Runtime::GetActiveSceneAndVersion(); scene)
+			{
+				for (const auto [entity, script] : scene->GetECS().GetView<Pitaya::Runtime::Script>().each())
+				{
+					if (script.GetScriptTypeName().empty())
+						continue;
+
+					Pitaya::Log::Error("Cannot load script {}. Missing assembly {}", script.GetScriptTypeName(), Pitaya::Core::ToUTF8(path));
+					return false;
+				}
+			}
+
 			return true;
 		}
-		inline void UnloadProgram() noexcept
+		inline void Stop() noexcept
 		{
 			scriptSession.End(this);
 			scriptTypes.clear();
 			UnloadProgramInContext();
 		}
+
+	private:
 		inline const ScriptType* GetScriptType(eastl::string_view name)
 		{
 			auto [it, inserted] = scriptTypes.try_emplace(name);
@@ -482,41 +547,23 @@ namespace Pitaya::Runtime
 	public:
 		inline bool HandleGameplayRequest(Pitaya::Core::PassKey<Pitaya::Engine::Engine>, Pitaya::Engine::GameplayRequest request)
 		{
-			if (request == Pitaya::Engine::GameplayRequest::Stop)
+			switch (request)
 			{
-				UnloadProgram();
-				return true;
+				case Pitaya::Engine::GameplayRequest::Play:
+					return Play();
+
+				case Pitaya::Engine::GameplayRequest::Stop:
+					Stop();
+					return true;
+
+				// Engine controls frame callbacks while the script session stays loaded.
+				case Pitaya::Engine::GameplayRequest::Pause:
+				case Pitaya::Engine::GameplayRequest::Resume:
+				case Pitaya::Engine::GameplayRequest::None:
+					return true;
 			}
 
-			if (request != Pitaya::Engine::GameplayRequest::Play)
-				return true;
-
-			std::error_code error;
-			const auto path = Pitaya::Core::GetWorkspace() / "lib" / "GameLogic.dll";
-			const bool exists = std::filesystem::exists(path, error);
-			if (error)
-			{
-				Pitaya::Log::Error("Failed to check script program {}: {}", path.string(), error.message());
-				return false;
-			}
-
-			if (exists)
-				return LoadProgram(path);
-
-			// Workspaces without scripts can run without a game assembly.
-			if (auto* scene = Pitaya::Runtime::GetActiveScene())
-			{
-				for (const auto [entity, script] : scene->GetECS().GetView<Pitaya::Runtime::Script>().each())
-				{
-					if (script.GetScriptTypeName().empty())
-						continue;
-
-					Pitaya::Log::Error("Cannot load script {}. Missing assembly {}", script.GetScriptTypeName(), path.string());
-					return false;
-				}
-			}
-
-			return true;
+			return false;
 		}
 		inline void Synchronize(Pitaya::Core::PassKey<Pitaya::Engine::Engine>)
 		{

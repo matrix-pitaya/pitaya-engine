@@ -3,6 +3,8 @@
 #include<Editor/GUI/Utils/InputText.h>
 #include<Editor/GUI/Utils/Layout.h>
 #include<Editor/GUI/Utils/ScriptDragDrop.h>
+#include<Editor/GUI/Utils/AssetDragDrop.h>
+#include<Asset/Common/AssetRef.h>
 #include<Runtime/Common/FuncTable.h>
 #include<Runtime/GameScene.h>
 #include<Runtime/Component/Metadata.h>
@@ -34,12 +36,12 @@ namespace
         const char* Name = nullptr;
         void(*AddFunc)(entt::entity) = nullptr;
         bool(*HasFunc)(entt::entity) = nullptr;
-        void(*DrawFunc)(entt::entity) = nullptr;
+        void(*DrawFunc)(entt::entity, Pitaya::Editor::InspectorPanel::AssetLabels&) = nullptr;
     };
     template<typename T>
     void AddComponentAction(entt::entity e)
     {
-        if (auto* scene = Pitaya::Runtime::GetActiveScene())
+        if (const auto [scene, version] = Pitaya::Runtime::GetActiveSceneAndVersion(); scene)
         {
             if (!scene->GetECS().HasComponent<T>(e)) { scene->GetECS().AddComponent<T>(e); }
         }
@@ -47,11 +49,12 @@ namespace
     template<typename T>
     bool HasComponentAction(entt::entity e)
     {
-        auto* scene = Pitaya::Runtime::GetActiveScene();
+        const auto [scene, version] = Pitaya::Runtime::GetActiveSceneAndVersion();
         return scene && scene->GetECS().HasComponent<T>(e);
     }
     template<typename Component>
-    constexpr ComponentItem MakeComponentItem(const char* icon, const char* name, void(*drawFunc)(entt::entity)) noexcept
+    constexpr ComponentItem MakeComponentItem(const char* icon, const char* name,
+        void(*drawFunc)(entt::entity, Pitaya::Editor::InspectorPanel::AssetLabels&)) noexcept
     {
         return { icon, name, &AddComponentAction<Component>, &HasComponentAction<Component>, drawFunc };
     }
@@ -110,7 +113,7 @@ namespace
     template<typename Component, typename DrawFunc>
     inline void DrawComponentUI(entt::entity e, const char* name, DrawFunc draw)
     {
-        if (auto* scene = Pitaya::Runtime::GetActiveScene())
+        if (const auto [scene, version] = Pitaya::Runtime::GetActiveSceneAndVersion(); scene)
         {
             if (auto* component = scene->GetECS().GetComponent<Component>(e))
             {
@@ -209,10 +212,98 @@ namespace
                 if (DrawVectorField("Scale", scale, 0.1f, 0.001f, 1000.0f)) { transform->SetLocalScale(scale); }
             });
     }
-    inline void DrawCameraUI(entt::entity e)
+    template<AssetType T, typename Change>
+    void DrawAssetField(const Pitaya::Asset::AssetRef<T>& asset, Pitaya::Editor::InspectorPanel::AssetLabel& label,
+        const char* empty, float width, Change change)
+    {
+        // Keep path conversion out of the draw loop until the binding or source changes.
+        if (label.Id != asset.GetGUID() || label.Revision != asset.GetRevision())
+        {
+            label.Id = asset.GetGUID();
+            label.Revision = asset.GetRevision();
+            label.Path.clear();
+            std::filesystem::path path;
+            if (asset && Pitaya::Asset::GetAssetPathByGUID(label.Id, path))
+            {
+                const auto utf8 = path.generic_u8string();
+                label.Path.assign(reinterpret_cast<const char*>(utf8.data()), utf8.size());
+            }
+            else if (asset)
+            {
+                if (label.Id == Pitaya::Asset::Mesh::Cube) { label.Path = "Built-in/Cube"; }
+                else if (label.Id == Pitaya::Asset::Mesh::Sphere) { label.Path = "Built-in/Sphere"; }
+                else if (label.Id == Pitaya::Asset::Mesh::Panel) { label.Path = "Built-in/Panel"; }
+                else if (label.Id == Pitaya::Asset::Material::PBR) { label.Path = "Built-in/PBR"; }
+                else { label.Path = label.Id.ToString(); }
+            }
+        }
+
+        const auto& style = ImGui::GetStyle();
+        const float height = ImGui::GetFrameHeight();
+        const float fieldWidth = std::max(1.0f, width - (asset ? height + style.ItemInnerSpacing.x : 0.0f));
+        ImGui::PushStyleColor(ImGuiCol_Button, ImVec4(0.12f, 0.12f, 0.12f, 1.0f));
+        ImGui::Button("##Asset", ImVec2(fieldWidth, height));
+        ImGui::PopStyleColor();
+
+        const char* state = "Loaded";
+        const char* icon = ICON_FA_CIRCLE_CHECK;
+        ImU32 color = IM_COL32(124, 202, 162, 255);
+        if (asset.GetState() == Pitaya::Asset::AssetStatus::Loading)
+        {
+            state = asset.IsReady() ? "Reloading" : "Loading";
+            icon = ICON_FA_ARROWS_ROTATE;
+            color = IM_COL32(232, 180, 79, 255);
+        }
+        else if (asset.GetState() == Pitaya::Asset::AssetStatus::Failed)
+        {
+            state = asset.IsReady() ? "Reload failed. Using the previous version." : "Load failed";
+            icon = ICON_FA_CIRCLE_EXCLAMATION;
+            color = IM_COL32(255, 118, 94, 255);
+        }
+        const char* name = empty;
+        const auto end = ImGui::GetItemRectMax();
+        auto pos = ImGui::GetItemRectMin();
+        pos.x += style.FramePadding.x;
+        pos.y += style.FramePadding.y;
+        auto* draw = ImGui::GetWindowDrawList();
+        if (asset)
+        {
+            const auto slash = label.Path.find_last_of('/');
+            name = label.Path.c_str() + (slash == eastl::string::npos ? 0 : slash + 1);
+            if (pos.x + ImGui::GetFontSize() < end.x)
+                draw->AddText(pos, color, icon);
+            pos.x += ImGui::GetFontSize() + style.ItemInnerSpacing.x;
+        }
+        if (pos.x < end.x - style.FramePadding.x)
+            ImGui::RenderTextEllipsis(draw, pos, end, end.x - style.FramePadding.x, name, name + std::strlen(name), nullptr);
+        const auto dropped = Pitaya::Editor::AssetDragDrop::Accept<T>();
+        if (asset && ImGui::BeginItemTooltip())
+        {
+            ImGui::PushTextWrapPos(ImGui::GetFontSize() * 32.0f);
+            ImGui::TextUnformatted(label.Path.c_str());
+            ImGui::TextDisabled("%s", state);
+            ImGui::PopTextWrapPos();
+            ImGui::EndTooltip();
+        }
+
+        if (asset)
+        {
+            ImGui::SameLine(0, style.ItemInnerSpacing.x);
+            if (ImGui::Button(ICON_FA_XMARK "##ClearAsset", ImVec2(height, height)))
+                change(Pitaya::Core::GUID{});
+            Pitaya::Editor::ShowItemTooltip("Clear assignment");
+        }
+        if (dropped)
+        {
+            // Moving a source and its metadata preserves the ID and may reuse the same revision.
+            label.Id = {};
+            change(dropped);
+        }
+    }
+    inline void DrawCameraUI(entt::entity e, Pitaya::Editor::InspectorPanel::AssetLabels& labels)
     {
         DrawComponentUI<Pitaya::Runtime::Camera>(e, ICON_FA_CAMERA " Camera",
-            [](Pitaya::Runtime::GameScene* scene, Pitaya::Runtime::Camera* camera)
+            [&labels](Pitaya::Runtime::GameScene* scene, Pitaya::Runtime::Camera* camera)
             {
                 {   //Camera States
                     auto state = camera->GetCameraState();
@@ -248,19 +339,12 @@ namespace
                 {   // Render Target
                     DrawPropertyLabel("Target", ImGui::GetFontSize() * 9.0f);
 
-                    const char* rtName = camera->GetIsRenderToMainDisplayRT() ? ICON_FA_DISPLAY " Screen Backbuffer" : ICON_FA_IMAGE " Custom RenderTarget";
-                    ImGui::PushStyleColor(ImGuiCol_Button, ImVec4(0.12f, 0.12f, 0.12f, 1.0f));
-                    ImGui::Button(rtName, ImVec2(std::max(1.0f, ImGui::GetContentRegionAvail().x - 8.0f), 0));
-                    ImGui::PopStyleColor();
-
-                    if (ImGui::BeginDragDropTarget())
-                    {
-                        if (const ImGuiPayload* payload = ImGui::AcceptDragDropPayload("CONTENT_BROWSER_ITEM"))
+                    DrawAssetField(camera->GetRenderTarget(), labels.Target, ICON_FA_DISPLAY " Screen Backbuffer",
+                        ImGui::GetContentRegionAvail().x - 8.0f, [camera](Pitaya::Core::GUID id)
                         {
-                            // Pitaya::Core::GUID guid = ParseGUID((const char*)payload->Data);   
-                        }
-                        ImGui::EndDragDropTarget();
-                    }
+                            if (id) { camera->SetRenderTarget(id); }
+                            else { camera->MarkRenderToMainDisplayRT(); }
+                        });
                     ImGui::Spacing();
                 }
 
@@ -376,7 +460,7 @@ namespace
                 }
             });
     }
-    inline void DrawLightUI(entt::entity e)
+    inline void DrawLightUI(entt::entity e, Pitaya::Editor::InspectorPanel::AssetLabels&)
     {
         DrawComponentUI<Pitaya::Runtime::Light>(e, ICON_FA_LIGHTBULB " Light",
             [](Pitaya::Runtime::GameScene*, Pitaya::Runtime::Light* light)
@@ -445,42 +529,16 @@ namespace
                 ImGui::Dummy(ImVec2(0.0f, 2.0f));
             });
     }
-    inline void DrawMeshRendererUI(entt::entity e)
+    inline void DrawMeshRendererUI(entt::entity e, Pitaya::Editor::InspectorPanel::AssetLabels& labels)
     {
         DrawComponentUI<Pitaya::Runtime::MeshRenderer>(e, ICON_FA_CUBES " Mesh Renderer",
-            [](Pitaya::Runtime::GameScene*, Pitaya::Runtime::MeshRenderer* meshRenderer)
+            [&labels](Pitaya::Runtime::GameScene*, Pitaya::Runtime::MeshRenderer* meshRenderer)
             {
                 {   // Mesh切换
                     DrawPropertyLabel("Mesh", ImGui::GetFontSize() * 9.0f);
 
-                    char meshLabel[256] = {};
-                    const auto& currentMesh = meshRenderer->GetMesh();
-                    if (currentMesh)
-                    {
-                        std::snprintf(meshLabel, sizeof(meshLabel), "%s %s (Mesh)", ICON_FA_CUBES, "TODO 获取MeshName");
-                    }
-                    else
-                    {
-                        std::snprintf(meshLabel, sizeof(meshLabel), ICON_FA_CUBE " None (Mesh)");
-                    }
-
-                    float frameWidth = std::max(1.0f, ImGui::GetContentRegionAvail().x - 8.0f);
-                    ImGui::PushStyleColor(ImGuiCol_Button, ImVec4(0.15f, 0.15f, 0.15f, 1.0f));
-                    ImGui::PushStyleColor(ImGuiCol_ButtonHovered, ImVec4(0.25f, 0.25f, 0.25f, 1.0f));
-                    ImGui::PushStyleColor(ImGuiCol_ButtonActive, ImVec4(0.2f, 0.2f, 0.2f, 1.0f));
-
-                    ImGui::Button(meshLabel, ImVec2(frameWidth, 0));
-
-                    ImGui::PopStyleColor(3);
-
-                    if (ImGui::BeginDragDropTarget())
-                    {
-                        if (const ImGuiPayload* payload = ImGui::AcceptDragDropPayload("CONTENT_BROWSER_ITEM"))
-                        {
-                            // TODO 
-                        }
-                        ImGui::EndDragDropTarget();
-                    }
+                    DrawAssetField(meshRenderer->GetMesh(), labels.Mesh, ICON_FA_CUBE " None (Mesh)",
+                        ImGui::GetContentRegionAvail().x - 8.0f, [meshRenderer](Pitaya::Core::GUID id) { meshRenderer->LoadMesh(id); });
                     ImGui::Spacing();
                 }
 
@@ -530,12 +588,13 @@ namespace
                 }
             });
     }
-    inline void DrawMaterialOverrideUI(entt::entity e)
+    inline void DrawMaterialOverrideUI(entt::entity e, Pitaya::Editor::InspectorPanel::AssetLabels& labels)
     {
         DrawComponentUI<Pitaya::Runtime::MaterialOverride>(e, ICON_FA_PAINT_ROLLER " Material Override",
-            [](Pitaya::Runtime::GameScene*, Pitaya::Runtime::MaterialOverride* materialOverride)
+            [&labels](Pitaya::Runtime::GameScene*, Pitaya::Runtime::MaterialOverride* materialOverride)
             {
                 auto& materials = materialOverride->GetOverrideMaterials();
+                labels.Materials.resize(materials.size());
                 int indexToRemove = -1;
                 for (size_t i = 0; i < materials.size(); ++i)
                 {
@@ -556,8 +615,12 @@ namespace
                     {
                         if (const ImGuiPayload* payload = ImGui::AcceptDragDropPayload("MATERIAL_MOVE_PROJ"))
                         {
-                            size_t sourceIdx = *static_cast<const size_t*>(payload->Data);
-                            if (sourceIdx != i) { std::swap(materials[sourceIdx], materials[i]); }
+                            size_t sourceIdx = 0;
+                            if (payload->DataSize == sizeof(sourceIdx))
+                            {
+                                std::memcpy(&sourceIdx, payload->Data, sizeof(sourceIdx));
+                                if (sourceIdx != i && sourceIdx < materials.size()) { std::swap(materials[sourceIdx], materials[i]); }
+                            }
                         }
                         ImGui::EndDragDropTarget();
                     }
@@ -570,22 +633,11 @@ namespace
                     if (ImGui::GetContentRegionAvail().x < reserve + ImGui::GetFontSize() * 8.0f)
                         ImGui::NewLine();
                     const float slotWidth = std::max(1.0f, ImGui::GetContentRegionAvail().x - reserve);
-                    const char* matName = materials[i] ? ICON_FA_FILE_IMAGE " Material Asset" : ICON_FA_FILE " None (Material)";
-
-                    ImGui::PushStyleColor(ImGuiCol_Button, ImVec4(0.15f, 0.15f, 0.15f, 1.0f));
-                    ImGui::Button(matName, ImVec2(slotWidth, 0));
-                    if (ImGui::IsItemHovered() && ImGui::CalcTextSize(matName).x + 2.0f * style.FramePadding.x > slotWidth)
-                        ImGui::SetItemTooltip("%s", matName);
-                    ImGui::PopStyleColor();
-
-                    if (ImGui::BeginDragDropTarget())
-                    {
-                        if (const ImGuiPayload* payload = ImGui::AcceptDragDropPayload("CONTENT_BROWSER_ITEM"))
+                    DrawAssetField(materials[i], labels.Materials[i], ICON_FA_FILE " None (Material)", slotWidth,
+                        [&](Pitaya::Core::GUID id)
                         {
-                            // TODO
-                        }
-                        ImGui::EndDragDropTarget();
-                    }
+                            materials[i] = Pitaya::Asset::LoadAsset<Pitaya::Asset::Material>(id);
+                        });
 
                     ImGui::SameLine();
                     if (ImGui::Button(ICON_FA_TRASH_CAN, ImVec2(deleteBtnWidth, 0))) { indexToRemove = (int)i; }
@@ -597,6 +649,8 @@ namespace
                 if (indexToRemove != -1) { materials.erase(materials.begin() + indexToRemove); }
 
                 if (ImGui::Button(ICON_FA_PLUS " Add Slot", ImVec2(-2.0f, 0))) { materials.emplace_back(); }
+                if (const auto id = Pitaya::Editor::AssetDragDrop::Accept<Pitaya::Asset::Material>())
+                    materials.push_back(Pitaya::Asset::LoadAsset<Pitaya::Asset::Material>(id));
             });
     }
     inline bool DrawPhysicsAxisLocks(const char* label, glm::bvec3& locks)
@@ -620,7 +674,7 @@ namespace
         ImGui::PopID();
         return changed;
     }
-    inline void DrawBoxColliderUI(entt::entity e)
+    inline void DrawBoxColliderUI(entt::entity e, Pitaya::Editor::InspectorPanel::AssetLabels&)
     {
         DrawComponentUI<Pitaya::Runtime::BoxCollider>(e, ICON_FA_BOX " Box Collider",
             [](Pitaya::Runtime::GameScene*, Pitaya::Runtime::BoxCollider* collider)
@@ -637,7 +691,7 @@ namespace
                 }
             });
     }
-    inline void DrawRigidbodyUI(entt::entity e)
+    inline void DrawRigidbodyUI(entt::entity e, Pitaya::Editor::InspectorPanel::AssetLabels&)
     {
         DrawComponentUI<Pitaya::Runtime::RigidBody>(e, ICON_FA_WEIGHT_HANGING " RigidBody",
             [](Pitaya::Runtime::GameScene*, Pitaya::Runtime::RigidBody* rigidBody)
@@ -720,7 +774,7 @@ namespace
     }
     inline void DrawAddScriptItems(entt::entity entity, const char* search, ImGuiTextBuffer& label)
     {
-        if (auto* scene = Pitaya::Runtime::GetActiveScene())
+        if (const auto [scene, version] = Pitaya::Runtime::GetActiveSceneAndVersion(); scene)
         {
             const auto& scripts = Pitaya::Editor::Editor::Instance().GetScriptRegistry().GetScripts();
             const bool showAll = search[0] == '\0' || ImStricmp(search, "Script") == 0;
@@ -832,7 +886,7 @@ void Pitaya::Editor::InspectorPanel::OnImGuiRender()
 void Pitaya::Editor::InspectorPanel::DrawEntity()
 {
     entt::entity entity = Pitaya::Editor::Editor::Instance().GetGUI().GetContext().Selection.SelectedEntity;
-    auto* scene = Pitaya::Runtime::GetActiveScene();
+    const auto [scene, version] = Pitaya::Runtime::GetActiveSceneAndVersion();
     if (!scene || entity == entt::null || !scene->GetECS().HasComponent<Pitaya::Runtime::Metadata>(entity))
         return;
 
@@ -846,7 +900,7 @@ void Pitaya::Editor::InspectorPanel::DrawEntity()
     DrawMetadataUI(entity, entityName);
     DrawTransformUI(entity);
     for (const auto& item : ComponentItems)
-        item.DrawFunc(entity);
+        item.DrawFunc(entity, assetLabels);
     DrawScriptUI(scene, entity, scriptLabel);
 
     ImGui::Spacing();

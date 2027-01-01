@@ -73,7 +73,7 @@ bool Pitaya::Serialize::Serializable::DeserializeFromFile(const std::filesystem:
 
     try
     {
-        context->LoadFile(file);
+        context->LoadFromFile(file);
         Deserialize(*context);
         return true;
     }
@@ -120,7 +120,7 @@ bool Pitaya::Serialize::Serializable::DeserializeFromString(const std::string& d
 
     try
     {
-        context->LoadString(data);
+        context->LoadFromString(data);
         Deserialize(*context);
         return true;
     }
@@ -141,7 +141,7 @@ bool Pitaya::Serialize::Serializable::DeserializeFromString(const eastl::string&
 
     try
     {
-        context->LoadString(data);
+        context->LoadFromString(data);
         Deserialize(*context);
         return true;
     }
@@ -162,7 +162,7 @@ bool Pitaya::Serialize::Serializable::DeserializeFromString(const char* data, Pi
 
     try
     {
-        context->LoadString(data);
+        context->LoadFromString(data);
         Deserialize(*context);
         return true;
     }

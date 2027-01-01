@@ -30,6 +30,7 @@ namespace Pitaya::Editor
             ViewportPanel::OnImGuiRender();
             if (viewportSize.x > 0.0f && viewportSize.y > 0.0f)
             {
+                AcceptAssets();
                 ImGui::PushClipRect(viewportBoundsMin, ImVec2(viewportBoundsMin.x + viewportSize.x, viewportBoundsMin.y + viewportSize.y), true);
                 DrawGizmos();
                 ImGui::PopClipRect();
@@ -43,5 +44,6 @@ namespace Pitaya::Editor
     private:
 		void DrawMenuBar();
         void DrawGizmos();
+        void AcceptAssets();
     };
 }

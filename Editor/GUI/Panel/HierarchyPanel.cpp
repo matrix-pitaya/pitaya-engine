@@ -18,7 +18,7 @@ void Pitaya::Editor::HierarchyPanel::OnImGuiRender()
         if (const ImGuiPayload* payload = ImGui::AcceptDragDropPayload("HIERARCHY_ENTITY"))
         {
             entt::entity draggedEntity = *(const entt::entity*)payload->Data;
-            if (auto* scene = Pitaya::Runtime::GetActiveScene())
+            if (const auto [scene, version] = Pitaya::Runtime::GetActiveSceneAndVersion(); scene)
             {
                 // 找到当前链表中最后一个根节点
                 entt::entity lastRoot = entt::null;
@@ -56,7 +56,7 @@ void Pitaya::Editor::HierarchyPanel::OnImGuiRender()
 }
 void Pitaya::Editor::HierarchyPanel::DrawSceneTree()
 {
-    if (auto* scene = Pitaya::Runtime::GetActiveScene())
+    if (const auto [scene, version] = Pitaya::Runtime::GetActiveSceneAndVersion(); scene)
     {
         entt::entity curr = scene->GetECS().GetRootEntity();
         while (curr != entt::null)
@@ -243,7 +243,7 @@ void Pitaya::Editor::HierarchyPanel::DrawEmptyPopup()
 
     ImGui::TextDisabled("Create");
     ImGui::Separator();
-    if (auto* scene = Pitaya::Runtime::GetActiveScene())
+    if (const auto [scene, version] = Pitaya::Runtime::GetActiveSceneAndVersion(); scene)
     {
         auto& ecs = scene->GetECS();
         if (ImGui::MenuItemEx("Empty", ICON_FA_VECTOR_SQUARE))
@@ -256,6 +256,8 @@ void Pitaya::Editor::HierarchyPanel::DrawEmptyPopup()
             ecs.AddComponent<Pitaya::Runtime::MeshRenderer>(ecs.CreateEntity("Panel")).LoadMesh(Pitaya::Asset::Mesh::Panel);
     }
     else
+    {
         ImGui::TextDisabled("No active scene");
+    }
     ImGui::EndPopup();
 }

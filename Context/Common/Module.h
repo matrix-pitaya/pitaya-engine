@@ -6,7 +6,7 @@
  * T is the kernel class managed by Module<T>.
  * Register the kernel in ModuleList.inc and declare both nested structs in
  * its public section. Give Module<T> access to their private static functions.
- * Each kernel declares all eight callbacks, even when their bodies are empty.
+ * Each kernel declares all twelve callbacks, even when their bodies are empty.
  *
  * Example kernel declaration
  *
@@ -21,27 +21,36 @@
  *             static void Destroy(Example* kernel);
  *             static bool Initialize(Example* kernel);
  *             static void Release(Example* kernel);
+ *             static bool Startup(Example* kernel);
+ *             static void Shutdown(Example* kernel);
  *         };
  *         struct Callback
  *         {
  *             friend class Pitaya::Engine::Module<Example>;
  *         private:
  *             static void OnCreateCompleted(Example* kernel);
- *             static void OnInitializeCompleted(Example* kernel);
- *             static void OnReleaseCompleted(Example* kernel);
- *             static void OnDestroyCompleted();
  *             static void OnCreateFailed(Example* kernel) noexcept;
- *             static void OnInitializeFailed(Example* kernel) noexcept;
- *             static void OnReleaseFailed(Example* kernel) noexcept;
+ *             static void OnDestroyCompleted();
  *             static void OnDestroyFailed() noexcept;
+ *             static void OnInitializeCompleted(Example* kernel);
+ *             static void OnInitializeFailed(Example* kernel) noexcept;
+ *             static void OnReleaseCompleted(Example* kernel);
+ *             static void OnReleaseFailed(Example* kernel) noexcept;
+ *             static void OnStartupCompleted(Example* kernel);
+ *             static void OnStartupFailed(Example* kernel) noexcept;
+ *             static void OnShutdownCompleted(Example* kernel);
+ *             static void OnShutdownFailed(Example* kernel) noexcept;
  *         };
  *     };
  *
  * Ownership and dispatch
  *
- * Engine drives Create -> Initialize -> Release -> Destroy. Factory::Create
- * allocates the kernel with PITAYA_NEW. Factory::Destroy frees it with
- * PITAYA_DELETE. Initialize and Release manage resources owned by the kernel.
+ * Engine drives Create -> Initialize -> Startup -> Shutdown -> Release -> Destroy.
+ * Factory::Create allocates the kernel with PITAYA_NEW. Factory::Destroy
+ * frees it with PITAYA_DELETE. Initialize prepares resources for each module
+ * before Startup launches workers and connects services. Shutdown stops work
+ * while dependencies are still alive. Release frees the prepared resources
+ * after every started module has shut down.
  * Extra arguments from Engine go to the matching Factory function after the
  * kernel pointer, or directly to Create. Callbacks receive no extra arguments.
  *
@@ -52,15 +61,18 @@
  *
  * Failure handling
  *
- * Module calls On<Operation>Failed once if Create returns nullptr, Initialize
- * returns false, or the factory or its Completed callback throws. Failed
+ * Module calls On<Operation>Failed once if Create returns nullptr, Initialize or
+ * Startup returns false, or the factory or its Completed callback throws. Failed
  * callbacks must not throw. The original exception continues to the caller.
  *
  * OnCreateFailed receives nullptr if the factory did not return a kernel.
  * If OnCreateCompleted throws, Module keeps the kernel in Created for Destroy.
  * Use OnInitializeFailed to release partially acquired resources. Module
- * returns to Created, so Release skips this kernel. For example, TaskScheduler
- * stops workers that started before a later registration failed.
+ * returns to Created, so Release skips this kernel.
+ * OnStartupFailed stops partially started work, such as registered workers.
+ * Module returns to Initialized. Shutdown skips modules that never started,
+ * but Release still runs for them. OnShutdownFailed leaves the module Stopped
+ * so Release can run without repeating Shutdown.
  * After OnReleaseFailed, Module enters Released so Destroy can still run.
  * Module clears its pointer before Factory::Destroy. OnDestroyCompleted and
  * OnDestroyFailed take no arguments because the kernel may already be gone.
@@ -87,6 +99,10 @@ namespace Pitaya::Engine
 			Created,
 			Initializing,
 			Initialized,
+			Starting,
+			Started,
+			ShuttingDown,
+			Stopped,
 			Releasing,
 			Released,
 			Destroying,
@@ -170,7 +186,7 @@ namespace Pitaya::Engine
 		inline bool Initialize(Args&&... args)
 		{
 			if (state != State::Created)
-				return state == State::Initialized;
+				return state == State::Initialized || state == State::Started;
 
 			state = State::Initializing;
 			auto OnError = eastl::make_finally([this]() noexcept
@@ -190,7 +206,7 @@ namespace Pitaya::Engine
 		template<typename... Args>
 		inline void Release(Args&&... args)
 		{
-			if (state != State::Initialized)
+			if (state != State::Initialized && state != State::Stopped)
 				return;
 
 			state = State::Releasing;
@@ -204,6 +220,45 @@ namespace Pitaya::Engine
 			T::Callback::OnReleaseCompleted(kernel);
 			OnError.dismiss();
 			state = State::Released;
+		}
+		template<typename... Args>
+		inline bool Startup(Args&&... args)
+		{
+			if (state != State::Initialized)
+				return state == State::Started;
+
+			state = State::Starting;
+			auto OnError = eastl::make_finally([this]() noexcept
+			{
+				T::Callback::OnStartupFailed(kernel);
+				state = State::Initialized;
+			});
+
+			if (!T::Factory::Startup(kernel, std::forward<Args>(args)...))
+				return false;
+
+			T::Callback::OnStartupCompleted(kernel);
+			OnError.dismiss();
+			state = State::Started;
+			return true;
+		}
+		template<typename... Args>
+		inline void Shutdown(Args&&... args)
+		{
+			if (state != State::Started)
+				return;
+
+			state = State::ShuttingDown;
+			auto OnError = eastl::make_finally([this]() noexcept
+			{
+				T::Callback::OnShutdownFailed(kernel);
+				state = State::Stopped;
+			});
+
+			T::Factory::Shutdown(kernel, std::forward<Args>(args)...);
+			T::Callback::OnShutdownCompleted(kernel);
+			OnError.dismiss();
+			state = State::Stopped;
 		}
 
 	private:

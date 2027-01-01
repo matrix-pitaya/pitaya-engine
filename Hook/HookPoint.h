@@ -22,23 +22,26 @@ namespace Pitaya::Engine
 	extern "C" ENGINE_API extern Hook<void(ENGINE_CALL)()> Global_PreEndFrame_Hook;
 
 	//Renderer
-	extern "C" ENGINE_API extern Hook<void(ENGINE_CALL)(void*)> Global_PostRendererInitialize_Hook;
-	extern "C" ENGINE_API extern Hook<void(ENGINE_CALL)()> Global_PostRendererRelease_Hook;
-	extern "C" ENGINE_API extern Hook<void(ENGINE_CALL)()> Global_PostRendererParseCommand_Hook;
-	extern "C" ENGINE_API extern Hook<void(ENGINE_CALL)()> Global_PostRendererSwapBuffer_Hook;
+	extern "C" ENGINE_API extern Hook<bool(ENGINE_CALL)(void*) noexcept> Global_PreRendererStartup_Hook;
+	extern "C" ENGINE_API extern Hook<void(ENGINE_CALL)() noexcept> Global_PostRendererShutdown_Hook;
+	extern "C" ENGINE_API extern Hook<void(ENGINE_CALL)()> Global_PostRenderPacketParseCommand_Hook;
+	extern "C" ENGINE_API extern Hook<void(ENGINE_CALL)()> Global_PostRenderPacketSwapBuffer_Hook;
 	extern "C" ENGINE_API extern Hook<void(ENGINE_CALL)()> Global_PostRendererBeginRenderFrame_Hook;
-	extern "C" ENGINE_API extern Hook<void(ENGINE_CALL)()> Global_PreRendereEndRenderFrame_Hook;
-	extern "C" ENGINE_API extern Hook<void(ENGINE_CALL)(Pitaya::Core::SlotMap<Pitaya::Graphic::FrameBuffer>::Handle)> Global_PostRenderContextInitialized_Hook;
-	extern "C" ENGINE_API extern Hook<void(ENGINE_CALL)()> Global_PreRenderContextRelease_Hook;
+	extern "C" ENGINE_API extern Hook<void(ENGINE_CALL)()> Global_PreRendererEndRenderFrame_Hook;
+	extern "C" ENGINE_API extern Hook<bool(ENGINE_CALL)(Pitaya::Core::SlotMap<Pitaya::Graphic::FrameBuffer>::Handle) noexcept> Global_PostRenderContextInitialized_Hook;
+	extern "C" ENGINE_API extern Hook<void(ENGINE_CALL)() noexcept> Global_PreRenderContextRelease_Hook;
 	extern "C" ENGINE_API extern Hook<void(ENGINE_CALL)(Pitaya::Core::PassKey<Pitaya::Engine::Engine>, Pitaya::Render::RenderPipeline*)> Global_PreRenderPipelineExecute_Hook;
-	extern "C" ENGINE_API extern Hook<bool(ENGINE_CALL)()> Global_ShouldWakeupRenderThread_Hook;
+	extern "C" ENGINE_API extern Hook<bool(ENGINE_CALL)()> Global_HasAdditionalDrawData_Hook;
 	extern "C" ENGINE_API extern Hook<bool(ENGINE_CALL)()> Global_ShouldSubmitSceneCameraPass_Hook;
-	extern "C" ENGINE_API extern Hook<bool(ENGINE_CALL)()> Global_TerminateRenderPipelineSubmitFinalBlit_Hook;
+	extern "C" ENGINE_API extern Hook<bool(ENGINE_CALL)()> Global_ShouldSkipFinalBlit_Hook;
 
 	//Gameplay
 	extern "C" ENGINE_API extern Hook<GameplayRequest(ENGINE_CALL)()> Global_TakeGameplayRequest_Hook;
 	extern "C" ENGINE_API extern Hook<void(ENGINE_CALL)(GameplayRequest, bool)> Global_CompleteGameplayRequest_Hook;
 	extern "C" ENGINE_API extern Hook<bool(ENGINE_CALL)()> Global_ShouldRunGameplay_Hook;
+
+	//FileSystem
+	extern "C" ENGINE_API extern Hook<bool(ENGINE_CALL)()> Global_ShouldWatchFiles_Hook;
 
 	//Time
 	extern "C" ENGINE_API extern Hook<void(ENGINE_CALL)()> Global_PostChronometerTick_Hook;

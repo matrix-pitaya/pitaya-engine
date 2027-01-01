@@ -5,12 +5,12 @@
 
 namespace Pitaya::Graphic
 {
-    class RHIDevice;
+    class GraphicsDevice;
     struct ShaderStorageBuffer
     {
         struct Factory
         {
-            friend class RHIDevice;
+            friend class GraphicsDevice;
         private:
             static ShaderStorageBuffer Create(uint32_t size, uint32_t bindingPoint);
             static void Destroy(ShaderStorageBuffer);

@@ -5,12 +5,12 @@
 
 namespace Pitaya::Graphic
 {
-	class RHIDevice;
+	class GraphicsDevice;
 	struct TextureCubemap
 	{
 		struct Factory
 		{
-			friend class RHIDevice;
+			friend class GraphicsDevice;
 		private:
 			// 用 6 面图像数据创建 cubemap（导入路径）
 			static TextureCubemap Create(const void** datas, const int* widths, const int* heights, PixelFormat format, bool isGenerateMipmap, bool isNearest);

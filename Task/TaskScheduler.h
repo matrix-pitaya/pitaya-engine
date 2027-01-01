@@ -42,6 +42,14 @@ namespace Pitaya::Task
 			{
 				taskScheduler->Release();
 			}
+			static bool Startup(TaskScheduler* taskScheduler)
+			{
+				return taskScheduler->Startup();
+			}
+			static void Shutdown(TaskScheduler* taskScheduler)
+			{
+				taskScheduler->Shutdown();
+			}
 		};
 		struct Callback
 		{
@@ -51,11 +59,7 @@ namespace Pitaya::Task
 			{
 
 			}
-			static void OnInitializeCompleted(TaskScheduler*) noexcept
-			{
-
-			}
-			static void OnReleaseCompleted(TaskScheduler*) noexcept
+			static void OnCreateFailed(TaskScheduler*) noexcept
 			{
 
 			}
@@ -63,19 +67,39 @@ namespace Pitaya::Task
 			{
 
 			}
-			static void OnCreateFailed(TaskScheduler*) noexcept
+			static void OnDestroyFailed() noexcept
 			{
 
 			}
-			static void OnInitializeFailed(TaskScheduler* taskScheduler) noexcept
+			static void OnInitializeCompleted(TaskScheduler*) noexcept
 			{
-				taskScheduler->Release();
+
+			}
+			static void OnInitializeFailed(TaskScheduler*) noexcept
+			{
+
+			}
+			static void OnReleaseCompleted(TaskScheduler*) noexcept
+			{
+
 			}
 			static void OnReleaseFailed(TaskScheduler*) noexcept
 			{
 
 			}
-			static void OnDestroyFailed() noexcept
+			static void OnStartupCompleted(TaskScheduler*) noexcept
+			{
+
+			}
+			static void OnStartupFailed(TaskScheduler* taskScheduler) noexcept
+			{
+				taskScheduler->Shutdown();
+			}
+			static void OnShutdownCompleted(TaskScheduler*) noexcept
+			{
+
+			}
+			static void OnShutdownFailed(TaskScheduler*) noexcept
 			{
 
 			}
@@ -128,6 +152,8 @@ namespace Pitaya::Task
 	private:
 		bool Initialize();
 		void Release();
+		bool Startup();
+		void Shutdown();
 
 	private:
 		bool AddJobThread();
@@ -154,7 +180,7 @@ namespace Pitaya::Task
 		}
 
 	private:
-		inline static void BootstrapJobThread(void* task, void*)
+		inline static void JobThreadEntry(void* task, void*)
 		{
 			static_cast<Pitaya::Task::TaskScheduler*>(task)->JobThread();
 		}
@@ -194,18 +220,19 @@ namespace Pitaya::Task
 		inline static constexpr std::chrono::seconds TuneInterval{ 3 };
 
 	private:
+		bool retireRequested = false;
+		size_t busyThreads = 0;
+		size_t threadSerial = 0;
+		size_t busyChecks = 0;
+		size_t idleChecks = 0;
+		size_t maxThreadCount = MinThreadCount;
+		std::chrono::steady_clock::time_point nextTuneTime = {};
+
 		mutable std::mutex mutex;
 		std::condition_variable cond;
 		std::atomic<bool> isRunning = false;
 		std::queue<Job> jobs;
 		eastl::vector<Pitaya::Core::Thread::Identifier> jobThreads; // Only the main thread changes the pool size and the tuning schedule.
-		std::chrono::steady_clock::time_point nextTuneTime = {};
-		size_t maxThreadCount = MinThreadCount;
-		size_t busyThreads = 0;
-		size_t threadSerial = 0;
-		size_t busyChecks = 0;
-		size_t idleChecks = 0;
-		bool retireRequested = false;
 		Pitaya::Core::Thread::Identifier retiredThread = Pitaya::Core::Thread::Identifier::Invalid;
 	};
 }

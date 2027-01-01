@@ -192,4 +192,9 @@
   <Import Project="$(VCTargetsPath)\Microsoft.Cpp.targets" />
   <ImportGroup Label="ExtensionTargets">
   </ImportGroup>
+  <ItemGroup>
+    <ClInclude Include="SceneComponents.h" />
+    <ClCompile Include="SceneArchive.cpp" />
+    <ClInclude Include="SceneArchive.h" />
+  </ItemGroup>
 </Project>

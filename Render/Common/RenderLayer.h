@@ -14,7 +14,7 @@ namespace Pitaya::Render
 		Transparent   = 1 << 1,
 		UI            = 1 << 2,
 
-		EditorOnly    = 1 << 31,
+		EditorOnly    = 1u << 31,
 		All           = 0xFFFFFFFF
 	};
 

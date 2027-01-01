@@ -35,9 +35,17 @@ namespace Pitaya::Thread
 			{
 				return threadTracker->Initialize();
 			}
-			static void Release(ThreadTracker* threadTracker)
+			static void Release(ThreadTracker*)
 			{
-				threadTracker->Release();
+
+			}
+			static bool Startup(ThreadTracker*)
+			{
+				return true;
+			}
+			static void Shutdown(ThreadTracker* threadTracker)
+			{
+				threadTracker->Shutdown();
 			}
 		};
 		struct Callback
@@ -48,11 +56,7 @@ namespace Pitaya::Thread
 			{
 
 			}
-			static void OnInitializeCompleted(ThreadTracker*) noexcept
-			{
-
-			}
-			static void OnReleaseCompleted(ThreadTracker*) noexcept
+			static void OnCreateFailed(ThreadTracker*) noexcept
 			{
 
 			}
@@ -60,7 +64,11 @@ namespace Pitaya::Thread
 			{
 
 			}
-			static void OnCreateFailed(ThreadTracker*) noexcept
+			static void OnDestroyFailed() noexcept
+			{
+
+			}
+			static void OnInitializeCompleted(ThreadTracker*) noexcept
 			{
 
 			}
@@ -68,11 +76,27 @@ namespace Pitaya::Thread
 			{
 
 			}
+			static void OnReleaseCompleted(ThreadTracker*) noexcept
+			{
+
+			}
 			static void OnReleaseFailed(ThreadTracker*) noexcept
 			{
 
 			}
-			static void OnDestroyFailed() noexcept
+			static void OnStartupCompleted(ThreadTracker*) noexcept
+			{
+
+			}
+			static void OnStartupFailed(ThreadTracker*) noexcept
+			{
+
+			}
+			static void OnShutdownCompleted(ThreadTracker*) noexcept
+			{
+
+			}
+			static void OnShutdownFailed(ThreadTracker*) noexcept
 			{
 
 			}
@@ -140,7 +164,7 @@ namespace Pitaya::Thread
 
 	private:
 		bool Initialize();
-		void Release();
+		void Shutdown();
 
 	public:
 		template<class Func, class... Args>

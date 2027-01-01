@@ -1,7 +1,6 @@
 #pragma once
 
 #include<Core/Allocate/Allocate.h>
-#include<Core/Asset/AssetRef.h>
 #include<Core/PassKey/PassKey.h>
 
 #include<Context/Common/Module.h>
@@ -43,6 +42,14 @@ namespace Pitaya::Render
             {
                 renderPipeline->Release();
             }
+            static bool Startup(RenderPipeline*)
+            {
+                return true;
+            }
+            static void Shutdown(RenderPipeline*)
+            {
+
+            }
         };
         struct Callback
         {
@@ -52,11 +59,7 @@ namespace Pitaya::Render
             {
 
             }
-            static void OnInitializeCompleted(RenderPipeline*) noexcept
-            {
-
-            }
-            static void OnReleaseCompleted(RenderPipeline*) noexcept
+            static void OnCreateFailed(RenderPipeline*) noexcept
             {
 
             }
@@ -64,7 +67,11 @@ namespace Pitaya::Render
             {
 
             }
-            static void OnCreateFailed(RenderPipeline*) noexcept
+            static void OnDestroyFailed() noexcept
+            {
+
+            }
+            static void OnInitializeCompleted(RenderPipeline*) noexcept
             {
 
             }
@@ -72,11 +79,27 @@ namespace Pitaya::Render
             {
 
             }
+            static void OnReleaseCompleted(RenderPipeline*) noexcept
+            {
+
+            }
             static void OnReleaseFailed(RenderPipeline*) noexcept
             {
 
             }
-            static void OnDestroyFailed() noexcept
+            static void OnStartupCompleted(RenderPipeline*) noexcept
+            {
+
+            }
+            static void OnStartupFailed(RenderPipeline*) noexcept
+            {
+
+            }
+            static void OnShutdownCompleted(RenderPipeline*) noexcept
+            {
+
+            }
+            static void OnShutdownFailed(RenderPipeline*) noexcept
             {
 
             }

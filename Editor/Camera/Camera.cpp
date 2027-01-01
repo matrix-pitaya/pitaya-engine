@@ -3,13 +3,11 @@
 #include<Input/Common/FuncTable.h>
 #include<Time/Common/FuncTable.h>
 #include<Graphic/Common/FuncTable.h>
-#include<Core/Utils/File.h>
-#include<thread>
 
 bool Pitaya::Editor::Camera::Initialize_Main()
 {
 	//renderTarget.DeserializeFromFile(Pitaya::Core::GetExecutableDirectory() / "appdata/editor/rt/EditorViewPort.rt");
-	falg.store(true, std::memory_order_release);
+	setting.Clear();
 	{
 		Pitaya::Render::PostProcessStep step;
 		Pitaya::Render::ToneMappingParams tonemap;
@@ -22,7 +20,6 @@ bool Pitaya::Editor::Camera::Initialize_Main()
 		step.SetParams(gama);
 		setting.AddStep(step);
 	}
-	while (falg.load(std::memory_order_acquire)) { std::this_thread::yield(); }
 	return true;
 }
 void Pitaya::Editor::Camera::Release_Main()
@@ -31,13 +28,11 @@ void Pitaya::Editor::Camera::Release_Main()
 }
 bool Pitaya::Editor::Camera::Initialize_Render()
 {
-	while (!falg.load(std::memory_order_acquire)) { std::this_thread::yield(); }
 	renderTarget.SceneFrameBufferHandle = Pitaya::Graphic::CreateFrameBuffer(renderTarget.SceneFrameBufferSpecification);
 	renderTarget.PingPongFrameBufferHandles[0] = Pitaya::Graphic::CreateFrameBuffer(renderTarget.PingPongFrameBufferSpecification);
 	renderTarget.PingPongFrameBufferHandles[1] = Pitaya::Graphic::CreateFrameBuffer(renderTarget.PingPongFrameBufferSpecification);
 	renderTarget.FinalFrameBufferHandle = Pitaya::Graphic::CreateFrameBuffer(renderTarget.FinalFrameBufferSpecification);
-	falg.store(false, std::memory_order_release);
-	return true;
+	return renderTarget.HasFrameBuffers();
 }
 void Pitaya::Editor::Camera::Release_Render()
 {

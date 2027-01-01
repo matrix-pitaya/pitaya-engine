@@ -3,6 +3,7 @@
 #include<Hook/def.h>
 #include<Core/Utils/String.h>
 #include<Core/Utils/Time.h>
+#include<Core/Utils/ApplicationPaths.h>
 #include<Core/Utils/File.h>
 
 #include<cstring>
@@ -16,21 +17,32 @@ bool Pitaya::Log::Logger::Initialize()
 	if (!ofs.is_open()) { throw std::runtime_error("Open Log File Fail! Path: " + path.string()); }
 	front.reserve(1024 * 64);
 	back.reserve(1024 * 64);
-	isRunning.store(true, std::memory_order_release);
-	logThread = Pitaya::Thread::RegisterThread(Pitaya::Thread::ThreadType::Log, "Log", &Pitaya::Log::Logger::BootstrapLogThread, this, nullptr);
-	if (logThread == Pitaya::Core::Thread::Identifier::Invalid) { throw std::runtime_error("Log Thread Register Fail!"); }
 	return true;
 }
 void Pitaya::Log::Logger::Release()
+{
+	Flush();
+	ofs.close();
+}
+bool Pitaya::Log::Logger::Startup()
+{
+	isRunning.store(true, std::memory_order_release);
+	logThread = Pitaya::Thread::RegisterThread(Pitaya::Thread::ThreadType::Log, "Log", &Pitaya::Log::Logger::LogThreadEntry, this, nullptr);
+	if (logThread == Pitaya::Core::Thread::Identifier::Invalid) { throw std::runtime_error("Log Thread Register Fail!"); }
+	return true;
+}
+void Pitaya::Log::Logger::Shutdown()
 {
 	{
 		std::lock_guard lock(mutex);
 		isRunning.store(false, std::memory_order_release);
 	}
 	cond.notify_one();
-	Pitaya::Thread::JoinThread(logThread);
-	Flush();
-	ofs.close();
+	if (logThread != Pitaya::Core::Thread::Identifier::Invalid)
+	{
+		Pitaya::Thread::JoinThread(logThread);
+		logThread = Pitaya::Core::Thread::Identifier::Invalid;
+	}
 }
 void Pitaya::Log::Logger::LogThread()
 {

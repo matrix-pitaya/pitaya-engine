@@ -2,7 +2,6 @@
 #include<Render/Frontend/Renderer.h>
 
 #include<Core/Utils/Console.h>
-#include<Core/Asset/AssetRef.h>
 
 #include<Hook/def.h>
 #include<limits>
@@ -229,7 +228,9 @@ void Pitaya::Render::RenderPipeline::SubmitRenderGraph(Pitaya::Render::Renderer*
 		Pitaya::Core::Print(Pitaya::Core::Color::Yellow, "End Pass");
 	}
 
-	INVOKE_TERMINATERENDERPIPELINESUBMITFINALBLIT_HOOK
+	if (INVOKE_SHOULDSKIPFINALBLIT_HOOK)
+		return;
+
 	renderer->SubmitBlitToScreen(Pitaya::Core::PassKey<Pitaya::Render::RenderPipeline>());
 	Pitaya::Core::Print(Pitaya::Core::Color::Red, "Blit Main To Screnn Back Buffer");
 }

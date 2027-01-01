@@ -87,4 +87,9 @@
       <Filter>头文件</Filter>
     </ClInclude>
   </ItemGroup>
+  <ItemGroup>
+    <ClInclude Include="SceneComponents.h"><Filter>头文件</Filter></ClInclude>
+    <ClCompile Include="SceneArchive.cpp"><Filter>源文件</Filter></ClCompile>
+    <ClInclude Include="SceneArchive.h"><Filter>头文件</Filter></ClInclude>
+  </ItemGroup>
 </Project>

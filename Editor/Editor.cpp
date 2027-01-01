@@ -1,10 +1,12 @@
 #include<Editor/Editor.h>
+#include<IO/Common/FuncTable.h>
 #include<Event/Common/FuncTable.h>
 #include<Render/RenderPipeline.h>
 #include<Physics/Frontend/PhysicsSimulator.h>
-#include<Time/Common/FuncTable.h> 
+#include<Time/Common/FuncTable.h>
+#include<Log/Common/FuncTable.h>
+#include<Core/Utils/Path.h>
 #include<Core/Utils/System.h>
-#include<Core/Utils/Check.h>
 #include<Hook/def.h>
 
 extern "C" EDITOR_API void EDITOR_CALL AttachRuntimeEnv(int argc, char** argv)
@@ -30,11 +32,19 @@ bool Pitaya::Editor::Editor::Initialize_Render(Pitaya::Core::SlotMap<Pitaya::Gra
 }
 void Pitaya::Editor::Editor::Release_Main()
 {
-	Pitaya::Event::UnSubscribe(mouseScrollToken);
-	Pitaya::Event::UnSubscribe(mouseCurrsorMoveToken);
-	scriptCompiler.Release();
+	if (mouseScrollToken.Handle())
+	{
+		Pitaya::Event::UnSubscribe(mouseScrollToken);
+		mouseScrollToken = {};
+	}
+	if (mouseCurrsorMoveToken.Handle())
+	{
+		Pitaya::Event::UnSubscribe(mouseCurrsorMoveToken);
+		mouseCurrsorMoveToken = {};
+	}
 	camera.Release_Main();
 	gui.Release_Main();
+	scriptCompiler.Release();
 }
 void Pitaya::Editor::Editor::Release_Render()
 {
@@ -44,13 +54,42 @@ void Pitaya::Editor::Editor::Release_Render()
 void Pitaya::Editor::Editor::BeginFrame()
 {
 	profiler.BeginFrame();
+	gui.ApplySceneRequest();
 }
 void Pitaya::Editor::Editor::FixedUpdate()
 {
 
 }
-void Pitaya::Editor::Editor::Updata()
+void Pitaya::Editor::Editor::Update()
 {
+	const auto changes = Pitaya::IO::GetFileChanges();
+	if (!changes.empty())
+	{
+		gui.panels.projectPanel.ProcessFileChanges(changes);
+		const auto scripts = Pitaya::Core::PathKey(Pitaya::IO::GetRoot(Pitaya::IO::Directory::Script));
+		const auto affectsScripts = [&](const std::filesystem::path& path, Pitaya::IO::FileChangeType type)
+		{
+			if (path.empty())
+				return false;
+
+			const auto relative = Pitaya::Core::PathKey(path).lexically_relative(scripts);
+			if (relative.empty() || *relative.begin() == "..")
+				return false;
+
+			// A removed or renamed directory may contain scripts even if its name has an extension.
+			return type != Pitaya::IO::FileChangeType::Modified || relative.extension() == ".cs";
+		};
+		for (const auto& change : changes)
+		{
+			if (change.Type == Pitaya::IO::FileChangeType::Rescan ||
+				affectsScripts(change.Path, change.Type) || affectsScripts(change.Previous, change.Type))
+			{
+				scriptCompiler.NotifySourcesChanged();
+				break;
+			}
+		}
+	}
+
 	camera.Update();
 }
 void Pitaya::Editor::Editor::LateUpdate()
@@ -92,7 +131,7 @@ void Pitaya::Editor::Editor::AttachRuntimeEnv(int argc, char** argv)
 		}
 		static void PreUpdate()
 		{
-			Pitaya::Editor::Editor::Instance().Updata();
+			Pitaya::Editor::Editor::Instance().Update();
 		}
 		static void PreLateUpdate()
 		{
@@ -102,24 +141,53 @@ void Pitaya::Editor::Editor::AttachRuntimeEnv(int argc, char** argv)
 		{
 			Pitaya::Editor::Editor::Instance().EndFrame();
 		}
-		static void PostRendererIntialize(void* nativeWindow)
+		static bool PreRendererStartup(void* nativeWindow) noexcept
 		{
-			if (!Pitaya::Editor::Editor::Instance().Initialize_Main(nativeWindow))
-				throw std::runtime_error("Editor Main Initialzie Fail!");
+			try
+			{
+				return Pitaya::Editor::Editor::Instance().Initialize_Main(nativeWindow);
+			}
+			catch (...)
+			{
+				Pitaya::Log::Error("Editor main-thread initialization failed.");
+				return false;
+			}
 		}
-		static void PostRendererRelease()
+		static void PostRendererShutdown() noexcept
 		{
-			Pitaya::Editor::Editor::Instance().Release_Main();
+			try
+			{
+				Pitaya::Editor::Editor::Instance().Release_Main();
+			}
+			catch (...)
+			{
+				Pitaya::Log::Error("Editor main-thread release failed.");
+			}
 		}
-		static void PostRenderContextInitialized(Pitaya::Core::SlotMap<Pitaya::Graphic::FrameBuffer>::Handle rtHandle)
+		static bool PostRenderContextInitialized(Pitaya::Core::SlotMap<Pitaya::Graphic::FrameBuffer>::Handle rtHandle) noexcept
 		{
-			PITAYA_CHECK(Pitaya::Editor::Editor::Instance().Initialize_Render(rtHandle))
+			try
+			{
+				return Pitaya::Editor::Editor::Instance().Initialize_Render(rtHandle);
+			}
+			catch (...)
+			{
+				Pitaya::Log::Error("Editor render-thread initialization failed.");
+				return false;
+			}
 		}
-		static void PreRenderContextReleased()
+		static void PreRenderContextRelease() noexcept
 		{
-			Pitaya::Editor::Editor::Instance().Release_Render();
+			try
+			{
+				Pitaya::Editor::Editor::Instance().Release_Render();
+			}
+			catch (...)
+			{
+				Pitaya::Log::Error("Editor render-thread release failed.");
+			}
 		}
-		static void PostRendererSwapBuffer()
+		static void PostRenderPacketSwapBuffer()
 		{
 			Pitaya::Editor::Editor::Instance().gui.drawer.SwapBuffer(Pitaya::Core::PassKey<Pitaya::Editor::Editor>());
 		}
@@ -131,7 +199,7 @@ void Pitaya::Editor::Editor::AttachRuntimeEnv(int argc, char** argv)
 		{
 			Pitaya::Editor::Editor::Instance().gui.drawer.ReleaseFrontDrawData(Pitaya::Core::PassKey<Pitaya::Editor::Editor>());
 		}
-		static bool ShouldWakeupRenderThread()
+		static bool HasAdditionalDrawData()
 		{
 			return Pitaya::Editor::Editor::Instance().gui.drawer.HasRenderDrawData(Pitaya::Core::PassKey<Pitaya::Editor::Editor>());
 		}
@@ -161,11 +229,15 @@ void Pitaya::Editor::Editor::AttachRuntimeEnv(int argc, char** argv)
 			//提交UI
 			editor.gui.NewFrame();
 		}
-		static void PostRendererParseCommand()
+		static void PostRenderPacketParseCommand()
 		{
 			auto& editor = Pitaya::Editor::Editor::Instance();
 			editor.gui.drawer.Draw(Pitaya::Core::PassKey<Pitaya::Editor::Editor>());
 			editor.gui.drawer.ReleaseBackDrawData(Pitaya::Core::PassKey<Pitaya::Editor::Editor>());
+		}
+		static bool ShouldWatchFiles() noexcept
+		{
+			return true;
 		}
 		static void PostChronometerTick()
 		{
@@ -196,34 +268,35 @@ void Pitaya::Editor::Editor::AttachRuntimeEnv(int argc, char** argv)
 		{
 			return Pitaya::Editor::Editor::Instance().stateMachine.ShouldRunGameplay();
 		}
-		static bool TerminateRenderPipelineSubmitFinalBlit()
+		static bool ShouldSkipFinalBlit()
 		{
 			return true;	//只要有Editor.dll挂载 就应该将MainDisplayRT渲染到Imgui 再由Imgui渲染到0号缓冲区
 		}
 	};
 
 	MOUNT_PREBEGINFRAME_HOOK(HookFunc::PreBeginFrame, "Editor::BeginFrame")
-	MOUNT_PREFIXEDUPDATE_HOOK(HookFunc::PreFixedUpdate, "Editor::FixUpdate")
+	MOUNT_PREFIXEDUPDATE_HOOK(HookFunc::PreFixedUpdate, "Editor::FixedUpdate")
 	MOUNT_PREUPDATE_HOOK(HookFunc::PreUpdate, "Editor::Update")
 	MOUNT_PRELATEUPDATE_HOOK(HookFunc::PreLateUpdate, "Editor::LateUpdate")
 	MOUNT_PREENDFRAME_HOOK(HookFunc::PreEndFrame, "Editor::EndFrame")
-	MOUNT_POSTRENDERERINTIALIZE_HOOK(HookFunc::PostRendererIntialize, "Editor::Initialize")
-	MOUNT_POSTRENDERERRELEASE_HOOK(HookFunc::PostRendererRelease, "Editor::Release")
-	MOUNT_POSTRENDERCONTEXTINITIALIZED_HOOK(HookFunc::PostRenderContextInitialized, "Editor::InitializeForRender")
-	MOUNT_PRERENDERCONTEXTINRELEASED_HOOK(HookFunc::PreRenderContextReleased, "Editor::ReleaseForRender")
-	MOUNT_POSTRENDERERSWAPBUFFER_HOOK(HookFunc::PostRendererSwapBuffer, "Editor::GUI::SwapBuffer")
-	MOUNT_PRERENDERERENDRENDERFRAME_HOOK(HookFunc::PreRendererEndRenderFrame, "Editor::GUI::CreateFrontDrawData")
-	MOUNT_POSTRENDERERBEGINRENDERFRAME_HOOK(HookFunc::PostRendererBeginRenderFrame, "Editor::GUI::ReleaseFrontDrawData")
-	MOUNT_SHOULDWAKEUPRENDERTHREAD_HOOK(HookFunc::ShouldWakeupRenderThread, "Editor::GUI::HasRenderDrawData")
-	MOUNT_SHOULDSUBMITSCENECAMERAPASS_HOOK(HookFunc::ShouldSubmitSceneCameraPass, "Editor::GUI::GetGameViewportPanelIsVisable")
-	MOUNT_PRERENDERPIPELINEEXECUTE_HOOK(HookFunc::PreRenderPipelineExecute, "Editor::SubmitCameraPass | Editor::GUI::NewFrame")
-	MOUNT_POSTRENDERERPARSECOMMAND_HOOK(HookFunc::PostRendererParseCommand, "Editor::GUI::Draw | Editor::GUI::ReleaseBackDrawData")
-	MOUNT_POSTCHRONOMETERTICK_HOOK(HookFunc::PostChronometerTick, "Editor::Profiler::UploadTimeState")
-	MOUNT_POSTLOG_HOOK(HookFunc::PostLog, "Editor::GUI::Console")
+	MOUNT_PRERENDERERSTARTUP_HOOK(HookFunc::PreRendererStartup, "Editor::Initialize_Main")
+	MOUNT_POSTRENDERERSHUTDOWN_HOOK(HookFunc::PostRendererShutdown, "Editor::Release_Main")
+	MOUNT_POSTRENDERCONTEXTINITIALIZED_HOOK(HookFunc::PostRenderContextInitialized, "Editor::Initialize_Render")
+	MOUNT_PRERENDERCONTEXTRELEASE_HOOK(HookFunc::PreRenderContextRelease, "Editor::Release_Render")
+	MOUNT_POSTRENDERPACKETSWAPBUFFER_HOOK(HookFunc::PostRenderPacketSwapBuffer, "Editor::GUI::Drawer::SwapBuffer")
+	MOUNT_PRERENDERERENDRENDERFRAME_HOOK(HookFunc::PreRendererEndRenderFrame, "Editor::GUI::Drawer::CreateFrontDrawData")
+	MOUNT_POSTRENDERERBEGINRENDERFRAME_HOOK(HookFunc::PostRendererBeginRenderFrame, "Editor::GUI::Drawer::ReleaseFrontDrawData")
+	MOUNT_HASADDITIONALDRAWDATA_HOOK(HookFunc::HasAdditionalDrawData, "Editor::GUI::Drawer::HasRenderDrawData")
+	MOUNT_SHOULDSUBMITSCENECAMERAPASS_HOOK(HookFunc::ShouldSubmitSceneCameraPass, "Editor::GameViewportPanel::GetIsVisable")
+	MOUNT_PRERENDERPIPELINEEXECUTE_HOOK(HookFunc::PreRenderPipelineExecute, "RenderPipeline::AddRenderPass | Editor::GUI::NewFrame")
+	MOUNT_POSTRENDERPACKETPARSECOMMAND_HOOK(HookFunc::PostRenderPacketParseCommand, "Editor::GUI::Drawer::Draw | Editor::GUI::Drawer::ReleaseBackDrawData")
+	MOUNT_SHOULDWATCHFILES_HOOK(HookFunc::ShouldWatchFiles, "Editor::ShouldWatchFiles")
+	MOUNT_POSTCHRONOMETERTICK_HOOK(HookFunc::PostChronometerTick, "Editor::Profiler::SetTimeState")
+	MOUNT_POSTLOG_HOOK(HookFunc::PostLog, "Editor::ConsolePanel::Console")
 	MOUNT_TAKEGAMEPLAYREQUEST_HOOK(HookFunc::TakeGameplayRequest, "Editor::StateMachine::TakeGameplayRequest")
 	MOUNT_COMPLETEGAMEPLAYREQUEST_HOOK(HookFunc::CompleteGameplayRequest, "Editor::StateMachine::CompleteGameplayRequest")
-	MOUNT_SHOULDRUNGAMEPLAY_HOOK(HookFunc::ShouldRunGameplay, "Editor::ShouldRunGameplay")
-	MOUNT_TERMINATERENDERPIPELINESUBMITFINALBLIT_HOOK(HookFunc::TerminateRenderPipelineSubmitFinalBlit,"Editor::TerminateRenderPipelineSubmitFinalBlit")
+	MOUNT_SHOULDRUNGAMEPLAY_HOOK(HookFunc::ShouldRunGameplay, "Editor::StateMachine::ShouldRunGameplay")
+	MOUNT_SHOULDSKIPFINALBLIT_HOOK(HookFunc::ShouldSkipFinalBlit, "Editor::ShouldSkipFinalBlit")
 }
 
 template<>

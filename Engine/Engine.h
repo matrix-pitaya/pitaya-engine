@@ -3,6 +3,7 @@
 #include<Context/Context.h>
 #include<Context/Common/Module.h>
 #include<Context/Common/FuncTable.h>
+#include<IO/Common/FuncTable.h>
 #include<Asset/Common/FuncTable.h>
 #include<Config/Common/FunctionTable.h>
 #include<Graphic/Common/FuncTable.h>
@@ -14,7 +15,6 @@
 #include<Time/Common/FuncTable.h>
 #include<Window/Common/FuncTable.h>
 #include<Runtime/Common/FuncTable.h>
-#include<Render/Common/FuncTable.h>
 
 namespace Pitaya::Engine
 {

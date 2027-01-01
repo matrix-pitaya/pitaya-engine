@@ -1,6 +1,8 @@
 #include<Editor/GUI/Panel/SceneViewportPanel.h>
 #include<Editor/GUI/IconFontCppHeaders/IconsFontAwesome6.h>
 #include<Editor/Editor.h>
+#include<Editor/GUI/Utils/AssetDragDrop.h>
+#include<Runtime/Component/MeshRenderer.h>
 #include<Runtime/Common/FuncTable.h>
 #include<Runtime/GameScene.h>
 #include<Runtime/Component/Disabled.h>
@@ -8,6 +10,34 @@
 #include<Core/Utils/Math.h>
 #include<gtc/epsilon.hpp>
 
+void Pitaya::Editor::SceneViewportPanel::AcceptAssets()
+{
+    if (!ImGui::GetDragDropPayload())
+        return;
+
+    const auto [scene, version] = Pitaya::Runtime::GetActiveSceneAndVersion();
+    if (!scene)
+        return;
+    if (const auto id = AssetDragDrop::Accept<Pitaya::Asset::SkyBox>())
+    {
+        scene->GetInfo().SkyBox = Pitaya::Asset::LoadAsset<Pitaya::Asset::SkyBox>(id);
+        return;
+    }
+    if (const auto id = AssetDragDrop::Accept<Pitaya::Asset::Mesh>())
+    {
+        std::filesystem::path path;
+        if (!Pitaya::Asset::GetAssetPathByGUID(id, path))
+            return;
+
+        const auto name = path.stem().u8string();
+        auto& ecs = scene->GetECS();
+        const auto entity = ecs.CreateEntity(eastl::string_view(reinterpret_cast<const char*>(name.data()), name.size()));
+        ecs.AddComponent<Pitaya::Runtime::MeshRenderer>(entity).LoadMesh(id);
+        auto& selection = Pitaya::Editor::Editor::Instance().GetGUI().GetContext().Selection;
+        selection.Type = GUI::Context::Selection::Type::Entity;
+        selection.SelectedEntity = entity;
+    }
+}
 void Pitaya::Editor::SceneViewportPanel::DrawMenuBar()
 {
     if (ImGui::BeginMenuBar())
@@ -36,6 +66,12 @@ void Pitaya::Editor::SceneViewportPanel::DrawMenuBar()
         // 视口菜单
         if (ImGui::BeginMenu(compact ? ICON_FA_CAMERA "###View" : ICON_FA_CAMERA " View###View"))
         {
+            if (ImGui::MenuItem("Reset Skybox"))
+            {
+                if (const auto [scene, version] = Pitaya::Runtime::GetActiveSceneAndVersion(); scene)
+                    scene->GetInfo().SkyBox = Pitaya::Asset::LoadAsset<Pitaya::Asset::SkyBox>(Pitaya::Asset::SkyBox::Default);
+            }
+            ImGui::Separator();
             if (ImGui::MenuItem("Perspective")) 
             { 
                 //TODO  切换透视/正交的代码 
@@ -90,7 +126,7 @@ void Pitaya::Editor::SceneViewportPanel::DrawGizmos()
         glm::any(glm::epsilonNotEqual(dummyViewMatrix[3], editorCameraView[3], 0.001f)))
     { editorCamera.ApplyViewMatrix(dummyViewMatrix); }  
 
-    if (auto* scene = Pitaya::Runtime::GetActiveScene())
+    if (const auto [scene, version] = Pitaya::Runtime::GetActiveSceneAndVersion(); scene)
     {
         // 绘制Billboard公告板
         ImGuiWindow* window = ImGui::GetCurrentWindow();

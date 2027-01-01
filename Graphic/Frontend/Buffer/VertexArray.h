@@ -8,19 +8,19 @@
 
 namespace Pitaya::Graphic
 {
-    class RHIDevice;
+    class GraphicsDevice;
     struct VertexArray
     {
         struct Factory
         {
-            friend class RHIDevice;
+            friend class GraphicsDevice;
         private:
             static VertexArray Create();
             static void Destroy(VertexArray);
         };
         struct Operate
         {
-            friend class RHIDevice;
+            friend class GraphicsDevice;
         private:
             static void Link(VertexArray, VertexBuffer, IndexBuffer);
         };

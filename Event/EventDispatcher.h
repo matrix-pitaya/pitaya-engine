@@ -36,6 +36,14 @@ namespace Pitaya::Event
 			{
 				eventDispatcher->Release();
 			}
+			static bool Startup(EventDispatcher*)
+			{
+				return true;
+			}
+			static void Shutdown(EventDispatcher*)
+			{
+
+			}
 		};
 		struct Callback
 		{
@@ -45,11 +53,7 @@ namespace Pitaya::Event
 			{
 
 			}
-			static void OnInitializeCompleted(EventDispatcher*) noexcept
-			{
-
-			}
-			static void OnReleaseCompleted(EventDispatcher*) noexcept
+			static void OnCreateFailed(EventDispatcher*) noexcept
 			{
 
 			}
@@ -57,7 +61,11 @@ namespace Pitaya::Event
 			{
 
 			}
-			static void OnCreateFailed(EventDispatcher*) noexcept
+			static void OnDestroyFailed() noexcept
+			{
+
+			}
+			static void OnInitializeCompleted(EventDispatcher*) noexcept
 			{
 
 			}
@@ -65,11 +73,27 @@ namespace Pitaya::Event
 			{
 
 			}
+			static void OnReleaseCompleted(EventDispatcher*) noexcept
+			{
+
+			}
 			static void OnReleaseFailed(EventDispatcher*) noexcept
 			{
 
 			}
-			static void OnDestroyFailed() noexcept
+			static void OnStartupCompleted(EventDispatcher*) noexcept
+			{
+
+			}
+			static void OnStartupFailed(EventDispatcher*) noexcept
+			{
+
+			}
+			static void OnShutdownCompleted(EventDispatcher*) noexcept
+			{
+
+			}
+			static void OnShutdownFailed(EventDispatcher*) noexcept
 			{
 
 			}
