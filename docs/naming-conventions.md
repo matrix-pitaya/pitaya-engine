@@ -11,7 +11,7 @@
 | `Get` | 查询属性、当前值或只读视图。可以返回值、常量引用或视图 | `FileSystem::GetRoot()`、`FileSystem::GetFileChanges()` |
 | `Access` | 借用可写对象或容器。模块仍持有它，调用时不清空内容 | `AssetHub::AccessResourceCommands()` |
 | `Take` | 取走待处理的数据。成功后，原队列或请求槽中不再保留这些数据 | `Renderer::TakeResourceResults()`、`StateMachine::TakeGameplayRequest()` |
-| `Acquire` | 取得资源的使用权，或接手待执行的工作。注明何时释放、归还或完成 | `RenderRegistry::AcquireCommands()` |
+| `Acquire` | 取得资源的使用权，或接手待执行的工作。注明何时释放、归还或完成 | `ResourceDispatcher::AcquireCommands()` |
 | `Peek` | 查看下一项，保留队列内容和读取位置 | 例如可将预览下一条命令的接口命名为 `PeekNextCommand()` |
 
 区分 `Take` 和 `Acquire` 时，关注调用后的责任。取走一条请求并清空待处理位置用 `Take`。临时借用池中的资源用 `Acquire`，通常与 `Release` 配对。渲染线程的 `AcquireCommands()` 则在当前批次为空时接手下一批命令，由 `Execute()` 处理到完成。

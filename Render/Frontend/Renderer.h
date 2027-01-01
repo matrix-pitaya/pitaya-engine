@@ -638,7 +638,7 @@ namespace Pitaya::Render
                                 currentBatch.ShaderHandle = cmd.ShaderHandle;
                                 currentBatch.InstanceCount = 0;
                                 currentBatch.BaseInstance = static_cast<uint32_t>(buffers[writeIndex].InstanceInfo.size());
-                                matByteOffset = renderer->renderRegistry.GetMaterialPool().Acquire(cmd.MaterialPtr);
+                                matByteOffset = renderer->resourceDispatcher.GetMaterialPool().Acquire(cmd.MaterialPtr);
                             }
 
                             // Append the instance transforms, shadow flag and material offset.
@@ -725,7 +725,7 @@ namespace Pitaya::Render
             eastl::vector<DrawCommand> skinnedPass;
             eastl::vector<DrawCommand> staticPass;
         };
-        class RenderRegistry
+        class ResourceDispatcher
         {
         public:
             class MaterialPool
@@ -1237,7 +1237,7 @@ namespace Pitaya::Render
             eastl::vector<ResourceCommand> pendingCommands;
             eastl::vector<ResourceCommand> activeCommands;
             Pitaya::Core::ThreadSafeQueue<ResourceResult> results;
-            Pitaya::Render::Renderer::RenderRegistry::MaterialPool materialPool;
+            Pitaya::Render::Renderer::ResourceDispatcher::MaterialPool materialPool;
         };
 
     private:
@@ -1254,13 +1254,13 @@ namespace Pitaya::Render
         inline bool Initialize()
         {
             renderPacket.Reserve();
-            renderRegistry.Reserve();
+            resourceDispatcher.Reserve();
             return true;
         }
         inline void Release()
         {
             renderPacket.Clear();
-            renderRegistry.Clear();
+            resourceDispatcher.Clear();
         }
         inline bool Startup(void* nativeWindow)
         {
@@ -1347,21 +1347,21 @@ namespace Pitaya::Render
 
                 {
                     std::unique_lock lock(mutex);
-                    cond.wait(lock, [&] { return framePending || !isRunning || renderRegistry.HasPendingCommands(); });
+                    cond.wait(lock, [&] { return framePending || !isRunning || resourceDispatcher.HasPendingCommands(); });
 
                     // A sleeping or minimized player still advances uploads, at most one slice per idle interval.
-                    const auto nextIdleSlice = renderRegistry.GetNextUploadTime();
+                    const auto nextIdleSlice = resourceDispatcher.GetNextUploadTime();
                     if (!framePending && isRunning && std::chrono::steady_clock::now() < nextIdleSlice)
                         cond.wait_until(lock, nextIdleSlice, [this] { return framePending || !isRunning; });
 
                     // On shutdown, finish the pending frame and drain resource commands before exiting.
                     drawFrame = framePending;
                     stopping = !isRunning;
-                    if (stopping && !drawFrame && !renderRegistry.HasPendingCommands())
+                    if (stopping && !drawFrame && !resourceDispatcher.HasPendingCommands())
                         break;
 
                     // Take the next batch under the lock only when the active batch is empty.
-                    renderRegistry.AcquireCommands();
+                    resourceDispatcher.AcquireCommands();
                 }
 
                 // A release in this batch may target handles used by the last submitted frame.
@@ -1380,7 +1380,7 @@ namespace Pitaya::Render
                 }
 
                 // Process one slice outside the lock, or drain the active batch during shutdown.
-                renderRegistry.Execute(this, stopping);
+                resourceDispatcher.Execute(this, stopping);
             }
 
             // Release GPU resources before the render thread exits.
@@ -1408,7 +1408,7 @@ namespace Pitaya::Render
         inline void SubmitResources(Pitaya::Core::PassKey<Pitaya::Engine::Engine>, eastl::vector<ResourceCommand>& commands, eastl::vector<uint32_t>& retiredMaterials)
         {
             for (const auto id : retiredMaterials)
-                renderRegistry.GetMaterialPool().Retire(id);
+                resourceDispatcher.GetMaterialPool().Retire(id);
             retiredMaterials.clear();
 
             if (commands.empty())
@@ -1416,13 +1416,13 @@ namespace Pitaya::Render
 
             {
                 std::scoped_lock lock(mutex);
-                renderRegistry.Submit(commands);
+                resourceDispatcher.Submit(commands);
             }
             cond.notify_one();
         }
         inline void TakeResourceResults(Pitaya::Core::PassKey<Pitaya::Engine::Engine>, std::queue<ResourceResult>& out)
         {
-            renderRegistry.TakeResults(out);
+            resourceDispatcher.TakeResults(out);
         }
 
     public:
@@ -1802,7 +1802,7 @@ namespace Pitaya::Render
                 renderPacket.SwapBuffer();
                 framePending = renderPacket.IsRemain() || INVOKE_HASADDITIONALDRAWDATA_HOOK;
                 if (framePending)
-                    renderRegistry.GetMaterialPool().Commit();
+                    resourceDispatcher.GetMaterialPool().Commit();
             }
 
             // Wake the render thread.
@@ -1827,7 +1827,7 @@ namespace Pitaya::Render
         Pitaya::Core::Storage<sizeof(void*)> backendStorage;
         Pitaya::Render::Renderer::RenderKit renderKit;
         Pitaya::Render::Renderer::RenderPacket renderPacket;
-        Pitaya::Render::Renderer::RenderRegistry renderRegistry;
+        Pitaya::Render::Renderer::ResourceDispatcher resourceDispatcher;
     };
 }
 

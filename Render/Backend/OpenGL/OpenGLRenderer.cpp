@@ -106,7 +106,7 @@ void Pitaya::Render::Renderer::NewRenderFrame()
 
     // Only the render thread resolves texture handles and writes resident material blocks.
     auto& materialSSBO = renderKit.MaterialSSBO;
-    auto& updates = renderRegistry.GetMaterialPool().GetUpdates();
+    auto& updates = resourceDispatcher.GetMaterialPool().GetUpdates();
     PITAYA_CHECK(Pitaya::Graphic::GetShaderStorageBuffer(materialSSBO.Handle, shaderStorageBuffer))
     constexpr auto materialBinding = static_cast<uint32_t>(Pitaya::Graphic::SSBOBindPoint::Material);
 

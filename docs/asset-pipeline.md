@@ -50,8 +50,8 @@ if (Pitaya::Asset::GetAssetGUIDByPath("project:/Models/Chair.obj", id))
 1. 主线程向 `AssetHub` 发起加载，内部的 `AssetCache` 按类型和 GUID 合并重复请求。
 2. TaskScheduler 执行文件读取、解码、依赖解析和缓存读写。计算源文件指纹和读写缓存产物的代码封装在 `AssetHub.cpp` 的 `AssetLoader` 内。工作线程只投递 CPU 结果。
 3. Engine 在 BeginFrame 收取渲染回执并调用 AssetHub 的 Synchronize。此阶段独立于 Play 和暂停。CPU 结果按约 2 ms 的软预算接入，单项任务不能中途打断。
-4. Engine 在 EndFrame 提交资源命令。AssetHub 的提交缓冲区和 RenderRegistry 的待处理、执行缓冲区各预留 64 条命令。待处理区为空时直接交换存储，有积压时按顺序移动追加，容量不足时自动扩容。渲染线程只在上一批执行完后接收下一批。
-5. Renderer 在锁内交接缓冲区，释放锁并等待相关帧的栅栏后，RenderRegistry 通过 GraphicsDevice 创建或销毁资源。GraphicsRegistry 管理底层句柄。每次最多处理 5 条命令，软预算为 2 ms。每条命令执行后立即释放其导入数据，跨帧保留读取位置，整批完成后清空并复用容量。
+4. Engine 在 EndFrame 提交资源命令。AssetHub 的提交缓冲区和 ResourceDispatcher 的待处理、执行缓冲区各预留 64 条命令。待处理区为空时直接交换存储，有积压时按顺序移动追加，容量不足时自动扩容。渲染线程只在上一批执行完后接收下一批。
+5. Renderer 在锁内交接缓冲区，释放锁并等待相关帧的栅栏后，ResourceDispatcher 通过 GraphicsDevice 创建或销毁资源。GraphicsRegistry 管理底层句柄。每次最多处理 5 条命令，软预算为 2 ms。每条命令执行后立即释放其导入数据，跨帧保留读取位置，整批完成后清空并复用容量。
 6. 主线程校验版本后发布新数据，过期回执只触发回收。旧 GPU 资源的销毁经过渲染队列和帧栅栏。
 
 启动时，Engine 先完成所有模块的 `Initialize()`。文件监听和线程池启动后，`AssetHub::Startup()` 再扫描资产、开放请求并加载内置资源。
@@ -64,7 +64,7 @@ if (Pitaya::Asset::GetAssetGUIDByPath("project:/Models/Chair.obj", id))
 
 ## 常驻材质池
 
-`RenderRegistry` 持有私有成员 `materialPool`，渲染前端和后端通过 `GetMaterialPool()` 获取同一个池的引用。主线程在材质首次参与绘制时分配 SSBO 空间。同一个材质的多个实例或多个渲染通道共用一个字节偏移。标准 PBR 材质占 96 字节，更大的布局连续占用多个槽位。槽位 0 保存默认材质，六个纹理槽连回退贴图都不可用时会暂时使用默认颜色和粗糙度。
+`ResourceDispatcher` 持有私有成员 `materialPool`，渲染前端和后端通过 `GetMaterialPool()` 获取同一个池的引用。主线程在材质首次参与绘制时分配 SSBO 空间。同一个材质的多个实例或多个渲染通道共用一个字节偏移。标准 PBR 材质占 96 字节，更大的布局连续占用多个槽位。槽位 0 保存默认材质，六个纹理槽连回退贴图都不可用时会暂时使用默认颜色和粗糙度。
 
 每帧只对每个可见材质检查一次参数和纹理句柄。首次使用、参数变化、贴图就绪或重载时才提交更新。渲染线程把快照中的纹理句柄转换成采样器 ID，再写入对应的 SSBO 区间。扩容时在 GPU 上复制旧数据，未变化的材质无需重新上传。
 
