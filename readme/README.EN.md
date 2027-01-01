@@ -1,7 +1,7 @@
 **English** · [简体中文](./README.CN.md)
 
 <p align="center">
-  <img src="../icon/default.png" alt="Pitaya" width="250" />
+  <img src="../icon/default.png" alt="Pitaya" width="300" />
 </p>
 
 # 🐉 Pitaya Engine
