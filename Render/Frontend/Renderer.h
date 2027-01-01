@@ -70,7 +70,6 @@
 #include<utility>
 #include<variant>
 #include<cstring>
-#include<exception>
 #include<stdexcept>
 #include<algorithm>
 #include<condition_variable>
@@ -1303,51 +1302,31 @@ namespace Pitaya::Render
     private:
         inline bool InitializeRenderResources(void* nativeWindow)
         {
-            // A partial build needs GPU cleanup, but only a complete kit can run the editor release hook.
-            bool contextInitialized = false;
-            bool kitBuilt = false;
-
-            try
-            {
-				// initialize render thread context and build render kit
-                contextInitialized = InitializeRenderContext(nativeWindow);
-                if (contextInitialized)
-                {
-                    renderKit.Build(Pitaya::Core::PassKey<Pitaya::Render::Renderer>(), this);
-                    kitBuilt = true;
-                }
-            }
-            catch (const std::exception& error)
-            {
-                Pitaya::Log::Error("Render thread startup failed: {}", error.what());
-            }
-            catch (...)
-            {
-                Pitaya::Log::Error("Render thread startup failed.");
-            }
+            // Build the render kit only after binding the context to this thread.
+            const bool contextInitialized = InitializeRenderContext(nativeWindow);
+            if (contextInitialized)
+                renderKit.Build(Pitaya::Core::PassKey<Pitaya::Render::Renderer>(), this);
 
             // Let the editor finish setup with the final framebuffer before reporting readiness.
-            const bool ready = kitBuilt && INVOKE_POSTRENDERCONTEXTINITIALIZED_HOOK(renderKit.MainDisplayRenderTarget.FinalFrameBufferHandle);
+            const bool ready = contextInitialized && INVOKE_POSTRENDERCONTEXTINITIALIZED_HOOK(renderKit.MainDisplayRenderTarget.FinalFrameBufferHandle);
 
             // Wake Startup() on both success and failure.
             {
                 std::scoped_lock lock(mutex);
                 renderReady = ready;
-                if (!ready)
-                    isRunning = false;
+                isRunning = ready;
             }
             cond.notify_one();
 
             if (!ready && contextInitialized)
-                ReleaseRenderResources(kitBuilt);
+                ReleaseRenderResources();
 
             return ready;
         }
-        inline void ReleaseRenderResources(bool kitBuilt) noexcept
+        inline void ReleaseRenderResources() noexcept
         {
-            if (kitBuilt)
-                INVOKE_PRERENDERCONTEXTRELEASE_HOOK
-
+            // The editor may have created resources even if its initialization failed.
+            INVOKE_PRERENDERCONTEXTRELEASE_HOOK
             Pitaya::Graphic::DestroyAllGPUResource();
             ReleaseRenderContext();
         }
@@ -1355,7 +1334,7 @@ namespace Pitaya::Render
     private:
         inline void RenderThread(void* nativeWindow)
         {
-			// initialize render thread context and resources
+            // Initialize the render context and resources on this thread.
             if (!InitializeRenderResources(nativeWindow))
                 return;
 
@@ -1404,8 +1383,8 @@ namespace Pitaya::Render
                 renderRegistry.Execute(this, stopping);
             }
 
-			// release render thread resources and context
-            ReleaseRenderResources(true);
+            // Release GPU resources before the render thread exits.
+            ReleaseRenderResources();
         }
 
     private:
