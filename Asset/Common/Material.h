@@ -5,6 +5,7 @@
 #include<Asset/Common/MaterialData.h>
 #include<eastl/string_view.h>
 #include<eastl/vector.h>
+#include<eastl/fixed_vector.h>
 #include<atomic>
 
 namespace Pitaya::Asset
@@ -23,33 +24,120 @@ namespace Pitaya::Asset
         bool Blend = false;
         bool CullFace = true;
 
-        // An optional texture can become resident independently of its material.
-        std::array<AssetRef<Texture>, 6> FallbackTextures;
+    private:
+        eastl::fixed_vector<uint8_t, 12> overrides;
+        eastl::vector<Pitaya::Core::GUID> missingTextures;
 
     public:
         inline static constexpr const Pitaya::Core::GUID PBR = Pitaya::Core::GUID("00000000-0000-0001-0000-000000000001");
 
     public:
-        inline Texture* ResolveTexture(size_t slot) const noexcept
+        inline const Texture* ResolveTexture(const ParamSlot& slot) const
         {
-            if (slot < Textures.size())
+            if (slot.Index < Textures.size())
             {
-                auto* texture = Textures[slot].Get();
+                const auto* texture = Textures[slot.Index].Get();
                 if (texture && texture->Type == Pitaya::Graphic::TextureType::Texture2D)
                     return texture;
             }
-            return slot < FallbackTextures.size() ? FallbackTextures[slot].Get() : nullptr;
+
+            if (!Shader)
+                return nullptr;
+
+            const auto* texture = Pitaya::Asset::FindBuiltIn<Pitaya::Asset::Texture>(slot.DefaultTexture);
+            return texture && texture->Type == Pitaya::Graphic::TextureType::Texture2D ? texture : nullptr;
         }
-        void Apply(const MaterialData& data)
+        // Resolve names only when a description or its shader changes. Drawing uses dense indices.
+        void Apply(MaterialData& data, const MaterialParamLayout& layout)
         {
-            VectorParams = { data.BaseColorFactor, data.EmissiveFactor };
-            FloatParams = { data.MetallicFactor, data.RoughnessFactor, data.OcclusionStrength, data.AlphaCutoff };
-            Textures.resize(data.Textures.size());
+            data.SetLayout(layout);
+            overrides.resize(layout.Slots.size());
+            FloatParams.resize(layout.FloatCount);
+            VectorParams.resize(layout.VectorCount);
+            Textures.resize(layout.TextureCount);
+            missingTextures.clear();
+            for (size_t i = 0; i < layout.Slots.size(); ++i)
+            {
+                const auto& slot = layout.Slots[i];
+                const auto& property = data.Properties[i];
+                overrides[i] = property.Overridden;
+                switch (slot.Type)
+                {
+                    case ParamType::Float:
+                        FloatParams[slot.Index] = property.Value.x;
+                        break;
+                    case ParamType::Vector:
+                        VectorParams[slot.Index] = property.Value;
+                        break;
+                    case ParamType::Texture:
+                        BindTexture(slot, property.Texture);
+                        break;
+                    default:
+                        break;
+                }
+            }
             RenderQueue = data.RenderQueue;
             DrawOrder = data.DrawOrder;
             DepthTest = data.DepthTest;
             Blend = data.Blend;
             CullFace = data.CullFace;
+        }
+        MaterialData ToData() const
+        {
+            MaterialData data;
+            data.RenderQueue = RenderQueue;
+            data.DrawOrder = DrawOrder;
+            data.DepthTest = DepthTest;
+            data.Blend = Blend;
+            data.CullFace = CullFace;
+            const auto* shader = Shader.Get();
+            if (!shader)
+                return data;
+
+            data.Shader = Shader.GetGUID();
+            const auto& layout = shader->ParamLayout;
+            data.SetLayout(layout);
+            for (size_t i = 0; i < layout.Slots.size(); ++i)
+            {
+                const auto& slot = layout.Slots[i];
+                auto& property = data.Properties[i];
+                property.Overridden = layout.IsStandard || (i < overrides.size() && overrides[i]);
+                switch (slot.Type)
+                {
+                    case ParamType::Float:
+                        if (slot.Index < FloatParams.size())
+                            property.Value.x = FloatParams[slot.Index];
+                        break;
+
+                    case ParamType::Vector:
+                        if (slot.Index < VectorParams.size())
+                            property.Value = VectorParams[slot.Index];
+                        break;
+
+                    case ParamType::Texture:
+                        if (slot.Index < Textures.size() && Textures[slot.Index])
+                            property.Texture = Textures[slot.Index].GetGUID();
+                        else if (slot.Index < missingTextures.size() && missingTextures[slot.Index])
+                            property.Texture = missingTextures[slot.Index];
+                        break;
+
+                    default:
+                        break;
+                }
+                // Direct changes to public parameter arrays are overrides too.
+                if (!property.Overridden)
+                {
+                    if (slot.Type == ParamType::Texture)
+                    {
+                        property.Overridden = property.Texture != slot.DefaultTexture;
+                    }
+                    else
+                    {
+                        property.Overridden = property.Value != slot.DefaultValue;
+                    }
+                }
+            }
+            return data;
         }
         void SetFloat(eastl::string_view name, float value)
         {
@@ -59,6 +147,7 @@ namespace Pitaya::Asset
                     FloatParams.resize(slot->Index + 1);
 
                 FloatParams[slot->Index] = value;
+                MarkOverride(slot);
             }
         }
         void SetVec4(eastl::string_view name, glm::vec4 value)
@@ -69,17 +158,49 @@ namespace Pitaya::Asset
                     VectorParams.resize(slot->Index + 1, glm::vec4(0.0f));
 
                 VectorParams[slot->Index] = value;
+                MarkOverride(slot);
             }
         }
-        void SetTexture(eastl::string_view name, Pitaya::Core::GUID guid)
+        void SetTexture(eastl::string_view name, const Pitaya::Core::GUID& guid)
         {
             if (const auto* slot = FindSlot(name, ParamType::Texture))
             {
                 if (slot->Index >= Textures.size())
                     Textures.resize(slot->Index + 1);
 
-                Textures[slot->Index] = Pitaya::Asset::LoadAsset<Pitaya::Asset::Texture>(guid);
+                BindTexture(*slot, guid);
+                MarkOverride(slot);
             }
+        }
+
+    private:
+        inline void MarkOverride(const ParamSlot* slot)
+        {
+            const size_t index = slot - Shader->ParamLayout.Slots.data();
+            if (index < overrides.size())
+                overrides[index] = true;
+        }
+        inline void BindTexture(const ParamSlot& slot, const Pitaya::Core::GUID& guid)
+        {
+            const auto& textureId = guid ? guid : slot.DefaultTexture;
+
+            Textures[slot.Index] = Pitaya::Asset::LoadAsset<Texture>(textureId);
+            // Keep an unresolved reference through saves and shader reloads without copying every live GUID.
+            if (!Textures[slot.Index])
+            {
+                if (missingTextures.size() <= slot.Index)
+                    missingTextures.resize(slot.Index + 1);
+                missingTextures[slot.Index] = textureId;
+            }
+            else if (slot.Index < missingTextures.size())
+            {
+                missingTextures[slot.Index] = {};
+            }
+        }
+        inline const ParamSlot* FindSlot(eastl::string_view name, ParamType type) const
+        {
+            const auto* shader = Shader.Get();
+            return shader ? shader->ParamLayout.FindSlot(name, type) : nullptr;
         }
 
     private:
@@ -88,53 +209,22 @@ namespace Pitaya::Asset
             static std::atomic<uint32_t> sortId{ 1 };
             return sortId.fetch_add(1, std::memory_order_relaxed);
         }
-        inline const ParamSlot* FindSlot(eastl::string_view name, ParamType type) const
-        {
-            if (const auto* shader = Shader.Get())
-            {
-                for (const auto& slot : shader->ParamLayout.Slots)
-                {
-                    if (slot.Type == type && slot.Name == name)
-                        return &slot;
-                }
-            }
-            return nullptr;
-        }
 
     private:
         void Serialize(Pitaya::Serialize::SerializeContext& context) const override
         {
-            MaterialData data;
-            if (Shader)
-                data.Shader = Shader.GetGUID();
-
-            for (size_t i = 0; i < data.Textures.size() && i < Textures.size(); ++i)
-            {
-                if (Textures[i])
-                    data.Textures[i] = Textures[i].GetGUID();
-            }
-
-            if (VectorParams.size() > 0) { data.BaseColorFactor = VectorParams[0]; }
-            if (VectorParams.size() > 1) { data.EmissiveFactor = VectorParams[1]; }
-            if (FloatParams.size() > 0) { data.MetallicFactor = FloatParams[0]; }
-            if (FloatParams.size() > 1) { data.RoughnessFactor = FloatParams[1]; }
-            if (FloatParams.size() > 2) { data.OcclusionStrength = FloatParams[2]; }
-            if (FloatParams.size() > 3) { data.AlphaCutoff = FloatParams[3]; }
-            data.RenderQueue = RenderQueue;
-            data.DrawOrder = DrawOrder;
-            data.DepthTest = DepthTest;
-            data.Blend = Blend;
-            data.CullFace = CullFace;
-            data.Serialize(context);
+            ToData().Serialize(context);
         }
         void Deserialize(const Pitaya::Serialize::DeserializeContext& context) override
         {
             MaterialData data;
             data.Deserialize(context);
-            Apply(data);
-            Shader = Pitaya::Asset::LoadAsset<Pitaya::Asset::Shader>(data.Shader);
-            for (size_t i = 0; i < data.Textures.size(); ++i)
-                Textures[i] = Pitaya::Asset::LoadAsset<Pitaya::Asset::Texture>(data.Textures[i]);
+            auto shader = Pitaya::Asset::LoadAsset<Pitaya::Asset::Shader>(data.Shader);
+            if (!shader.IsReady())
+                throw std::runtime_error("Load the material through AssetHub while its shader is pending.");
+
+            Shader = std::move(shader);
+            Apply(data, Shader->ParamLayout);
         }
     };
 }

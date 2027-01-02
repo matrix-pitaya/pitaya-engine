@@ -34,7 +34,7 @@ namespace
     }
 }
 
-bool Pitaya::Import::StbImageTextureImporter::Import(Pitaya::Core::GUID guid, const std::filesystem::path& file, bool isFlipVerticallyOnLoad, const TextureImportSettings& settings, Pitaya::Import::Texture2DImportResult& out)
+bool Pitaya::Import::StbImageTextureImporter::Import(const Pitaya::Core::GUID& guid, const std::filesystem::path& file, bool isFlipVerticallyOnLoad, const TextureImportSettings& settings, Pitaya::Import::Texture2DImportResult& out)
 {
     stbi_set_flip_vertically_on_load_thread(isFlipVerticallyOnLoad);
     if (!DecodeRGBA(file, out.Width, out.Height, out.Usage, out.Data))
@@ -55,7 +55,7 @@ bool Pitaya::Import::StbImageTextureImporter::Import(Pitaya::Core::GUID guid, co
     out.GUID = guid;
     return true;
 }
-bool Pitaya::Import::StbImageTextureImporter::Import(Pitaya::Core::GUID guid, const std::filesystem::path&, const eastl::vector<std::filesystem::path>& paths, bool isFlipVerticallyOnLoad, bool isGenerateMipmap, Pitaya::Import::TextureCubemapImportResult& out)
+bool Pitaya::Import::StbImageTextureImporter::Import(const Pitaya::Core::GUID& guid, const std::filesystem::path&, const eastl::vector<std::filesystem::path>& paths, bool isFlipVerticallyOnLoad, bool isGenerateMipmap, Pitaya::Import::TextureCubemapImportResult& out)
 {
     if (paths.size() != out.Data.size())
         return false;
@@ -79,7 +79,7 @@ bool Pitaya::Import::StbImageTextureImporter::Import(Pitaya::Core::GUID guid, co
     out.GUID = guid;
     return true;
 }
-bool Pitaya::Import::StbImageTextureImporter::Import(Pitaya::Core::GUID guid, const std::filesystem::path& file, bool isFlipVerticallyOnLoad, SkyBoxImportResult& out)
+bool Pitaya::Import::StbImageTextureImporter::Import(const Pitaya::Core::GUID& guid, const std::filesystem::path& file, bool isFlipVerticallyOnLoad, SkyBoxImportResult& out)
 {
     eastl::vector<std::byte> bytes;
     if (Pitaya::IO::ReadBinary(file, bytes, INT_MAX) != Pitaya::IO::FileResult::Success)
@@ -87,7 +87,7 @@ bool Pitaya::Import::StbImageTextureImporter::Import(Pitaya::Core::GUID guid, co
 
     return Import(guid, bytes.data(), bytes.size(), isFlipVerticallyOnLoad, out);
 }
-bool Pitaya::Import::StbImageTextureImporter::Import(Pitaya::Core::GUID guid, const void* data, size_t size, bool isFlipVerticallyOnLoad, SkyBoxImportResult& out)
+bool Pitaya::Import::StbImageTextureImporter::Import(const Pitaya::Core::GUID& guid, const void* data, size_t size, bool isFlipVerticallyOnLoad, SkyBoxImportResult& out)
 {
     if (!data || !size || size > INT_MAX)
         return false;

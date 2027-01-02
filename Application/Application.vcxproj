@@ -98,7 +98,8 @@
     <ClCompile>
       <WarningLevel>EnableAllWarnings</WarningLevel>
       <SDLCheck>true</SDLCheck>
-      <PreprocessorDefinitions>PITAYA_VERSION=100;PITAYA_CONSOLE;PITAYA_EDITOR;GLM_ENABLE_EXPERIMENTAL</PreprocessorDefinitions>
+      <PreprocessorDefinitions>PITAYA_PROJECT_APPLICATION;PITAYA_EDITOR;GLM_ENABLE_EXPERIMENTAL</PreprocessorDefinitions>
+      <ForcedIncludeFiles>$(SolutionDir)Engine\Build-Options.h;%(ForcedIncludeFiles)</ForcedIncludeFiles>
       <ConformanceMode>true</ConformanceMode>
       <LanguageStandard>stdcpp20</LanguageStandard>
       <AdditionalIncludeDirectories>$(SolutionDir);$(SolutionDir)thirdparty\glm\;$(SolutionDir)thirdparty\entt\;$(SolutionDir)thirdparty\mimalloc\include\;$(SolutionDir)thirdparty\eastl\include\;%(AdditionalIncludeDirectories)</AdditionalIncludeDirectories>
@@ -125,7 +126,7 @@
       <FunctionLevelLinking>true</FunctionLevelLinking>
       <IntrinsicFunctions>true</IntrinsicFunctions>
       <SDLCheck>true</SDLCheck>
-      <PreprocessorDefinitions>PITAYA_VERSION=100;PITAYA_CONSOLE;PITAYA_PLATFORM_WINDOWS;PITAYA_GRAPHICS_OPENGL;PITAYA_WINDOW_GLFW;PITAYA_PHYSICS_BULLET;PITAYA_DLL_BUILD</PreprocessorDefinitions>
+      <PreprocessorDefinitions>PITAYA_VERSION=100;PITAYA_PLATFORM_WINDOWS;PITAYA_GRAPHICS_OPENGL;PITAYA_WINDOW_GLFW;PITAYA_PHYSICS_BULLET;PITAYA_DLL_BUILD</PreprocessorDefinitions>
       <ConformanceMode>true</ConformanceMode>
       <LanguageStandard>stdcpp20</LanguageStandard>
       <AdditionalIncludeDirectories>$(SolutionDir);$(SolutionDir)thirdparty\mimalloc\include\;%(AdditionalIncludeDirectories)</AdditionalIncludeDirectories>
@@ -149,7 +150,8 @@
     <ClCompile>
       <WarningLevel>EnableAllWarnings</WarningLevel>
       <SDLCheck>true</SDLCheck>
-      <PreprocessorDefinitions>PITAYA_VERSION=100;PITAYA_CONSOLE;PITAYA_EDITOR;GLM_ENABLE_EXPERIMENTAL</PreprocessorDefinitions>
+      <PreprocessorDefinitions>PITAYA_PROJECT_APPLICATION;PITAYA_EDITOR;GLM_ENABLE_EXPERIMENTAL</PreprocessorDefinitions>
+      <ForcedIncludeFiles>$(SolutionDir)Engine\Build-Options.h;%(ForcedIncludeFiles)</ForcedIncludeFiles>
       <ConformanceMode>true</ConformanceMode>
       <LanguageStandard>stdcpp20</LanguageStandard>
       <AdditionalIncludeDirectories>$(SolutionDir);$(SolutionDir)thirdparty\glm\;$(SolutionDir)thirdparty\entt\;$(SolutionDir)thirdparty\mimalloc\include\;$(SolutionDir)thirdparty\eastl\include\;%(AdditionalIncludeDirectories)</AdditionalIncludeDirectories>

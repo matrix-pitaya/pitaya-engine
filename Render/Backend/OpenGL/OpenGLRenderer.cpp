@@ -106,13 +106,13 @@ void Pitaya::Render::Renderer::NewRenderFrame()
 
     // Only the render thread resolves texture handles and writes resident material blocks.
     auto& materialSSBO = renderKit.MaterialSSBO;
-    auto& updates = resourceDispatcher.GetMaterialPool().GetUpdates();
+    auto& uploads = resourceDispatcher.GetMaterialPool().GetUpdates();
     PITAYA_CHECK(Pitaya::Graphic::GetShaderStorageBuffer(materialSSBO.Handle, shaderStorageBuffer))
     constexpr auto materialBinding = static_cast<uint32_t>(Pitaya::Graphic::SSBOBindPoint::Material);
 
     size_t requiredCapacity = materialSSBO.Capacity;
-    for (const auto& update : updates)
-        requiredCapacity = std::max(requiredCapacity, update.Offset + static_cast<size_t>(update.Data.size()));
+    for (const auto& update : uploads.Updates)
+        requiredCapacity = std::max(requiredCapacity, update.Offset + static_cast<size_t>(update.Size));
 
     if (requiredCapacity > materialSSBO.Capacity)
     {
@@ -125,20 +125,22 @@ void Pitaya::Render::Renderer::NewRenderFrame()
         glGetNamedBufferParameteri64v(buffer.Id, GL_BUFFER_SIZE, &allocated);
         PITAYA_CHECK(allocated >= capacity)
         glCopyNamedBufferSubData(shaderStorageBuffer.Id, buffer.Id, 0, 0, materialSSBO.Capacity);
-        PITAYA_CHECK(Pitaya::Graphic::DestroyShaderStorageBuffer(materialSSBO.Handle))
+        resourceDispatcher.RetireMaterialBuffer(materialSSBO.Handle);
         materialSSBO.Handle = replacement;
         materialSSBO.Capacity = capacity;
         shaderStorageBuffer = buffer;
     }
 
     glBindBufferBase(GL_SHADER_STORAGE_BUFFER, materialBinding, shaderStorageBuffer.Id);
-    for (auto& update : updates)
+    const std::span<const uint32_t> offsets(uploads.TextureOffsets.data(), uploads.TextureOffsets.size());
+    for (const auto& update : uploads.Updates)
     {
-        for (const auto offset : update.TextureOffsets)
+        auto* data = uploads.Data.data() + update.DataOffset;
+        for (const auto offset : offsets.subspan(update.TextureStart, update.TextureCount))
         {
             Pitaya::Core::SlotMap<Pitaya::Graphic::Texture2D>::Handle handle;
             static_assert(sizeof(handle) == sizeof(uint64_t));
-            std::memcpy(&handle, update.Data.data() + offset, sizeof(handle));
+            std::memcpy(&handle, data + offset, sizeof(handle));
 
             Pitaya::Graphic::Texture2D texture;
             if (!handle || !Pitaya::Graphic::GetTexture2D(handle, texture) || !texture.SamplerId)
@@ -146,9 +148,9 @@ void Pitaya::Render::Renderer::NewRenderFrame()
                 PITAYA_CHECK(Pitaya::Graphic::GetTexture2D(renderKit.Fallback.TextureHandle, texture) && texture.SamplerId)
             }
             const uint64_t samplerId = texture.SamplerId;
-            std::memcpy(update.Data.data() + offset, &samplerId, sizeof(samplerId));
+            std::memcpy(data + offset, &samplerId, sizeof(samplerId));
         }
-        glNamedBufferSubData(shaderStorageBuffer.Id, update.Offset, update.Data.size(), update.Data.data());
+        glNamedBufferSubData(shaderStorageBuffer.Id, update.Offset, update.Size, data);
     }
 
     // Reserve space in the light SSBO here. BeginPass uploads the light data for each pass.
@@ -167,7 +169,7 @@ void Pitaya::Render::Renderer::NewRenderFrame()
     }
 
     // Grow the shadow atlases to fit the required layers.
-    auto EnsureAtlas = [](RenderKit::ShadowAtlas& atlas, uint32_t requiredLayers, uint32_t resolution)
+    auto EnsureAtlas = [this](RenderKit::ShadowAtlas& atlas, uint32_t requiredLayers, uint32_t resolution)
         {
             if (requiredLayers <= atlas.LayerCapacity)
                 return;
@@ -184,7 +186,7 @@ void Pitaya::Render::Renderer::NewRenderFrame()
             glGetTextureLevelParameteriv(texture.Id, 0, GL_TEXTURE_DEPTH, &layers);
             PITAYA_CHECK(layers == static_cast<GLint>(newCapacity))
 
-            PITAYA_CHECK(Pitaya::Graphic::DestroyTexture2DArray(atlas.TextureHandle))
+            resourceDispatcher.RetireAtlas(atlas.TextureHandle);
             atlas.TextureHandle = replacement;
             atlas.LayerCapacity = newCapacity;
         };
@@ -246,13 +248,24 @@ void Pitaya::Render::Renderer::SwapBuffer() const
 {
     glfwSwapBuffers(backendStorage.Cast<OpenGLGraphicsContext>().Window);
 }
-void Pitaya::Render::Renderer::WaitFence() const
+Pitaya::Render::Renderer::Fence Pitaya::Render::Renderer::InsertFence() const
 {
-    GLsync fence = glFenceSync(GL_SYNC_GPU_COMMANDS_COMPLETE, 0);
-    PITAYA_CHECK(fence)
-    const GLenum result = glClientWaitSync(fence, GL_SYNC_FLUSH_COMMANDS_BIT, GL_TIMEOUT_IGNORED);
-    glDeleteSync(fence);
+    GLsync sync = glFenceSync(GL_SYNC_GPU_COMMANDS_COMPLETE, 0);
+    PITAYA_CHECK(sync)
+    // Upload-only submissions must make progress even if there is no subsequent swap.
+    glFlush();
+    return { reinterpret_cast<uint64_t>(sync) };
+}
+bool Pitaya::Render::Renderer::WaitFence(const Fence& fence, bool wait) const
+{
+    const auto sync = reinterpret_cast<GLsync>(fence.Handle);
+    const GLenum result = glClientWaitSync(sync, 0, wait ? GL_TIMEOUT_IGNORED : 0);
+    if (!wait && result == GL_TIMEOUT_EXPIRED)
+        return false;
+
     PITAYA_CHECK(result == GL_ALREADY_SIGNALED || result == GL_CONDITION_SATISFIED)
+    glDeleteSync(sync);
+    return true;
 }
 
 void Pitaya::Render::Renderer::ExecuteCommand(const Pitaya::Render::BeginShadowPassCommand* command) const

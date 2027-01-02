@@ -56,6 +56,8 @@ namespace Pitaya::Editor
 
     private:
         bool DrawProjectMenu();
+        void InspectMaterial();
+        void CreateMaterial();
         void Reimport();
         void DrawCreateScriptDialog(bool create);
         const char* CreateScript();
@@ -72,6 +74,6 @@ namespace Pitaya::Editor
         std::unordered_map<std::filesystem::path, DirectoryCache> directoryCache;
         eastl::string scriptName;
         const char* scriptError = nullptr;
-        bool revealScript = false;
+        bool revealSelection = false;
     };
 }

@@ -52,7 +52,7 @@ namespace Pitaya::Runtime
 		{
 			cullingMask = mask;
 		}
-		inline void SetRenderTarget(Pitaya::Core::GUID renderTargetGUID) noexcept
+		inline void SetRenderTarget(const Pitaya::Core::GUID& renderTargetGUID) noexcept
 		{
 			renderTarget = Pitaya::Asset::LoadAsset<Pitaya::Asset::RenderTarget>(renderTargetGUID);
 		}

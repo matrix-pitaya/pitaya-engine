@@ -38,7 +38,7 @@ namespace
 		auto text = ReadField<eastl::string>(context, key);
 		Pitaya::Core::ToLower(text);
 		const Pitaya::Core::GUID id(text);
-		if (id.ToString() != text)
+		if (id.ToString() != eastl::string_view(text))
 			throw std::runtime_error("Invalid scene asset GUID.");
 		return id;
 	}
@@ -49,7 +49,7 @@ namespace
 		if (!id) { return nullptr; }
 		auto asset = Pitaya::Asset::LoadAsset<T>(id);
 		if (!asset)
-			throw std::runtime_error("Unregistered scene asset " + id.ToString<std::string>());
+			throw std::runtime_error(std::string("Unregistered scene asset ").append(id.ToString<std::string_view>()));
 		return asset;
 	}
 }
@@ -57,7 +57,8 @@ namespace
 void Pitaya::Runtime::SceneArchive::Serialize(Pitaya::Serialize::SerializeContext& context) const
 {
 	context.Write("Version", 1u);
-	context.Write("SkyBox", scene->GetInfo().SkyBox.GetGUID().ToString());
+	const auto skyBox = scene->GetInfo().SkyBox.GetGUID();
+	context.Write("SkyBox", skyBox.ToString().data());
 	context.Write("AmbientColor", scene->GetInfo().AmbientColor);
 
 	// Store parents by one-based file index. Zero denotes a root entity.
@@ -156,7 +157,8 @@ void Pitaya::Runtime::SceneArchive::WriteEntity(Pitaya::Serialize::SerializeCont
 	if (const auto* renderer = ecs.GetComponent<MeshRenderer>(entity))
 	{
 		auto& mesh = context.GetSubContext("MeshRenderer");
-		mesh.Write("Mesh", renderer->GetMesh().GetGUID().ToString());
+		const auto meshId = renderer->GetMesh().GetGUID();
+		mesh.Write("Mesh", meshId.ToString().data());
 		mesh.Write("LayerMask", static_cast<uint32_t>(renderer->GetLayerMask()));
 		mesh.Write("CastShadows", renderer->GetEnableShadowCast());
 		mesh.Write("ReceiveShadows", renderer->GetReceiveShadow());
@@ -167,7 +169,10 @@ void Pitaya::Runtime::SceneArchive::WriteEntity(Pitaya::Serialize::SerializeCont
 		const auto& slots = overrides->GetOverrideMaterials();
 		materials.Write("Count", static_cast<uint32_t>(slots.size()));
 		for (size_t i = 0; i < slots.size(); ++i)
-			materials.Write(std::to_string(i), slots[i].GetGUID().ToString());
+		{
+			const auto materialId = slots[i].GetGUID();
+			materials.Write(std::to_string(i), materialId.ToString().data());
+		}
 	}
 	if (auto* camera = ecs.GetComponent<Camera>(entity))
 		WriteCamera(context.GetSubContext("Camera"), *camera);
@@ -195,7 +200,7 @@ entt::entity Pitaya::Runtime::SceneArchive::ReadEntity(const Pitaya::Serialize::
 		{
 			renderer.LoadMesh(id);
 			if (!renderer.GetMesh())
-				throw std::runtime_error("Unregistered scene mesh " + id.ToString<std::string>());
+				throw std::runtime_error(std::string("Unregistered scene mesh ").append(id.ToString<std::string_view>()));
 		}
 		renderer.SetLayerMask(static_cast<Pitaya::Render::RenderLayer>(ReadField<uint32_t>(mesh, "LayerMask")));
 		renderer.SetEnableShadowCast(ReadField<bool>(mesh, "CastShadows"));
@@ -228,13 +233,14 @@ void Pitaya::Runtime::SceneArchive::WriteCamera(Pitaya::Serialize::SerializeCont
 	context.Write("NearClip", state.NearClip);
 	context.Write("FarClip", state.FarClip);
 	context.Write("CullingMask", static_cast<uint32_t>(camera.GetCullingMask()));
-	context.Write("RenderTarget", camera.GetRenderTarget().GetGUID().ToString());
+	const auto renderTarget = camera.GetRenderTarget().GetGUID();
+	context.Write("RenderTarget", renderTarget.ToString().data());
 
 	const auto& post = camera.GetPostProcessSetting();
-	if (post.StepCount > post.MAX_STEPS)
+	if (post.Steps.size() > UINT32_MAX)
 		throw std::runtime_error("Invalid camera effect count.");
-	context.Write("EffectCount", post.StepCount);
-	for (uint32_t i = 0; i < post.StepCount; ++i)
+	context.Write("EffectCount", static_cast<uint32_t>(post.Steps.size()));
+	for (size_t i = 0; i < post.Steps.size(); ++i)
 	{
 		auto& effect = context.GetSubContext("Effect" + std::to_string(i));
 		const auto& step = post.Steps[i];
@@ -287,13 +293,22 @@ void Pitaya::Runtime::SceneArchive::ReadCamera(const Pitaya::Serialize::Deserial
 	{
 		camera.SetRenderTarget(id);
 		if (!camera.GetRenderTarget())
-			throw std::runtime_error("Unregistered scene render target " + id.ToString<std::string>());
+			throw std::runtime_error(std::string("Unregistered scene render target ").append(id.ToString<std::string_view>()));
 	}
 
 	auto& post = camera.GetPostProcessSetting();
 	const auto count = ReadField<uint32_t>(context, "EffectCount");
-	if (count > post.MAX_STEPS)
+	// Verify the archive before reserving memory from an untrusted count.
+	size_t effectCount = 0;
+	for (const auto& key : context.GetAllSubKeys())
+	{
+		if (key != "EffectCount" && key.compare(0, 6, "Effect") == 0)
+			++effectCount;
+	}
+	if (effectCount != count)
 		throw std::runtime_error("Invalid camera effect count.");
+	post.Clear();
+	post.Steps.reserve(count);
 	for (uint32_t i = 0; i < count; ++i)
 	{
 		const auto& effect = context.GetSubContext("Effect" + std::to_string(i));

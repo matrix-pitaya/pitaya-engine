@@ -6,7 +6,7 @@
 #include<Context/Common/Module.h>
 #include<Context/Context.h>
 
-#include<Render/Common/PostProcessType.h>
+#include<Render/Common/PostProcessSetting.h>
 #include<Render/Common/LightInfo.h>
 #include<Render/Common/ShadowInfo.h>
 #include<Render/Specific/RenderPass.h>
@@ -16,6 +16,7 @@
 #include<array>
 #include<eastl/vector.h>
 #include<glm.hpp>
+#include<stdexcept>
 
 namespace Pitaya::Render
 {
@@ -109,6 +110,7 @@ namespace Pitaya::Render
         struct RenderGraph
         {
             eastl::vector<RenderPass> Passes;
+            eastl::vector<PostProcessStep> PostProcessSteps;
             eastl::vector<RenderItem> Items;
             eastl::vector<LightInfo> Lights;
             eastl::vector<ShadowCasterSlice> ShadowSlices;
@@ -123,6 +125,7 @@ namespace Pitaya::Render
             inline void Clear() noexcept
             {
                 Passes.clear();
+                PostProcessSteps.clear();
                 Items.clear();
                 Lights.clear();
                 ShadowSlices.clear();
@@ -136,6 +139,7 @@ namespace Pitaya::Render
             inline void Reserve()
             {
                 Passes.reserve(10);
+                PostProcessSteps.reserve(32);
                 Items.reserve(5000);
                 Lights.reserve(10);
                 ShadowSlices.reserve(64);
@@ -175,7 +179,19 @@ namespace Pitaya::Render
         }
         inline void AddRenderPass(Pitaya::Core::PassKey<Pitaya::Engine::Engine>, const Pitaya::Core::CameraSnapshot& cameraSnapshot,  const Pitaya::Render::PostProcessSetting& setting, Pitaya::Render::RenderLayer cullingMask, Pitaya::Asset::RenderTarget* rt, float nearClip, float farClip)
         {
-            graph.Passes.emplace_back(cameraSnapshot, setting, cullingMask, rt, nearClip, farClip, 0);
+            // Snapshot the steps before the editor hook can change or remove the camera.
+            auto& steps = graph.PostProcessSteps;
+            if (setting.Steps.size() > UINT32_MAX - steps.size())
+                throw std::length_error("Post-process step offset overflow.");
+
+            const auto offset = static_cast<uint32_t>(steps.size());
+            for (const auto& step : setting.Steps)
+            {
+                if (step.Type < PostProcessType::Invalid)
+                    steps.push_back(step);
+            }
+
+            graph.Passes.emplace_back(cameraSnapshot, cullingMask, rt, nearClip, farClip, offset, static_cast<uint32_t>(steps.size()) - offset, 0);
         }
         inline void AddRenderItem(Pitaya::Core::PassKey<Pitaya::Engine::Engine>, Pitaya::Asset::Mesh* mesh, Pitaya::Asset::Material* material, Pitaya::Render::RenderLayer layerMask, glm::mat4 model, uint32_t subMeshIndex, bool enableShadowCast, bool receiveShadow)
         {

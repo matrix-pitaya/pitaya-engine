@@ -21,6 +21,7 @@
 #include<mono/metadata/class.h>
 #include<mono/metadata/loader.h>
 #include<mono/metadata/metadata.h>
+#include<mono/metadata/mono-gc.h>
 #include<mono/metadata/object.h>
 #include<mono/metadata/reflection.h>
 #include<mono/metadata/row-indexes.h>
@@ -274,6 +275,19 @@ void Pitaya::Runtime::VirtualMachine::ReleaseVirtualMachineContext() noexcept
 	mono_jit_cleanup(virtualMachine->RootDomain);
 	Pitaya::Core::Delete(virtualMachine);
 	std::destroy_at(&context);
+}
+Pitaya::Runtime::ManagedMemoryStats Pitaya::Runtime::VirtualMachine::GetManagedMemoryStatsInContext() const noexcept
+{
+	if (!mono_get_root_domain())
+		return {};
+
+	// Query the live heap without triggering a collection or summing overlapping generations.
+	return
+	{
+		static_cast<uint64_t>(mono_gc_get_used_size()),
+		static_cast<uint64_t>(mono_gc_get_heap_size()),
+		static_cast<uint64_t>(mono_gc_collection_count(mono_gc_max_generation()))
+	};
 }
 bool Pitaya::Runtime::VirtualMachine::LoadProgramInContext(const std::filesystem::path& path)
 {

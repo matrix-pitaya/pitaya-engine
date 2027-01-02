@@ -238,6 +238,7 @@ namespace Pitaya::Editor
 				};
 
 				entt::entity SelectedEntity = entt::null;       // Currently selected entity
+				Pitaya::Core::GUID SelectedMaterial;
 				Type Type = Type::Entity;
 			} Selection;
 		};

@@ -5,7 +5,7 @@
 #include<functional>
 #include<stdexcept>
 #include<utility>
-#include<mimalloc.h>
+#include<Core/Allocate/Allocate.h>
 
 namespace Pitaya::Core
 {
@@ -19,7 +19,7 @@ namespace Pitaya::Core
             idleObjects.reserve(count);
             for (size_t i = 0; i < count; ++i)
             {
-                void* mem = mi_malloc_aligned(sizeof(T), alignof(T));
+                void* mem = Pitaya::Core::AllocateAligned(sizeof(T), alignof(T));
                 idleObjects.emplace_back(new (mem) T());
             }
         }
@@ -29,7 +29,7 @@ namespace Pitaya::Core
             {
                 if (OnRelease) { OnRelease(object); }
                 object->~T();
-                mi_free(object);
+                Pitaya::Core::FreeAligned(object, alignof(T));
             }
             activeObjects.clear();
 
@@ -37,7 +37,7 @@ namespace Pitaya::Core
             {
                 if (OnRelease) { OnRelease(object); }
                 object->~T();
-                mi_free(object);
+                Pitaya::Core::FreeAligned(object, alignof(T));
             }
             idleObjects.clear();
         }
@@ -54,7 +54,7 @@ namespace Pitaya::Core
             T* object = nullptr;
             if (idleObjects.empty())
             {
-                void* mem = mi_malloc_aligned(sizeof(T), alignof(T));
+                void* mem = Pitaya::Core::AllocateAligned(sizeof(T), alignof(T));
                 object = new (mem) T();
             }
             else

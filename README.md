@@ -129,7 +129,6 @@ pitaya-engine/
 ├── Serialize/          # Serialization and deserialization
 ├── Core/               # Shared utilities and data structures
 ├── ScriptCore/         # C# engine API
-├── Samples/Scripts/    # Example scripts for the default workspace
 ├── exe/                # Executables and runtime files
 │   └── x64/Release/
 │       └── mono/       # Mono runtime and script compiler

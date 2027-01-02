@@ -6,6 +6,7 @@
 
 namespace Pitaya::Import
 {
+	struct ShaderDescriptor;
 	class ShaderImporter
 	{
 	public:
@@ -13,7 +14,10 @@ namespace Pitaya::Import
 		~ShaderImporter() = default;
 
 	public:
-		bool Import(Pitaya::Core::GUID guid, const std::filesystem::path& folder, const std::filesystem::path& vertexPath, const std::filesystem::path& fragmentPath, ShaderImportResult& out);
-		bool Import(Pitaya::Core::GUID guid, const std::filesystem::path& folder, const std::filesystem::path& vertexPath, const std::filesystem::path& fragmentPath, const std::filesystem::path& geometryPath, ShaderImportResult& out);
+		bool Import(const Pitaya::Core::GUID& guid, const std::filesystem::path& folder, const std::filesystem::path& vertexPath, const std::filesystem::path& fragmentPath, ShaderImportResult& out);
+		bool Import(const Pitaya::Core::GUID& guid, const std::filesystem::path& folder, const std::filesystem::path& vertexPath, const std::filesystem::path& fragmentPath, const std::filesystem::path& geometryPath, ShaderImportResult& out);
+
+	public:
+		static bool ApplyProperties(ShaderDescriptor&& descriptor, ShaderImportResult& out);
 	};
 }

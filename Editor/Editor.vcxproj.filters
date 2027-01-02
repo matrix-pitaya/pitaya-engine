@@ -81,6 +81,9 @@
     <ClInclude Include="Profiler\FrameState.h">
       <Filter>头文件</Filter>
     </ClInclude>
+    <ClInclude Include="Profiler\MemoryState.h">
+      <Filter>头文件</Filter>
+    </ClInclude>
     <ClInclude Include="Profiler\TimeState.h">
       <Filter>头文件</Filter>
     </ClInclude>

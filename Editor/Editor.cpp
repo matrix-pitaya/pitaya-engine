@@ -24,7 +24,7 @@ bool Pitaya::Editor::Editor::Initialize_Main(void* nativeWindow)
 		Pitaya::Event::EventType::MouseCurrsorMove,
 		&Pitaya::Editor::Editor::OnMouseCurrsorMove, this);
 	
-	return camera.Initialize_Main() && gui.Initialize_Main(nativeWindow);
+	return profiler.Initialize() && camera.Initialize_Main() && gui.Initialize_Main(nativeWindow);
 }
 bool Pitaya::Editor::Editor::Initialize_Render(Pitaya::Core::SlotMap<Pitaya::Graphic::FrameBuffer>::Handle rtHandle)
 {
@@ -32,6 +32,7 @@ bool Pitaya::Editor::Editor::Initialize_Render(Pitaya::Core::SlotMap<Pitaya::Gra
 }
 void Pitaya::Editor::Editor::Release_Main()
 {
+	profiler.Release();
 	if (mouseScrollToken.Handle())
 	{
 		Pitaya::Event::UnSubscribe(mouseScrollToken);

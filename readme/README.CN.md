@@ -122,7 +122,6 @@ Pitaya/
 ├── Tools/						# 工具层
 ├── Core/						# 核心层
 ├── ScriptCore/					# C# 引擎 API
-├── Samples/Scripts/			# 默认工作区的 C# 示例源码
 ├── exe/						# 可执行程序输出目录
 │   └── x64/Release/
 │       └── mono/				# Mono 运行时与脚本编译工具

@@ -5,6 +5,8 @@
 #include<Editor/GUI/Utils/ScriptDragDrop.h>
 #include<Editor/GUI/Utils/AssetDragDrop.h>
 #include<Asset/Common/AssetRef.h>
+#include<IO/Common/FuncTable.h>
+#include<Log/Common/FuncTable.h>
 #include<Runtime/Common/FuncTable.h>
 #include<Runtime/GameScene.h>
 #include<Runtime/Component/Metadata.h>
@@ -234,6 +236,11 @@ namespace
                 else if (label.Id == Pitaya::Asset::Mesh::Sphere) { label.Path = "Built-in/Sphere"; }
                 else if (label.Id == Pitaya::Asset::Mesh::Panel) { label.Path = "Built-in/Panel"; }
                 else if (label.Id == Pitaya::Asset::Material::PBR) { label.Path = "Built-in/PBR"; }
+                else if (label.Id == Pitaya::Asset::Shader::PBRStatic) { label.Path = "Built-in/PBR Static"; }
+                else if (label.Id == Pitaya::Asset::Shader::PBRSkinned) { label.Path = "Built-in/PBR Skinned"; }
+                else if (label.Id == Pitaya::Asset::Texture::White) { label.Path = "Built-in/White"; }
+                else if (label.Id == Pitaya::Asset::Texture::Black) { label.Path = "Built-in/Black"; }
+                else if (label.Id == Pitaya::Asset::Texture::FlatNormal) { label.Path = "Built-in/Flat Normal"; }
                 else { label.Path = label.Id.ToString(); }
             }
         }
@@ -340,7 +347,7 @@ namespace
                     DrawPropertyLabel("Target", ImGui::GetFontSize() * 9.0f);
 
                     DrawAssetField(camera->GetRenderTarget(), labels.Target, ICON_FA_DISPLAY " Screen Backbuffer",
-                        ImGui::GetContentRegionAvail().x - 8.0f, [camera](Pitaya::Core::GUID id)
+                        ImGui::GetContentRegionAvail().x - 8.0f, [camera](const Pitaya::Core::GUID& id)
                         {
                             if (id) { camera->SetRenderTarget(id); }
                             else { camera->MarkRenderToMainDisplayRT(); }
@@ -379,11 +386,14 @@ namespace
                     ImGui::TextUnformatted("Post Process");
 
                     auto& setting = camera->GetPostProcessSetting();
-                    int stepToRemove = -1;
-                    for (uint8_t i = 0; i < setting.StepCount; ++i)
+                    const size_t count = setting.Steps.size();
+                    size_t stepToRemove = count;
+                    size_t dragSource = count;
+                    size_t dragTarget = count;
+                    for (size_t i = 0; i < count; ++i)
                     {
                         auto& step = setting.Steps[i];
-                        ImGui::PushID(i);
+                        ImGui::PushID(static_cast<int>(i));
 
                         ImGuiTreeNodeFlags flags = ImGuiTreeNodeFlags_Framed | ImGuiTreeNodeFlags_AllowOverlap | ImGuiTreeNodeFlags_DefaultOpen | ImGuiTreeNodeFlags_ClipLabelForTrailingButton;
                         const char* stepName = Pitaya::Render::GetPostProcessTypeName(step.Type);
@@ -392,16 +402,16 @@ namespace
 
                         if (ImGui::BeginDragDropSource())
                         {
-                            ImGui::SetDragDropPayload("PP_STEP_MOVE", &i, sizeof(uint8_t));
+                            ImGui::SetDragDropPayload("PP_STEP_MOVE", &i, sizeof(i));
                             ImGui::Text("Moving %s", stepName);
                             ImGui::EndDragDropSource();
                         }
                         if (ImGui::BeginDragDropTarget())
                         {
-                            if (const ImGuiPayload* payload = ImGui::AcceptDragDropPayload("PP_STEP_MOVE"))
+                            if (const auto* payload = ImGui::AcceptDragDropPayload("PP_STEP_MOVE"); payload && payload->DataSize == sizeof(i))
                             {
-                                uint8_t sourceIdx = *static_cast<const uint8_t*>(payload->Data);
-                                if (sourceIdx != i) { setting.SwapSteps(sourceIdx, i); }
+                                std::memcpy(&dragSource, payload->Data, sizeof(dragSource));
+                                dragTarget = i;
                             }
                             ImGui::EndDragDropTarget();
                         }
@@ -443,19 +453,19 @@ namespace
                         ImGui::Spacing();
                     }
 
-                    if (stepToRemove != -1) { setting.RemoveStep((uint8_t)stepToRemove); }
+                    if (stepToRemove < count)
+                        setting.RemoveStep(stepToRemove);
+                    else if (dragSource < count && dragSource != dragTarget)
+                        setting.SwapSteps(dragSource, dragTarget);
 
-                    if (setting.StepCount < Pitaya::Render::PostProcessSetting::MAX_STEPS)
+                    if (ImGui::Button(ICON_FA_PLUS " Add Post Effect", ImVec2(std::max(1.0f, ImGui::GetContentRegionAvail().x - 8.0f), 0))) { ImGui::OpenPopup("AddPPPopup"); }
+
+                    if (ImGui::BeginPopup("AddPPPopup"))
                     {
-                        if (ImGui::Button(ICON_FA_PLUS " Add Post Effect", ImVec2(std::max(1.0f, ImGui::GetContentRegionAvail().x - 8.0f), 0))) { ImGui::OpenPopup("AddPPPopup"); }
-
-                        if (ImGui::BeginPopup("AddPPPopup"))
-                        {
-                            if (ImGui::MenuItem(ICON_FA_WAND_MAGIC_SPARKLES " Bloom")) { Pitaya::Render::PostProcessStep s; s.SetParams(Pitaya::Render::BloomParams()); setting.AddStep(s); }
-                            if (ImGui::MenuItem(ICON_FA_IMAGE " ToneMapping")) { Pitaya::Render::PostProcessStep s; s.SetParams(Pitaya::Render::ToneMappingParams()); setting.AddStep(s); }
-                            if (ImGui::MenuItem(ICON_FA_CIRCLE_HALF_STROKE " GammaCorrection")) { Pitaya::Render::PostProcessStep s; s.SetParams(Pitaya::Render::GammaCorrectionParams()); setting.AddStep(s); }
-                            ImGui::EndPopup();
-                        }
+                        if (ImGui::MenuItem(ICON_FA_WAND_MAGIC_SPARKLES " Bloom")) { Pitaya::Render::PostProcessStep s; s.SetParams(Pitaya::Render::BloomParams()); setting.AddStep(s); }
+                        if (ImGui::MenuItem(ICON_FA_IMAGE " ToneMapping")) { Pitaya::Render::PostProcessStep s; s.SetParams(Pitaya::Render::ToneMappingParams()); setting.AddStep(s); }
+                        if (ImGui::MenuItem(ICON_FA_CIRCLE_HALF_STROKE " GammaCorrection")) { Pitaya::Render::PostProcessStep s; s.SetParams(Pitaya::Render::GammaCorrectionParams()); setting.AddStep(s); }
+                        ImGui::EndPopup();
                     }
                 }
             });
@@ -538,7 +548,7 @@ namespace
                     DrawPropertyLabel("Mesh", ImGui::GetFontSize() * 9.0f);
 
                     DrawAssetField(meshRenderer->GetMesh(), labels.Mesh, ICON_FA_CUBE " None (Mesh)",
-                        ImGui::GetContentRegionAvail().x - 8.0f, [meshRenderer](Pitaya::Core::GUID id) { meshRenderer->LoadMesh(id); });
+                        ImGui::GetContentRegionAvail().x - 8.0f, [meshRenderer](const Pitaya::Core::GUID& id) { meshRenderer->LoadMesh(id); });
                     ImGui::Spacing();
                 }
 
@@ -634,7 +644,7 @@ namespace
                         ImGui::NewLine();
                     const float slotWidth = std::max(1.0f, ImGui::GetContentRegionAvail().x - reserve);
                     DrawAssetField(materials[i], labels.Materials[i], ICON_FA_FILE " None (Material)", slotWidth,
-                        [&](Pitaya::Core::GUID id)
+                        [&](const Pitaya::Core::GUID& id)
                         {
                             materials[i] = Pitaya::Asset::LoadAsset<Pitaya::Asset::Material>(id);
                         });
@@ -825,7 +835,7 @@ namespace
                 const char* preview = missing ? typeName.data() : GetScriptLabel(scripts, selected);
 
                 // Attachments of the same script share a label but have independent widget state.
-                const auto id = attached->GetScriptId(index);
+                const auto id = attached->GetScriptId(index).GetWords();
                 ImGui::PushID(static_cast<int>(ImHashData(&id, sizeof(id))));
                 header.resize(0);
                 header.appendf(ICON_FA_FILE_CODE "  %s (Script)###Script", preview);
@@ -879,7 +889,11 @@ void Pitaya::Editor::InspectorPanel::OnImGuiRender()
 {
     switch (Pitaya::Editor::Editor::Instance().GetGUI().GetContext().Selection.Type)
     {
-        case Pitaya::Editor::GUI::Context::Selection::Type::Entity:  DrawEntity(); break;
+        case Pitaya::Editor::GUI::Context::Selection::Type::Entity:
+            if (materialEditor.Source && !materialEditor.Dirty)
+                materialEditor = {};
+            DrawEntity();
+            break;
         case Pitaya::Editor::GUI::Context::Selection::Type::File:    DrawFile();   break;
     }
 }
@@ -956,5 +970,195 @@ void Pitaya::Editor::InspectorPanel::DrawEntity()
 }
 void Pitaya::Editor::InspectorPanel::DrawFile()
 {
-    // TODO Display file details.
+    auto& selection = Editor::Instance().GetGUI().GetContext().Selection;
+    auto& edit = materialEditor;
+    if (edit.Source.GetGUID() != selection.SelectedMaterial)
+    {
+        if (edit.Dirty)
+        {
+            ImGui::TextWrapped("There are unsaved changes to %s.", edit.Name.c_str());
+            if (ImGui::Button("Continue Editing"))
+                selection.SelectedMaterial = edit.Source.GetGUID();
+            if (!ImGui::Button("Discard Changes"))
+                return;
+        }
+        edit = {};
+        edit.Source = Pitaya::Asset::LoadAsset<Pitaya::Asset::Material>(selection.SelectedMaterial);
+    }
+
+    if (!edit.Source.IsReady())
+    {
+        ImGui::TextDisabled("%s", edit.Source.GetState() == Pitaya::Asset::AssetStatus::Loading ?
+            "Loading material..." : "Material unavailable. Reimport it from Project.");
+        return;
+    }
+
+    if (!edit.Dirty && edit.SortId != edit.Source->SortId)
+    {
+        std::filesystem::path path;
+        if (!Pitaya::Asset::GetAssetPathByGUID(selection.SelectedMaterial, path) ||
+            Pitaya::IO::GetLastWriteTime(path, edit.Modified) != Pitaya::IO::FileResult::Success)
+        {
+            ImGui::TextDisabled("Material file unavailable.");
+            return;
+        }
+        edit.Name = Pitaya::Core::ToUTF8(path.filename());
+        edit.Data = edit.Source->ToData();
+        edit.Shader = edit.Source->Shader;
+        edit.LayoutHandle = {};
+        edit.SortId = edit.Source->SortId;
+    }
+
+    ImGui::TextWrapped(ICON_FA_PAINT_ROLLER "  %s%s", edit.Name.c_str(), edit.Dirty ? " *" : "");
+    ImGui::Separator();
+    const auto selectShader = [&](const Pitaya::Core::GUID& selectionId)
+    {
+        const auto& id = selectionId ? selectionId : Pitaya::Asset::Shader::PBRStatic;
+        if (edit.Shader.GetGUID() == id)
+            return;
+
+        edit.Shader = Pitaya::Asset::LoadAsset<Pitaya::Asset::Shader>(id);
+        edit.Data.Shader = id;
+        edit.Dirty = true;
+    };
+    DrawPropertyLabel("Shader");
+    DrawAssetField(edit.Shader, edit.ShaderLabel, "Drop a shader", ImGui::GetContentRegionAvail().x, selectShader);
+    if (ImGui::SmallButton("PBR Static"))
+        selectShader(Pitaya::Asset::Shader::PBRStatic);
+    ImGui::SameLine();
+    if (ImGui::SmallButton("PBR Skinned"))
+        selectShader(Pitaya::Asset::Shader::PBRSkinned);
+
+    if (edit.Shader.IsReady())
+        DrawMaterialProperties();
+    else
+        ImGui::TextDisabled("%s", edit.Shader.GetState() == Pitaya::Asset::AssetStatus::Loading ?
+            "Loading shader..." : "Shader unavailable. Drop a different shader.");
+
+    ImGui::Separator();
+    const bool current = edit.SortId == edit.Source->SortId && edit.Source.GetState() == Pitaya::Asset::AssetStatus::Loaded;
+    if (!current && edit.Dirty)
+        ImGui::TextWrapped("The material changed on disk or is reloading. Revert to read the latest version.");
+
+    ImGui::BeginDisabled(!edit.Dirty || !current || !edit.Shader.IsReady() || edit.Shader.GetState() != Pitaya::Asset::AssetStatus::Loaded);
+    if (ImGui::Button(ICON_FA_FLOPPY_DISK " Save"))
+        SaveMaterial();
+    ImGui::EndDisabled();
+    ImGui::SameLine();
+    if (ImGui::Button("Revert"))
+    {
+        edit.Dirty = false;
+        edit.SortId = 0;
+        Pitaya::Asset::ReloadAsset(selection.SelectedMaterial);
+    }
+}
+void Pitaya::Editor::InspectorPanel::DrawMaterialProperties()
+{
+    auto& edit = materialEditor;
+    const auto& layout = edit.Shader->ParamLayout;
+    // A published shader can change its layout without changing its GUID.
+    if (edit.LayoutHandle != edit.Shader->ShaderHandle)
+    {
+        edit.Data.SetLayout(layout);
+        edit.TextureLabels.resize(layout.TextureCount);
+        edit.Textures.resize(layout.TextureCount);
+        for (size_t i = 0; i < layout.Slots.size(); ++i)
+        {
+            const auto& slot = layout.Slots[i];
+            if (slot.Type == Pitaya::Asset::ParamType::Texture)
+                edit.Textures[slot.Index] = Pitaya::Asset::LoadAsset<Pitaya::Asset::Texture>(edit.Data.Properties[i].Texture);
+        }
+        edit.LayoutHandle = edit.Shader->ShaderHandle;
+    }
+
+    ImGui::Spacing();
+    ImGui::SeparatorText(layout.Name.empty() ? "Properties" : layout.Name.c_str());
+    for (size_t i = 0; i < layout.Slots.size(); ++i)
+    {
+        const auto& slot = layout.Slots[i];
+        auto& property = edit.Data.Properties[i];
+        ImGui::PushID(slot.Name.c_str());
+        DrawPropertyLabel(slot.Name.c_str(), ImGui::GetFontSize() * 11.0f);
+        const float width = std::max(1.0f, ImGui::GetContentRegionAvail().x - ImGui::GetFrameHeight() - ImGui::GetStyle().ItemInnerSpacing.x);
+        if (slot.Type == Pitaya::Asset::ParamType::Texture)
+        {
+            DrawAssetField(edit.Textures[slot.Index], edit.TextureLabels[slot.Index], "Drop a 2D texture", width,
+                [&](const Pitaya::Core::GUID& id)
+                {
+                    if (id)
+                    {
+                        std::filesystem::path path;
+                        if (!Pitaya::Asset::GetAssetPathByGUID(id, path) ||
+                            Pitaya::Core::ToLower(Pitaya::Core::ToUTF8(path.extension())) == ".cubemap")
+                        {
+                            Pitaya::Log::Warning("Drop a 2D texture onto {}.", slot.Name);
+                            return;
+                        }
+                    }
+                    property.Overridden = static_cast<bool>(id);
+                    property.Texture = id ? id : slot.DefaultTexture;
+                    edit.Textures[slot.Index] = Pitaya::Asset::LoadAsset<Pitaya::Asset::Texture>(property.Texture);
+                    edit.Dirty = true;
+                });
+        }
+        else
+        {
+            ImGui::SetNextItemWidth(width);
+            auto value = property.Value;
+
+            bool changed;
+            if (slot.Type == Pitaya::Asset::ParamType::Float && slot.HasRange)
+                changed = ImGui::SliderFloat("##Value", &value.x, slot.Min, slot.Max, "%.3f", ImGuiSliderFlags_AlwaysClamp);
+            else if (slot.Type == Pitaya::Asset::ParamType::Float)
+                changed = ImGui::DragFloat("##Value", &value.x, 0.01f);
+            else if (slot.IsColor)
+                changed = ImGui::ColorEdit4("##Value", glm::value_ptr(value));
+            else
+                changed = ImGui::DragFloat4("##Value", glm::value_ptr(value), 0.01f);
+
+            if (changed && std::isfinite(value.x) && std::isfinite(value.y) && std::isfinite(value.z) && std::isfinite(value.w))
+            {
+                property.Overridden = true;
+                property.Value = value;
+                edit.Dirty = true;
+            }
+        }
+        ImGui::SameLine(0, ImGui::GetStyle().ItemInnerSpacing.x);
+        ImGui::BeginDisabled(!property.Overridden);
+        if (ImGui::Button(ICON_FA_ROTATE_LEFT, ImVec2(ImGui::GetFrameHeight(), 0)))
+        {
+            property.Overridden = false;
+            property.Value = slot.DefaultValue;
+            property.Texture = slot.DefaultTexture;
+            if (slot.Type == Pitaya::Asset::ParamType::Texture)
+                edit.Textures[slot.Index] = Pitaya::Asset::LoadAsset<Pitaya::Asset::Texture>(property.Texture);
+            edit.Dirty = true;
+        }
+        ImGui::EndDisabled();
+        ShowItemTooltip("Reset to shader default");
+        ImGui::PopID();
+    }
+}
+void Pitaya::Editor::InspectorPanel::SaveMaterial()
+{
+    auto& edit = materialEditor;
+    const auto id = edit.Source.GetGUID();
+    std::filesystem::path path;
+    std::filesystem::file_time_type modified;
+    if (!Pitaya::Asset::GetAssetPathByGUID(id, path) || !path.generic_u8string().starts_with(u8"project:/") ||
+        Pitaya::IO::GetLastWriteTime(path, modified) != Pitaya::IO::FileResult::Success || modified != edit.Modified)
+    {
+        Pitaya::Log::Error("Material {} changed on disk. Revert before saving.", edit.Name);
+        return;
+    }
+
+    std::string text;
+    if (!edit.Data.SerializeToString(text) || Pitaya::IO::WriteText(path, text) != Pitaya::IO::FileResult::Success)
+    {
+        Pitaya::Log::Error("Could not save material {}.", edit.Name);
+        return;
+    }
+    edit.Dirty = false;
+    if (!Pitaya::Asset::ReloadAsset(id))
+        Pitaya::Log::Warning("Saved {}. Reimport it from Project to refresh.", edit.Name);
 }

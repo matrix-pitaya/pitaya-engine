@@ -244,31 +244,36 @@ namespace
 
 
 #pragma region Asset
-    Pitaya::Asset::AssetRef<Pitaya::Asset::Texture> ENGINE_CALL OnLoadTexture(Pitaya::Core::GUID guid)
+    Pitaya::Asset::AssetRef<Pitaya::Asset::Texture> ENGINE_CALL OnLoadTexture(const Pitaya::Core::GUID& guid)
     {
         return Pitaya::Engine::Context::Instance().GetModule<Pitaya::Asset::AssetHub>()->LoadAsset<Pitaya::Asset::Texture>(guid);
     }
-    Pitaya::Asset::AssetRef<Pitaya::Asset::Shader> ENGINE_CALL OnLoadShader(Pitaya::Core::GUID guid)
+    Pitaya::Asset::AssetRef<Pitaya::Asset::Shader> ENGINE_CALL OnLoadShader(const Pitaya::Core::GUID& guid)
     {
         return Pitaya::Engine::Context::Instance().GetModule<Pitaya::Asset::AssetHub>()->LoadAsset<Pitaya::Asset::Shader>(guid);
     }
-    Pitaya::Asset::AssetRef<Pitaya::Asset::Mesh> ENGINE_CALL OnLoadMesh(Pitaya::Core::GUID guid)
+    Pitaya::Asset::AssetRef<Pitaya::Asset::Mesh> ENGINE_CALL OnLoadMesh(const Pitaya::Core::GUID& guid)
     {
         return Pitaya::Engine::Context::Instance().GetModule<Pitaya::Asset::AssetHub>()->LoadAsset<Pitaya::Asset::Mesh>(guid);
     }
-    Pitaya::Asset::AssetRef<Pitaya::Asset::Material> ENGINE_CALL OnLoadMaterial(Pitaya::Core::GUID guid)
+    Pitaya::Asset::AssetRef<Pitaya::Asset::Material> ENGINE_CALL OnLoadMaterial(const Pitaya::Core::GUID& guid)
     {
         return Pitaya::Engine::Context::Instance().GetModule<Pitaya::Asset::AssetHub>()->LoadAsset<Pitaya::Asset::Material>(guid);
     }
-    Pitaya::Asset::AssetRef<Pitaya::Asset::RenderTarget> ENGINE_CALL OnLoadRenderTarget(Pitaya::Core::GUID guid)
+    Pitaya::Asset::AssetRef<Pitaya::Asset::RenderTarget> ENGINE_CALL OnLoadRenderTarget(const Pitaya::Core::GUID& guid)
     {
         return Pitaya::Engine::Context::Instance().GetModule<Pitaya::Asset::AssetHub>()->LoadAsset<Pitaya::Asset::RenderTarget>(guid);
     }
-    Pitaya::Asset::AssetRef<Pitaya::Asset::SkyBox> ENGINE_CALL OnLoadSkyBox(Pitaya::Core::GUID guid)
+    Pitaya::Asset::AssetRef<Pitaya::Asset::SkyBox> ENGINE_CALL OnLoadSkyBox(const Pitaya::Core::GUID& guid)
     {
         return Pitaya::Engine::Context::Instance().GetModule<Pitaya::Asset::AssetHub>()->LoadAsset<Pitaya::Asset::SkyBox>(guid);
     }
-    bool ENGINE_CALL OnGetAssetPathByGUID(Pitaya::Core::GUID guid, std::filesystem::path& out)
+    template<AssetType T>
+    const T* ENGINE_CALL OnFindBuiltIn(const Pitaya::Core::GUID& guid)
+    {
+        return Pitaya::Engine::Context::Instance().GetModule<Pitaya::Asset::AssetHub>()->FindBuiltIn<T>(guid);
+    }
+    bool ENGINE_CALL OnGetAssetPathByGUID(const Pitaya::Core::GUID& guid, std::filesystem::path& out)
     {
         return Pitaya::Engine::Context::Instance().GetModule<Pitaya::Asset::AssetHub>()->GetAssetPathByGUID(guid, out);
     }
@@ -276,7 +281,7 @@ namespace
     {
         return Pitaya::Engine::Context::Instance().GetModule<Pitaya::Asset::AssetHub>()->GetAssetGUIDByPath(path, out);
     }
-    bool ENGINE_CALL OnReloadAsset(Pitaya::Core::GUID id)
+    bool ENGINE_CALL OnReloadAsset(const Pitaya::Core::GUID& id)
     {
         return Pitaya::Engine::Context::Instance().GetModule<Pitaya::Asset::AssetHub>()->ReloadAsset(id);
     }
@@ -492,6 +497,12 @@ namespace
 #pragma endregion
 
 
+#pragma region VirtualMachine
+    Pitaya::Runtime::ManagedMemoryStats ENGINE_CALL OnGetManagedMemoryStats() noexcept
+    {
+        return Pitaya::Engine::Context::Instance().GetModule<Pitaya::Runtime::VirtualMachine>()->GetManagedMemoryStats();
+    }
+#pragma endregion
 }
 
 int Pitaya::Engine::Engine::Execute(int argc, char** argv)
@@ -558,6 +569,12 @@ bool Pitaya::Engine::Engine::Initialize()
         this->funcTables.AssetHub.OnLoadMaterial = OnLoadMaterial;
         this->funcTables.AssetHub.OnLoadRenderTarget = OnLoadRenderTarget;
         this->funcTables.AssetHub.OnLoadSkyBox = OnLoadSkyBox;
+        this->funcTables.AssetHub.OnFindBuiltInTexture = OnFindBuiltIn<Pitaya::Asset::Texture>;
+        this->funcTables.AssetHub.OnFindBuiltInShader = OnFindBuiltIn<Pitaya::Asset::Shader>;
+        this->funcTables.AssetHub.OnFindBuiltInMesh = OnFindBuiltIn<Pitaya::Asset::Mesh>;
+        this->funcTables.AssetHub.OnFindBuiltInMaterial = OnFindBuiltIn<Pitaya::Asset::Material>;
+        this->funcTables.AssetHub.OnFindBuiltInRenderTarget = OnFindBuiltIn<Pitaya::Asset::RenderTarget>;
+        this->funcTables.AssetHub.OnFindBuiltInSkyBox = OnFindBuiltIn<Pitaya::Asset::SkyBox>;
         this->funcTables.AssetHub.OnGetAssetPathByGUID = OnGetAssetPathByGUID;
         this->funcTables.AssetHub.OnGetAssetGUIDByPath = OnGetAssetGUIDByPath;
         this->funcTables.AssetHub.OnRegisterAssetFile = OnRegisterAssetFile;
@@ -685,6 +702,11 @@ bool Pitaya::Engine::Engine::Initialize()
         this->funcTables.GameWorld.OnSaveScene = OnSaveScene;
         this->funcTables.GameWorld.OnLoadScene = OnLoadScene;
         this->funcTables.GameWorld.OnGetActiveSceneAndVersion = OnGetActiveSceneAndVersion;
+#pragma endregion
+
+
+#pragma region VirtualMachine
+        this->funcTables.VirtualMachine.OnGetManagedMemoryStats = OnGetManagedMemoryStats;
 #pragma endregion
 
     } while (false);

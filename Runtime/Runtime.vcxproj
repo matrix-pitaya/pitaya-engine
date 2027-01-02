@@ -168,6 +168,7 @@
   </ItemGroup>
   <ItemGroup>
     <ClInclude Include="Common\FuncTable.h" />
+    <ClInclude Include="Common\ManagedMemoryStats.h" />
     <ClInclude Include="Component\Animation.h" />
     <ClInclude Include="Component\Animator.h" />
     <ClInclude Include="Component\BoxCollider.h" />

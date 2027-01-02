@@ -13,6 +13,7 @@
 #include<Graphic/Frontend/Buffer/FrameBuffer.h>
 #include<Graphic/Frontend/Texture/Texture2D.h>
 #include<Asset/Common/TextureUsage.h>
+#include<Asset/Common/MaterialParamLayout.h>
 
 #include<array>
 #include<filesystem>
@@ -51,6 +52,7 @@ namespace Pitaya::Import
 		std::string VertexSource;
 		std::string FragmentSource;
 		std::string GeometrySource;
+		Pitaya::Asset::MaterialParamLayout ParamLayout;
 		Pitaya::Core::StateFlags<Pitaya::Graphic::ShaderType> Type = Graphic::ShaderType::Empty;
 		Pitaya::Core::GUID GUID;
 	};

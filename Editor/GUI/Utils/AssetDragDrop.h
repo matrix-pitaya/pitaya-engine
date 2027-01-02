@@ -4,6 +4,7 @@
 #include<Editor/GUI/ImGui/imgui.h>
 #include<Editor/GUI/IconFontCppHeaders/IconsFontAwesome6.h>
 
+#include<array>
 #include<cstring>
 #include<filesystem>
 #include<string_view>
@@ -57,7 +58,7 @@ namespace Pitaya::Editor
             }
             if (id)
             {
-                ImGui::SetDragDropPayload(type, &id, sizeof(id), ImGuiCond_Once);
+                ImGui::SetDragDropPayload(type, id.GetWords().data(), sizeof(id.GetWords()), ImGuiCond_Once);
                 ImGui::Text(ICON_FA_FILE "  %s", label);
             }
             else
@@ -89,6 +90,8 @@ namespace Pitaya::Editor
         {
             if constexpr (std::is_same_v<T, Pitaya::Asset::Mesh>) { return Kind::Mesh; }
             if constexpr (std::is_same_v<T, Pitaya::Asset::Material>) { return Kind::Material; }
+            if constexpr (std::is_same_v<T, Pitaya::Asset::Shader>) { return Kind::Shader; }
+            if constexpr (std::is_same_v<T, Pitaya::Asset::Texture>) { return Kind::Texture; }
             if constexpr (std::is_same_v<T, Pitaya::Asset::RenderTarget>) { return Kind::RenderTarget; }
             if constexpr (std::is_same_v<T, Pitaya::Asset::SkyBox>) { return Kind::HDR; }
             return Kind::None;
@@ -99,6 +102,8 @@ namespace Pitaya::Editor
             {
             case Kind::Mesh:         return "PITAYA_MESH";
             case Kind::Material:     return "PITAYA_MATERIAL";
+            case Kind::Shader:       return "PITAYA_SHADER";
+            case Kind::Texture:      return "PITAYA_TEXTURE";
             case Kind::RenderTarget: return "PITAYA_RENDER_TARGET";
             case Kind::HDR:          return "PITAYA_HDR";
             default:                 return nullptr;
@@ -106,11 +111,10 @@ namespace Pitaya::Editor
         }
         static inline Pitaya::Core::GUID Read(const ImGuiPayload* payload, const char* type) noexcept
         {
-            Pitaya::Core::GUID id;
-            static_assert(std::is_trivially_copyable_v<Pitaya::Core::GUID>);
-            if (payload && payload->IsDataType(type) && payload->DataSize == sizeof(id))
-                std::memcpy(&id, payload->Data, sizeof(id));
-            return id;
+            std::array<uint64_t, 2> words = {};
+            if (payload && payload->IsDataType(type) && payload->DataSize == sizeof(words))
+                std::memcpy(words.data(), payload->Data, sizeof(words));
+            return Pitaya::Core::GUID(words);
         }
     };
 }

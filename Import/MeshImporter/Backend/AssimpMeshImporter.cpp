@@ -199,7 +199,7 @@ bool Pitaya::Import::AssimpMeshImporter::Import(Pitaya::Core::GUID guid, const s
 
     return ReadMesh(guid, scene, std::move(preload), std::get<StaticMeshImportResult>(out));
 }
-bool Pitaya::Import::AssimpMeshImporter::Import(Pitaya::Core::GUID, const std::filesystem::path& file, Pitaya::Import::MeshPreloadResult& out)
+bool Pitaya::Import::AssimpMeshImporter::Import(const Pitaya::Core::GUID&, const std::filesystem::path& file, Pitaya::Import::MeshPreloadResult& out)
 {
     out = {};
     Assimp::Importer importer;
@@ -282,7 +282,7 @@ bool Pitaya::Import::AssimpMeshImporter::Import(Pitaya::Core::GUID guid, const s
     return scene && ReadMesh(guid, scene, preload, out);
 }
 template<typename Preload>
-bool Pitaya::Import::AssimpMeshImporter::ReadMesh(Pitaya::Core::GUID guid, const aiScene* scene, Preload&& preload, StaticMeshImportResult& out)
+bool Pitaya::Import::AssimpMeshImporter::ReadMesh(const Pitaya::Core::GUID& guid, const aiScene* scene, Preload&& preload, StaticMeshImportResult& out)
 {
     if (preload.Type != Pitaya::Graphic::MeshType::Static || !MatchesPreload(*scene, preload, sizeof(StaticMeshVertex)))
         return false;
@@ -419,7 +419,7 @@ bool Pitaya::Import::AssimpMeshImporter::Import(Pitaya::Core::GUID guid, const s
     return scene && ReadMesh(guid, scene, preload, out);
 }
 template<typename Preload>
-bool Pitaya::Import::AssimpMeshImporter::ReadMesh(Pitaya::Core::GUID guid, const aiScene* scene, Preload&& preload, SkinnedMeshImportResult& out)
+bool Pitaya::Import::AssimpMeshImporter::ReadMesh(const Pitaya::Core::GUID& guid, const aiScene* scene, Preload&& preload, SkinnedMeshImportResult& out)
 {
     if (preload.Type != Pitaya::Graphic::MeshType::SkinnedMesh || !MatchesPreload(*scene, preload, sizeof(SkinnedMeshVertex)))
         return false;

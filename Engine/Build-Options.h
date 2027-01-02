@@ -3,8 +3,11 @@
 // Pitaya Engine Version
 #define PITAYA_VERSION "dev-1.0.0"
 
-// Enable Pitaya Console
-#define PITAYA_CONSOLE
+// Debug builds enable both diagnostics. Define PITAYA_DEBUG to opt in for other builds.
+#if defined(PITAYA_DEBUG)
+	#define PITAYA_CONSOLE
+	#define PITAYA_RENDER_TRACE
+#endif
 
 // Graphics Render Backend
 #define PITAYA_GRAPHICS_OPENGL

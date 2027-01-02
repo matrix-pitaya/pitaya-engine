@@ -24,7 +24,7 @@
 
 1. **只在调用期间读取**时，传递 `string_view` 或 `std::span<const T>`。视图只借用数据，源对象销毁或缓冲区重新分配后，原视图可能失效。
 2. **跨帧、异步执行或长期缓存**时，让接收方持有数据，或确保底层存储在整个使用期间都有效。例如 [TaskScheduler::Job](../Task/TaskScheduler.h) 接收名称视图，再用 `eastl::string` 保存名称，避免任务执行时访问已销毁的临时字符串。
-3. **已有目标类型**时，直接生成该类型。例如路径传给文件接口时保留 `std::filesystem::path`，写入 YAML 的 GUID 直接调用 `guid.ToString<std::string>()`。
+3. **已有目标类型**时，直接生成该类型。例如路径传给文件接口时保留 `std::filesystem::path`，同步写入 YAML 时可以传入 `guid.ToString().data()`，其指向的文本以空字符结尾。
 
 [EASTL-STD-Transformer.h](../Core/Utils/EASTL-STD-Transformer.h) 只负责两套库之间的字符串和字符串视图转换，模板参数表示目标类型。返回视图时不复制字符，返回持有型字符串时会复制内容。
 
@@ -62,7 +62,8 @@ bool SetScriptName(Pitaya::Runtime::Script& script, const std::string& name)
 - **哈希函数**　直接使用 EASTL 哈希容器时，保留容器支持的默认哈希。[ThreadSafeHashMap](../Core/Container/ThreadSafe/ThreadSafeHashMap.h) 等通用封装使用 [`DefaultHash<Key>`](../Core/Utils/Type.h)，在编译期优先选择可调用的 `std::hash<Key>`，否则回退到 `eastl::hash<Key>`。显式传入哈希器时使用调用方指定的类型。
 - **混用两套类型**　容器和元素可以独立选择。例如 [ThreadSafeBidirectionalMap](../Core/Container/ThreadSafe/ThreadSafeBidirectionalMap.h) 用 `eastl::vector<std::pair<Key1, Key2>>` 返回键值对。只读接口能接收 `span` 时，直接传递原缓冲区。
 - **枚举名称**　固定名称用 `GetXXXName(value)` 返回指向字符串字面量的 `const char*`。需要视图时用 [`StringViewType`](../Core/Utils/Type.h) 约束返回类型，`ToString(value)` 默认返回 `eastl::string_view`，`ToString<std::string_view>(value)` 返回标准库视图。示例见 [TextureAPI](../Import/Common/TextureAPI.h)。
-- **动态生成的文本**　使用 `StringType` 返回持有型字符串，避免返回指向局部缓冲区的视图，参考 [GUID::ToString](../Core/Identifier/GUID.h)。
+- **对象内部缓存的文本**　[GUID::ToString](../Core/Identifier/GUID.h) 默认返回 `eastl::string_view`，也可以指定 `guid.ToString<std::string_view>()`。视图借用 GUID 内部的 36 个字符，赋值后内容会改变，对象销毁或容器迁移后视图可能失效。需要独立保存或从临时 GUID 取值时，显式调用 `ToString<eastl::string>()` 或 `ToString<std::string>()`。
+- **动态生成的文本**　使用 `StringType` 返回持有型字符串，避免返回指向局部缓冲区的视图。
 - **限定字符串所属的库**　`STDStringOrView` 接受 `std::string` 和 `std::string_view`，`EASTLStringOrView` 接受 `eastl::string` 和 `eastl::string_view`。两者都排除字符指针和数组。[跨库转换函数](../Core/Utils/EASTL-STD-Transformer.h) 使用这两个约束限定返回类型。
 
 ## 性能与构建

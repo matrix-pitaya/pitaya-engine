@@ -15,9 +15,9 @@ namespace Pitaya::Import
 		virtual ~TextureImporter() = default;
 
 	public:
-		virtual bool Import(Pitaya::Core::GUID guid, const std::filesystem::path& file, bool isFlipVerticallyOnLoad, const TextureImportSettings& settings, Texture2DImportResult& out) = 0;
-		virtual bool Import(Pitaya::Core::GUID guid, const std::filesystem::path& file, const eastl::vector<std::filesystem::path>& paths, bool isFlipVerticallyOnLoad, bool isGenerateMipmap, TextureCubemapImportResult& out) = 0;
-		virtual bool Import(Pitaya::Core::GUID guid, const std::filesystem::path& file, bool isFlipVerticallyOnLoad, SkyBoxImportResult& out) = 0;
-		virtual bool Import(Pitaya::Core::GUID guid, const void* data, size_t size, bool isFlipVerticallyOnLoad, SkyBoxImportResult& out) = 0;
+		virtual bool Import(const Pitaya::Core::GUID& guid, const std::filesystem::path& file, bool isFlipVerticallyOnLoad, const TextureImportSettings& settings, Texture2DImportResult& out) = 0;
+		virtual bool Import(const Pitaya::Core::GUID& guid, const std::filesystem::path& file, const eastl::vector<std::filesystem::path>& paths, bool isFlipVerticallyOnLoad, bool isGenerateMipmap, TextureCubemapImportResult& out) = 0;
+		virtual bool Import(const Pitaya::Core::GUID& guid, const std::filesystem::path& file, bool isFlipVerticallyOnLoad, SkyBoxImportResult& out) = 0;
+		virtual bool Import(const Pitaya::Core::GUID& guid, const void* data, size_t size, bool isFlipVerticallyOnLoad, SkyBoxImportResult& out) = 0;
 	};
 }

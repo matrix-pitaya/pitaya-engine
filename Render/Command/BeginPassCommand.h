@@ -5,7 +5,6 @@
 #include<Core/Camera/CameraSnapshot.h>
 #include<Core/Container/SlotMap.h>
 #include<Render/Common/RenderCommandType.h>
-#include<Render/Common/PostProcessSetting.h>
 #include<Graphic/Common/GraphicResource.h>
 #include<glm.hpp>
 

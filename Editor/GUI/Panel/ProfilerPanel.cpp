@@ -73,6 +73,11 @@ void Pitaya::Editor::ProfilerPanel::OnImGuiRender()
 
     ImGui::Separator();
 
+    if (ImGui::CollapsingHeader("Memory", ImGuiTreeNodeFlags_DefaultOpen))
+        DrawMemory();
+
+    ImGui::Separator();
+
     if (ImGui::CollapsingHeader("GPU Time", ImGuiTreeNodeFlags_DefaultOpen))
     {
         // TODO Measure GPU frame time.
@@ -83,10 +88,11 @@ void Pitaya::Editor::ProfilerPanel::OnImGuiRender()
     // Renderer statistics
     if (ImGui::CollapsingHeader("Renderer", ImGuiTreeNodeFlags_DefaultOpen))
     {
-        // TODO Track rendered triangle counts and other draw statistics.
-
-        // TODO Move these settings to the monitoring section in Preferences.
-
+        const auto& io = ImGui::GetIO();
+        ImGui::SeparatorText("ImGui");
+        ImGui::TextWrapped("%d visible windows / %d active", io.MetricsRenderWindows, io.MetricsActiveWindows);
+        ImGui::TextWrapped("%d vertices / %d triangles", io.MetricsRenderVertices, io.MetricsRenderIndices / 3);
+        ImGui::SetItemTooltip("ImGui geometry from the previous frame. Scene geometry is excluded.");
     }
 
     ImGui::Separator();
@@ -98,4 +104,88 @@ void Pitaya::Editor::ProfilerPanel::OnImGuiRender()
         ImGui::TextWrapped("Pitaya Version: %s", PITAYA_VERSION);
         ImGui::TextWrapped("ImGui Version: %s", IMGUI_VERSION);
     }
+}
+void Pitaya::Editor::ProfilerPanel::DrawMemory()
+{
+    const auto& memory = Pitaya::Editor::Editor::Instance().GetProfiler().GetMemoryState();
+    const bool compact = ImGui::GetContentRegionAvail().x < ImGui::GetFontSize() * 16.0f;
+    if (ImGui::BeginTable("##Memory", compact ? 1 : 3, ImGuiTableFlags_RowBg | ImGuiTableFlags_SizingStretchProp))
+    {
+        ImGui::TableSetupColumn("Metric", ImGuiTableColumnFlags_WidthStretch, 1.6f);
+        if (!compact)
+        {
+            ImGui::TableSetupColumn("Current", ImGuiTableColumnFlags_WidthStretch, 1.0f);
+            ImGui::TableSetupColumn("Peak", ImGuiTableColumnFlags_WidthStretch, 1.0f);
+        }
+
+        const auto drawHeader = [compact](const char* title)
+        {
+            ImGui::TableNextRow(ImGuiTableRowFlags_Headers);
+            ImGui::TableNextColumn();
+            ImGui::TextUnformatted(title);
+            if (!compact)
+            {
+                ImGui::TableNextColumn();
+                ImGui::TextUnformatted("Current");
+                ImGui::TableNextColumn();
+                ImGui::TextUnformatted("Peak");
+            }
+        };
+        const auto drawUsage = [compact](const char* label, const MemoryState::Usage& usage, const char* hint)
+        {
+            ImGui::TableNextRow();
+            ImGui::TableNextColumn();
+            ImGui::TextUnformatted(label);
+            ImGui::SetItemTooltip("%s", hint);
+            if (!compact)
+                ImGui::TableNextColumn();
+
+            if (!usage.Peak)
+            {
+                ImGui::TextDisabled("N/A");
+                return;
+            }
+
+            const double current = usage.Current / MemoryState::BytesPerMiB;
+            const double peak = usage.Peak / MemoryState::BytesPerMiB;
+            if (compact)
+            {
+                ImGui::TextWrapped("%.2f current / %.2f peak", current, peak);
+            }
+            else
+            {
+                ImGui::Text("%.2f", current);
+                ImGui::TableNextColumn();
+                ImGui::Text("%.2f", peak);
+            }
+        };
+
+        drawHeader("Process (MiB)");
+        drawUsage("Working set", memory.WorkingSet, "Physical memory resident in the process, including shared pages.");
+        drawUsage("Private commit", memory.ProcessCommit, "Private memory committed for the entire process, including its heaps.");
+        drawHeader("mimalloc (MiB)");
+        drawUsage("Committed", memory.MimallocCommit, "Memory committed by mimalloc, including cached pages.");
+        drawUsage("Reserved", memory.MimallocReserved, "Virtual address space reserved by mimalloc, including committed pages.");
+        drawHeader("ImGui (MiB)");
+        drawUsage("Live capacity", memory.ImGuiCapacity, "Usable capacity of live ImGui blocks, including allocator rounding.\nAlready included in mimalloc memory.");
+        ImGui::EndTable();
+    }
+    ImGui::TextWrapped("ImGui blocks  %zu", memory.ImGuiLiveBlocks);
+    ImGui::TextWrapped("Last frame  %zu allocs / %zu frees", memory.ImGuiFrameAllocations, memory.ImGuiFrameFrees);
+    ImGui::SetItemTooltip("ImGui allocator calls between frame starts, including draw list copies.");
+
+    if (memory.MimallocCommit.Peak)
+    {
+        const float peak = static_cast<float>(memory.MimallocCommit.Peak / MemoryState::BytesPerMiB);
+        ImGui::TextWrapped("mimalloc committed (MiB)");
+        ImGui::SetItemTooltip("Last %zu samples. Sampling pauses while Memory is collapsed.", memory.CommitHistoryMiB.size());
+        ImGui::PlotLines("##MimallocCommit", memory.CommitHistoryMiB.data(), memory.HistoryCount, memory.HistoryOffset,
+            memory.HistoryCount < 2 ? "Sampling..." : nullptr, 0.0f, peak * 1.05f,
+            ImVec2(ImMax(2.0f, ImGui::GetContentRegionAvail().x), ImGui::GetFontSize() * 3.0f));
+    }
+
+    ImGui::SeparatorText("Mono managed heap");
+    ImGui::TextWrapped("%.2f MiB used / %.2f MiB total", memory.Managed.UsedBytes / MemoryState::BytesPerMiB,
+        memory.Managed.HeapBytes / MemoryState::BytesPerMiB);
+    ImGui::Text("Full GC total  %llu", static_cast<unsigned long long>(memory.Managed.Collections));
 }

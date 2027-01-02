@@ -8,6 +8,7 @@
 #include<Context/Common/Module.h>
 #include<Engine/Common/GameplayRequest.h>
 #include<Runtime/Common/FuncTable.h>
+#include<Runtime/Common/ManagedMemoryStats.h>
 #include<Runtime/Component/Metadata.h>
 #include<Runtime/Component/Script.h>
 #include<Runtime/Component/Transform.h>
@@ -573,10 +574,15 @@ namespace Pitaya::Runtime
 		{
 			scriptSession.Invoke(this, callback);
 		}
+		inline ManagedMemoryStats GetManagedMemoryStats() const noexcept
+		{
+			return GetManagedMemoryStatsInContext();
+		}
 
 	private:
 		bool InitializeVirtualMachineContext();
 		void ReleaseVirtualMachineContext() noexcept;
+		ManagedMemoryStats GetManagedMemoryStatsInContext() const noexcept;
 		bool LoadProgramInContext(const std::filesystem::path& path);
 		void UnloadProgramInContext() noexcept;
 		bool SynchronizeFrameInContext();

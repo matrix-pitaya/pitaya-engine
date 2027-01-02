@@ -131,6 +131,36 @@ namespace Pitaya::Asset
         };
 
     private:
+        struct Candidate
+        {
+            Pitaya::Core::GUID Id;
+            uint64_t Revision;
+            bool (AssetHub::* Collect)(const Candidate&);
+        };
+        struct MaterialSlot
+        {
+            Pitaya::Core::GUID Id;
+            MaterialData Inline;
+        };
+        struct PendingMaterial
+        {
+            Pitaya::Core::GUID Id;
+            uint64_t Revision;
+            MaterialData Data;
+        };
+        struct LoadResult
+        {
+            Pitaya::Core::GUID Id;
+            uint64_t Revision = 1;
+            std::variant<std::monostate, Pitaya::Render::ResourceCommand, MaterialData, RenderTarget> Data;
+            eastl::vector<MaterialSlot> Materials;
+            eastl::vector<std::filesystem::path> Dependencies;
+            bool NamedStages = false;
+            std::string Error;
+            void (AssetHub::* Publish)(LoadResult&&) = nullptr;
+        };
+
+    private:
         class AssetLoader
         {
         private:
@@ -157,6 +187,7 @@ namespace Pitaya::Asset
                     bool Fields(auto&... fields);
                     bool Resize(auto& values, size_t limit, size_t itemBytes);
                     bool Array(auto& values, size_t limit = MaxBytes);
+                    bool Identifiers(auto& ids, size_t limit);
                     bool Pixels(auto& values, int width, int height, size_t bytesPerPixel);
                     template<typename T>
                     bool Payload(auto& data);
@@ -171,7 +202,7 @@ namespace Pitaya::Asset
                 };
 
             public:
-                static bool Read(const std::filesystem::path& file, Pitaya::Core::GUID id, Pitaya::Render::ResourceCommand& command);
+                static bool Read(const std::filesystem::path& file, Pitaya::Render::ResourceCommand& command);
                 static bool Write(const std::filesystem::path& file, const Pitaya::Render::ResourceCommand& command);
             };
             class SourceFingerprint
@@ -180,6 +211,7 @@ namespace Pitaya::Asset
                 // Only the inputs consumed by the importer belong here. Referenced texture
                 // assets are loaded independently and have their own fingerprints.
                 static uint64_t Compute(const std::filesystem::path& path, eastl::vector<std::filesystem::path>* dependencies = nullptr);
+                static uint64_t ComputeShader(const std::string& descriptor, std::span<const std::filesystem::path> stages);
                 static bool Affects(const std::filesystem::path& source, const std::filesystem::path& changed);
 
             private:
@@ -203,25 +235,25 @@ namespace Pitaya::Asset
             };
 
         public:
-            static bool Load(const std::filesystem::path& path, Pitaya::Render::ResourceCommand& command, eastl::vector<std::filesystem::path>* dependencies = nullptr);
+            static bool Load(const std::filesystem::path& path, Pitaya::Render::ResourceCommand& command, LoadResult& result);
             static bool IsFolderDependency(const std::filesystem::path& source, const std::filesystem::path& changed);
             static bool IsTexture2D(const std::filesystem::path& path);
 
         private:
-            static std::filesystem::path GetArtifactPath(Pitaya::Core::GUID id, Pitaya::Render::ResourceType type, uint64_t fingerprint);
+            static std::filesystem::path GetArtifactPath(const Pitaya::Core::GUID& id, Pitaya::Render::ResourceType type, uint64_t fingerprint);
             template<typename Visitor>
             static bool ScanFolder(const std::filesystem::path& path, Visitor&& visit);
 
         private:
-            static bool Load(Pitaya::Core::GUID guid, const std::filesystem::path& path, Pitaya::Import::Texture2DImportResult& out);
-            static bool Load(Pitaya::Core::GUID guid, const std::filesystem::path& path, Pitaya::Import::TextureCubemapImportResult& out);
-            static bool Load(Pitaya::Core::GUID guid, const std::filesystem::path& path, Pitaya::Import::ShaderImportResult& out);
-            static bool Load(Pitaya::Core::GUID guid, const std::filesystem::path& path, Pitaya::Import::SkyBoxImportResult& out);
-            static bool Load(Pitaya::Core::GUID guid, const std::filesystem::path& path,  Pitaya::Import::StaticMeshImportResult& out);
-            static bool Load(Pitaya::Core::GUID guid, const std::filesystem::path& path, Pitaya::Import::SkinnedMeshImportResult& out);
-            static bool LoadMesh(Pitaya::Core::GUID guid, const std::filesystem::path& path, std::variant<Pitaya::Import::StaticMeshImportResult, Pitaya::Import::SkinnedMeshImportResult>& out);
+            static bool Load(const Pitaya::Core::GUID& guid, const std::filesystem::path& path, Pitaya::Import::Texture2DImportResult& out);
+            static bool Load(const Pitaya::Core::GUID& guid, const std::filesystem::path& path, Pitaya::Import::TextureCubemapImportResult& out);
+            static bool LoadShader(const std::filesystem::path& path, Pitaya::Render::ResourceCommand& command, LoadResult& result);
+            static bool Load(const Pitaya::Core::GUID& guid, const std::filesystem::path& path, Pitaya::Import::SkyBoxImportResult& out);
+            static bool Load(const Pitaya::Core::GUID& guid, const std::filesystem::path& path,  Pitaya::Import::StaticMeshImportResult& out);
+            static bool Load(const Pitaya::Core::GUID& guid, const std::filesystem::path& path, Pitaya::Import::SkinnedMeshImportResult& out);
+            static bool LoadMesh(const Pitaya::Core::GUID& guid, const std::filesystem::path& path, std::variant<Pitaya::Import::StaticMeshImportResult, Pitaya::Import::SkinnedMeshImportResult>& out);
             template<typename T>
-            static bool LoadTypedMesh(Pitaya::Core::GUID guid, const std::filesystem::path& path, T& out);
+            static bool LoadTypedMesh(const Pitaya::Core::GUID& guid, const std::filesystem::path& path, T& out);
 
         private:
             template<typename Payload>
@@ -263,6 +295,8 @@ namespace Pitaya::Asset
                     return true;
                 }) == Pitaya::IO::FileResult::Success;
             }
+
+        public:
             inline bool RegisterAssetFile(const std::filesystem::path& inputPath, const std::filesystem::path& basePath, std::filesystem::path& out_virtualpath, Pitaya::Core::GUID& out_guid)
             {
                 return RegisterAssetFile(inputPath, basePath, out_virtualpath, out_guid, false);
@@ -276,7 +310,7 @@ namespace Pitaya::Asset
                 out_guid = it->second;
                 return true;
             }
-            inline bool GetAssetPathByGUID(Pitaya::Core::GUID guid, std::filesystem::path& out_path, bool native = false) const
+            inline bool GetAssetPathByGUID(const Pitaya::Core::GUID& guid, std::filesystem::path& out_path, bool native = false) const
             {
                 std::scoped_lock lock(mutex);
                 const auto it = paths.find(guid);
@@ -284,7 +318,7 @@ namespace Pitaya::Asset
                 out_path = native ? it->second.Native : it->second.Virtual;
                 return true;
             }
-            inline bool VerifySource(Pitaya::Core::GUID id, const std::filesystem::path& file)
+            inline bool VerifySource(const Pitaya::Core::GUID& id, const std::filesystem::path& file)
             {
                 {
                     std::scoped_lock lock(mutex);
@@ -468,9 +502,12 @@ namespace Pitaya::Asset
             }
 
         private:
-            static inline bool CreateMetadata(const std::filesystem::path& path, Pitaya::Core::GUID id)
+            static inline bool CreateMetadata(const std::filesystem::path& path, const Pitaya::Core::GUID& id)
             {
-                auto text = std::string(MetadataHeader) + id.ToString<std::string>() + "\n";
+                const auto guid = id.ToString<std::string_view>();
+                std::string text;
+                text.reserve(MetadataHeader.size() + guid.size() + 1);
+                text.append(MetadataHeader).append(guid).push_back('\n');
                 if (AssetLoader::IsTexture2D(path.stem()))
                 {
                     std::string settings;
@@ -513,14 +550,14 @@ namespace Pitaya::Asset
                 return std::get<Pool<T>>(entries).Assets;
             }
             template<AssetType T>
-            inline Pitaya::Asset::AssetEntry<T>* Find(Pitaya::Core::GUID id)
+            inline Pitaya::Asset::AssetEntry<T>* Find(const Pitaya::Core::GUID& id) const
             {
-                auto& assets = Entries<T>();
+                const auto& assets = std::get<Pool<T>>(entries).Assets;
                 auto it = assets.find(id);
                 return it == assets.end() ? nullptr : it->second;
             }
             template<AssetType T>
-            inline Pitaya::Asset::AssetEntry<T>* Insert(Pitaya::Core::GUID id, bool builtIn = false)
+            inline Pitaya::Asset::AssetEntry<T>* Insert(const Pitaya::Core::GUID& id, bool builtIn = false)
             {
                 if (!id || Find<T>(id)) { return nullptr; }
                 auto* entry = Pitaya::Core::New<Pitaya::Asset::AssetEntry<T>>();
@@ -551,13 +588,13 @@ namespace Pitaya::Asset
                 entry->UnusedSince = 0;
             }
             template<AssetType T>
-            inline void SetHandles(Pitaya::Core::GUID id, const Pitaya::Render::ResourceHandles& handles)
+            inline void SetHandles(const Pitaya::Core::GUID& id, const Pitaya::Render::ResourceHandles& handles)
             {
                 if (Find<T>(id))
                     std::get<Pool<T>>(entries).Handles.emplace(id, handles);
             }
             template<AssetType T>
-            inline bool TakeHandles(Pitaya::Core::GUID id, Pitaya::Render::ResourceHandles& out)
+            inline bool TakeHandles(const Pitaya::Core::GUID& id, Pitaya::Render::ResourceHandles& out)
             {
                 auto& handles = std::get<Pool<T>>(entries).Handles;
                 auto it = handles.find(id);
@@ -567,7 +604,7 @@ namespace Pitaya::Asset
                 return true;
             }
             template<AssetType T>
-            inline bool Erase(Pitaya::Core::GUID id)
+            inline bool Erase(const Pitaya::Core::GUID& id)
             {
                 auto& pool = std::get<Pool<T>>(entries);
                 auto it = pool.Assets.find(id);
@@ -685,13 +722,21 @@ namespace Pitaya::Asset
         // Assets referenced by GUID use AssetRef and follow a new publication directly.
         class AssetSourceIndex
         {
+        private:
+            struct Source
+            {
+                std::filesystem::path Path;
+                bool NamedStages = false;
+            };
+
         public:
-            inline void Track(Pitaya::Core::GUID id, const std::filesystem::path& file)
+            inline void Track(const Pitaya::Core::GUID& id, const std::filesystem::path& file)
             {
-                sources[id] = Pitaya::Core::PathKey(file);
+                sources[id] = { Pitaya::Core::PathKey(file) };
             }
-            inline void UpdateDependencies(Pitaya::Core::GUID id, eastl::vector<std::filesystem::path>&& files, bool replace)
+            inline void UpdateDependencies(const Pitaya::Core::GUID& id, eastl::vector<std::filesystem::path>&& files, bool replace, bool namedStages = false)
             {
+                sources[id].NamedStages = namedStages;
                 if (replace)
                     RemoveDependencies(id);
                 if (files.empty())
@@ -711,7 +756,7 @@ namespace Pitaya::Asset
                 if (existing == inputs.end())
                     inputs.emplace(id, std::move(files));
             }
-            inline void Remove(Pitaya::Core::GUID id)
+            inline void Remove(const Pitaya::Core::GUID& id)
             {
                 RemoveDependencies(id);
                 sources.erase(id);
@@ -721,10 +766,12 @@ namespace Pitaya::Asset
                 for (const auto& [id, source] : sources)
                     affected.try_emplace(id);
             }
+
+        public:
             void FindDependents(const std::filesystem::path& file, eastl::unordered_map<Pitaya::Core::GUID, std::filesystem::path>& affected, const std::filesystem::path& renamed = {}) const;
 
         private:
-            inline void RemoveDependencies(Pitaya::Core::GUID id)
+            inline void RemoveDependencies(const Pitaya::Core::GUID& id)
             {
                 auto it = inputs.find(id);
                 if (it == inputs.end())
@@ -745,32 +792,9 @@ namespace Pitaya::Asset
             }
 
         private:
-            eastl::unordered_map<Pitaya::Core::GUID, std::filesystem::path> sources;
+            eastl::unordered_map<Pitaya::Core::GUID, Source> sources;
             eastl::unordered_map<Pitaya::Core::GUID, eastl::vector<std::filesystem::path>> inputs;
             eastl::unordered_map<std::filesystem::path, eastl::vector<Pitaya::Core::GUID>, std::hash<std::filesystem::path>> dependents;
-        };
-
-    private:
-        struct Candidate
-        {
-            Pitaya::Core::GUID Id;
-            uint64_t Revision;
-            bool (AssetHub::* Collect)(const Candidate&);
-        };
-        struct MaterialSlot
-        {
-            Pitaya::Core::GUID Id;
-            MaterialData Inline;
-        };
-        struct LoadResult
-        {
-            Pitaya::Core::GUID Id;
-            uint64_t Revision = 1;
-            std::variant<std::monostate, Pitaya::Render::ResourceCommand, MaterialData, RenderTarget> Data;
-            eastl::vector<MaterialSlot> Materials;
-            eastl::vector<std::filesystem::path> Dependencies;
-            std::string Error;
-            void (AssetHub::* Publish)(LoadResult&&) = nullptr;
         };
 
     private:
@@ -795,10 +819,10 @@ namespace Pitaya::Asset
 
     private:
         void InitializeBuiltIns();
-        void PrepareMaterial(Pitaya::Asset::AssetEntry<Material>* entry, const MaterialData& data);
+        void PrepareMaterial(Pitaya::Asset::AssetEntry<Material>* entry, MaterialData data);
         void ResolveMaterials();
         bool ReloadSources(const eastl::unordered_map<Pitaya::Core::GUID, std::filesystem::path>& affected);
-        bool ReloadSource(Pitaya::Core::GUID id, const std::filesystem::path& file);
+        bool ReloadSource(const Pitaya::Core::GUID& id, const std::filesystem::path& file);
         Pitaya::Asset::AssetRef<Material> CreateInlineMaterial(const MaterialData& data);
 
     public:
@@ -814,7 +838,7 @@ namespace Pitaya::Asset
 
     public:
         template<AssetType T>
-        inline Pitaya::Asset::AssetRef<T> LoadAsset(Pitaya::Core::GUID id)
+        inline Pitaya::Asset::AssetRef<T> LoadAsset(const Pitaya::Core::GUID& id)
         {
             if (!acceptingRequests || !id) { return nullptr; }
             if (auto* entry = cache.Find<T>(id))
@@ -833,6 +857,12 @@ namespace Pitaya::Asset
             return Pitaya::Asset::AssetRef<T>(entry);
         }
         template<AssetType T>
+        inline const T* FindBuiltIn(const Pitaya::Core::GUID& id) const noexcept
+        {
+            const auto* entry = cache.Find<T>(id);
+            return entry && entry->BuiltIn ? entry->Data : nullptr;
+        }
+        template<AssetType T>
         inline bool UnloadAsset(Pitaya::Core::GUID id)
         {
             auto* entry = cache.Find<T>(id);
@@ -849,7 +879,7 @@ namespace Pitaya::Asset
         {
             return registry.RegisterAssetFile(path, base, result, id);
         }
-        inline bool GetAssetPathByGUID(Pitaya::Core::GUID id, std::filesystem::path& path) const
+        inline bool GetAssetPathByGUID(const Pitaya::Core::GUID& id, std::filesystem::path& path) const
         {
             return registry.GetAssetPathByGUID(id, path);
         }
@@ -859,7 +889,7 @@ namespace Pitaya::Asset
         }
 
     public:
-        bool ReloadAsset(Pitaya::Core::GUID id);
+        bool ReloadAsset(const Pitaya::Core::GUID& id);
 
     private:
         template<AssetType T>
@@ -911,7 +941,7 @@ namespace Pitaya::Asset
         template<AssetType T>
         void Integrate(LoadResult&& result);
         template<AssetType T>
-        void LoadSource(Pitaya::Core::GUID id, const std::filesystem::path& path);
+        void LoadSource(const Pitaya::Core::GUID& id, const std::filesystem::path& path);
 
     private:
         template<AssetType T>
@@ -946,7 +976,7 @@ namespace Pitaya::Asset
         eastl::vector<uint32_t> retiredMaterials;
         eastl::vector<Candidate> candidates;
         eastl::vector<Pitaya::Render::ResourceCommand> commands;
-        eastl::vector<std::pair<Pitaya::Core::GUID, uint64_t>> waitingMaterials;
+        eastl::vector<PendingMaterial> waitingMaterials;
         Pitaya::Core::ThreadSafeQueue<LoadResult> completed;
         
         AssetCache cache;

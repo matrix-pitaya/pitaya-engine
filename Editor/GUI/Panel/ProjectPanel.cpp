@@ -3,6 +3,7 @@
 #include<Editor/GUI/Utils/InputText.h>
 #include<Editor/GUI/Utils/Layout.h>
 #include<Editor/GUI/Utils/ScriptDragDrop.h>
+#include<Asset/Common/MaterialData.h>
 #include<IO/Common/FuncTable.h>
 #include<Core/Utils/Path.h>
 #include<Core/Utils/String.h>
@@ -142,7 +143,7 @@ void Pitaya::Editor::ProjectPanel::OnImGuiRender()
             DrawDirectoryContents();
         }
 
-        revealScript = false;
+        revealSelection = false;
         create = DrawProjectMenu();
     }
     ImGui::EndChild();
@@ -169,7 +170,7 @@ void Pitaya::Editor::ProjectPanel::DrawDirectoryTree(const FileNode& node)
     if (&node == &assetRoot)
         flags |= ImGuiTreeNodeFlags_DefaultOpen;
 
-    if (revealScript && node.isDirectory)
+    if (revealSelection && node.isDirectory)
     {
         const auto relative = selectedPath.lexically_relative(node.path);
         if (!relative.empty() && *relative.begin() != "..")
@@ -199,11 +200,15 @@ void Pitaya::Editor::ProjectPanel::DrawDirectoryTree(const FileNode& node)
             selectedKind = node.kind;
         }
     }
+    // Wait for a click release so dragging a material keeps the entity inspector open.
+    if (node.kind == AssetDragDrop::Kind::Material && ImGui::IsItemHovered() &&
+        ImGui::IsMouseReleased(ImGuiMouseButton_Left) && !ImGui::GetDragDropPayload() && selectedPath == node.path)
+        InspectMaterial();
     if (node.isScript)
         ScriptDragDrop::Source(Editor::Instance().GetScriptRegistry(), node.path);
     else
         AssetDragDrop::Source(node.kind, node.path, node.name.c_str());
-    if (revealScript && selectedPath == node.path)
+    if (revealSelection && selectedPath == node.path)
         ImGui::SetScrollHereY();
 
     if (node.isDirectory && opened)
@@ -249,6 +254,8 @@ void Pitaya::Editor::ProjectPanel::DrawDirectoryContents()
         {
             selectedPath = node.path;
             selectedKind = node.kind;
+            if (clicked && node.kind == AssetDragDrop::Kind::Material && !ImGui::GetDragDropPayload())
+                InspectMaterial();
         }
 
         if (node.isScript)
@@ -256,7 +263,7 @@ void Pitaya::Editor::ProjectPanel::DrawDirectoryContents()
         else
             AssetDragDrop::Source(node.kind, node.path, node.name.c_str());
 
-        if (revealScript && selectedPath == node.path)
+        if (revealSelection && selectedPath == node.path)
             ImGui::SetScrollHereY();
 
         if (!ImGui::IsItemVisible())
@@ -345,6 +352,8 @@ bool Pitaya::Editor::ProjectPanel::DrawProjectMenu()
             Reimport();
         ImGui::Separator();
     }
+    if (ImGui::MenuItemEx("Create Material", ICON_FA_PAINT_ROLLER))
+        CreateMaterial();
     const bool create = ImGui::MenuItemEx("Create C# Script", ICON_FA_FILE_CODE);
     if (ImGui::MenuItemEx("Compile Scripts", ICON_FA_GEARS, nullptr, false,
         !compiler.IsRefreshing() && !editor.GetStateMachine().IsGameplayActive()))
@@ -353,6 +362,55 @@ bool Pitaya::Editor::ProjectPanel::DrawProjectMenu()
     return create;
 }
 
+void Pitaya::Editor::ProjectPanel::InspectMaterial()
+{
+    std::filesystem::path path;
+    Pitaya::Core::GUID id;
+    if (!Pitaya::Asset::RegisterAssetFile(selectedPath, {}, path, id))
+    {
+        Pitaya::Log::Error("Cannot register material {}.", GetPathLabel(selectedPath));
+        return;
+    }
+
+    auto& selection = Editor::Instance().GetGUI().GetContext().Selection;
+    selection.SelectedEntity = entt::null;
+    selection.SelectedMaterial = id;
+    selection.Type = GUI::Context::Selection::Type::File;
+}
+void Pitaya::Editor::ProjectPanel::CreateMaterial()
+{
+    const auto& root = Pitaya::IO::GetRoot(Pitaya::IO::Directory::Project);
+    auto directory = Pitaya::IO::IsDirectory(selectedPath) ? selectedPath : selectedPath.parent_path();
+    if (!Pitaya::Core::IsSubPath(directory, root))
+        directory = root;
+
+    std::string text;
+    if (!Pitaya::Asset::MaterialData().SerializeToString(text) ||
+        Pitaya::IO::CreateDirectories(directory) != Pitaya::IO::FileResult::Success)
+    {
+        Pitaya::Log::Error("Cannot create a material in {}.", GetPathLabel(directory));
+        return;
+    }
+    auto path = directory / "New Material.mat";
+    for (size_t index = 1; ; ++index)
+    {
+        const auto result = Pitaya::IO::WriteText(path, text, Pitaya::IO::FileWriteMode::CreateNew);
+        if (result == Pitaya::IO::FileResult::Success)
+            break;
+        if (result != Pitaya::IO::FileResult::AlreadyExists)
+        {
+            Pitaya::Log::Error("Failed to write {}.", GetPathLabel(path));
+            return;
+        }
+        path = directory / ("New Material " + std::to_string(index) + ".mat");
+    }
+    directoryCache.erase(directory);
+    SetDirectory(directory);
+    selectedPath = path;
+    selectedKind = AssetDragDrop::Kind::Material;
+    revealSelection = true;
+    InspectMaterial();
+}
 void Pitaya::Editor::ProjectPanel::Reimport()
 {
     std::filesystem::path path;
@@ -493,7 +551,7 @@ const char* Pitaya::Editor::ProjectPanel::CreateScript()
 
     SetDirectory(scriptDirectory);
     selectedPath = path;
-    revealScript = true;
+    revealSelection = true;
     directoryCache.clear();
     return nullptr;
 }

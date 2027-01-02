@@ -9,6 +9,7 @@
 #include<IO/Common/FuncTable.h>
 
 #include<filesystem>
+#include<type_traits>
 
 namespace
 {
@@ -24,10 +25,25 @@ namespace
 			if (items.size() > UINT32_MAX)
 				return false;
 			const uint32_t count = static_cast<uint32_t>(items.size());
-			return out.Write(&count, sizeof(count)) && out.Write(items.data(), count * sizeof(*items.data()));
+			if (!out.Write(&count, sizeof(count)))
+				return false;
+
+			if constexpr (std::is_same_v<std::remove_cvref_t<decltype(items.front())>, Pitaya::Core::GUID>)
+			{
+				for (const auto& id : items)
+				{
+					if (!out.Write(id.GetWords().data(), sizeof(id.GetWords())))
+						return false;
+				}
+				return true;
+			}
+			else
+			{
+				return out.Write(items.data(), count * sizeof(*items.data()));
+			}
 		};
 
-		return out.Write(&result.GUID, sizeof(result.GUID)) &&
+		return out.Write(result.GUID.GetWords().data(), sizeof(result.GUID.GetWords())) &&
 			out.Write(&result.IsValid, sizeof(result.IsValid)) &&
 			out.Write(&result.BoundingBox, sizeof(result.BoundingBox)) &&
 			writeArray(result.Vertices) && writeArray(result.Indices) &&
@@ -51,7 +67,7 @@ namespace
             return false;
 
         const uint32_t dataByteSize = static_cast<uint32_t>(result.Data.size());
-        return out.Write(&result.GUID, sizeof(result.GUID)) &&
+        return out.Write(result.GUID.GetWords().data(), sizeof(result.GUID.GetWords())) &&
             out.Write(&result.Width, sizeof(result.Width)) &&
             out.Write(&result.Height, sizeof(result.Height)) &&
             out.Write(&result.Channels, sizeof(result.Channels)) &&

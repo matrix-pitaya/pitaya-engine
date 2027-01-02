@@ -1,4 +1,10 @@
 <Project>
+  <ItemDefinitionGroup Condition="'$(MSBuildProjectExtension)' == '.vcxproj' And '$(Configuration)' == 'Debug'">
+    <ClCompile>
+      <PreprocessorDefinitions>PITAYA_DEBUG;%(PreprocessorDefinitions)</PreprocessorDefinitions>
+    </ClCompile>
+  </ItemDefinitionGroup>
+
   <!-- The bundled EASTL archive uses the x64 Release CRT. -->
   <ItemDefinitionGroup Condition="'$(MSBuildProjectExtension)' == '.vcxproj' And '$(Configuration)|$(Platform)' == 'Release|x64'">
     <ClCompile>

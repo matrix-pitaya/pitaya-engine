@@ -13,7 +13,7 @@ namespace Pitaya::Runtime
 	struct MeshRenderer
 	{
 	public:
-		inline void LoadMesh(Pitaya::Core::GUID meshGUID)
+		inline void LoadMesh(const Pitaya::Core::GUID& meshGUID)
 		{
 			mesh = Pitaya::Asset::LoadAsset<Pitaya::Asset::Mesh>(meshGUID);
 		}

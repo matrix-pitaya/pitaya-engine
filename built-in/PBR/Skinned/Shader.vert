@@ -46,15 +46,20 @@ void main()
 {
     uint index = gl_BaseInstance + gl_InstanceID;
 
+    uvec2 palette = InstanceInfos[index].Params.zw;
     mat4 boneTransform = mat4(0.0);
+    float totalWeight = 0.0;
     for (int i = 0; i < 4; ++i)
     {
         int boneId = int(aBoneIndices[i]);
-        if (boneId >= 0)
+        float weight = aBoneWeights[i];
+        if (weight > 0.0 && boneId >= 0 && uint(boneId) < palette.y)
         {
-            boneTransform += Bones[boneId] * aBoneWeights[i];
+            boneTransform += Bones[palette.x + uint(boneId)] * weight;
+            totalWeight += weight;
         }
     }
+    boneTransform = totalWeight > 0.0 ? boneTransform / totalWeight : mat4(1.0);
 
     mat4 modelMat = InstanceInfos[index].Model;
     mat4 normalMat = InstanceInfos[index].Normal;

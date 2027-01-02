@@ -9,7 +9,9 @@
 void Pitaya::Render::RenderPipeline::Execute(Pitaya::Core::PassKey<Pitaya::Engine::Engine> passkey, Pitaya::Render::Renderer* renderer)
 {
 	INVOKE_PRERENDERPIPELINEEXECUTE_HOOK(passkey, this)
+#if defined(PITAYA_RENDER_TRACE)
 	Pitaya::Core::Print(Pitaya::Core::Color::Green, "Begin Render Frame");
+#endif
 	renderer->BeginRenderFrame(Pitaya::Core::PassKey<Pitaya::Render::RenderPipeline>()); // Clear the write buffer for this frame.
 
 	// Build shadow data for this frame.
@@ -20,7 +22,9 @@ void Pitaya::Render::RenderPipeline::Execute(Pitaya::Core::PassKey<Pitaya::Engin
 
 	// Swap buffers and wake the render thread to consume the commands and SSBO data.
 	renderer->EndRenderFrame(Pitaya::Core::PassKey<Pitaya::Render::RenderPipeline>());
+#if defined(PITAYA_RENDER_TRACE)
 	Pitaya::Core::Print(Pitaya::Core::Color::Green, "End Render Frame\n");
+#endif
 }
 void Pitaya::Render::RenderPipeline::BuildShadowData(Pitaya::Render::Renderer* renderer)
 {
@@ -152,9 +156,11 @@ void Pitaya::Render::RenderPipeline::SubmitRenderGraph(Pitaya::Render::Renderer*
 			uint32_t layer = slice.LayerOffset + m;
 			const glm::mat4& shadowVP = graph.ShadowMatrices[slice.MatrixOffset + m];
 			Pitaya::Core::Frustum lightFrustum{ shadowVP };
+#if defined(PITAYA_RENDER_TRACE)
 			Pitaya::Core::Print(Pitaya::Core::Color::Yellow, "Begin Shadow Pass");
+#endif
 			renderer->BeginShadowPass(Pitaya::Core::PassKey<Pitaya::Render::RenderPipeline>(), { slice.LightType, layer, shadowVP });
-			uint32_t submitCount = 0;
+			[[maybe_unused]] uint32_t submitCount = 0;
 			for (const auto& item : graph.Items)
 			{
 				if (item.EnableShadowCast && lightFrustum.IsVisible(item.Mesh ? item.Mesh->BoundingBox.ToWorld(item.Model)
@@ -164,9 +170,13 @@ void Pitaya::Render::RenderPipeline::SubmitRenderGraph(Pitaya::Render::Renderer*
 					++submitCount;
 				}
 			}
-			Pitaya::Core::Print(Pitaya::Core::Color::Blue, "Shadow Cast Commit Count:%d", submitCount);
+#if defined(PITAYA_RENDER_TRACE)
+			Pitaya::Core::Print(Pitaya::Core::Color::Blue, "Shadow Cast Commit Count:%u", submitCount);
+#endif
 			renderer->EndShadowPass(Pitaya::Core::PassKey<Pitaya::Render::RenderPipeline>());
+#if defined(PITAYA_RENDER_TRACE)
 			Pitaya::Core::Print(Pitaya::Core::Color::Yellow, "End Shadow Pass");
+#endif
 		}
 	}
 
@@ -178,7 +188,9 @@ void Pitaya::Render::RenderPipeline::SubmitRenderGraph(Pitaya::Render::Renderer*
 	// Submit each camera pass.
 	for (uint32_t passIdx = 0; passIdx < static_cast<uint32_t>(graph.Passes.size()); ++passIdx)
 	{
+#if defined(PITAYA_RENDER_TRACE)
 		Pitaya::Core::Print(Pitaya::Core::Color::Yellow, "Begin Pass");
+#endif
 		auto& pass = graph.Passes[passIdx];
 		pass.LightCount = static_cast<uint32_t>(graph.Lights.size());	// Record the light count for this pass.
 		uint32_t dirSoFar = 0, spotSoFar = 0, pointSoFar = 0;			// Track slice indices for the light snapshot of this pass.
@@ -211,7 +223,7 @@ void Pitaya::Render::RenderPipeline::SubmitRenderGraph(Pitaya::Render::Renderer*
 		renderer->BeginPass(Pitaya::Core::PassKey<Pitaya::Render::RenderPipeline>(), pass);	// BeginPass updates the camera UBO for this pass.
 		if (graph.SceneEnv.SkyBox) { renderer->SubmitDrawSkybox(Pitaya::Core::PassKey<Pitaya::Render::RenderPipeline>()); }
 		Pitaya::Core::Frustum frustum = pass.CameraSnapshot.CreateFrustum();
-		uint32_t submitCount = 0;
+		[[maybe_unused]] uint32_t submitCount = 0;
 		for (auto& item : graph.Items)	// Cull render items against the layer mask and camera frustum.
 		{
 			if (pass.CullingMask.HasBits(item.LayerMask.GetEnum()) &&
@@ -222,17 +234,25 @@ void Pitaya::Render::RenderPipeline::SubmitRenderGraph(Pitaya::Render::Renderer*
 				++submitCount;
 			}
 		}
-		Pitaya::Core::Print(Pitaya::Core::Color::Blue, "Commit Count:%d", submitCount);
+#if defined(PITAYA_RENDER_TRACE)
+		Pitaya::Core::Print(Pitaya::Core::Color::Blue, "Commit Count:%u", submitCount);
+#endif
 		renderer->EndPass(Pitaya::Core::PassKey<Pitaya::Render::RenderPipeline>()); // Sort and batch the draws into instanced commands in the write buffer.
-		renderer->SubmitPostProcess(Pitaya::Core::PassKey<Pitaya::Render::RenderPipeline>(), pass);
+		const std::span<const PostProcessStep> steps(graph.PostProcessSteps.data(), graph.PostProcessSteps.size());
+		renderer->SubmitPostProcess(Pitaya::Core::PassKey<Pitaya::Render::RenderPipeline>(), pass,
+			steps.subspan(pass.PostProcessOffset, pass.PostProcessCount));
+#if defined(PITAYA_RENDER_TRACE)
 		Pitaya::Core::Print(Pitaya::Core::Color::Yellow, "End Pass");
+#endif
 	}
 
 	if (INVOKE_SHOULDSKIPFINALBLIT_HOOK)
 		return;
 
 	renderer->SubmitBlitToScreen(Pitaya::Core::PassKey<Pitaya::Render::RenderPipeline>());
-	Pitaya::Core::Print(Pitaya::Core::Color::Red, "Blit Main To Screnn Back Buffer");
+#if defined(PITAYA_RENDER_TRACE)
+	Pitaya::Core::Print(Pitaya::Core::Color::Red, "Blit Main To Screen Back Buffer");
+#endif
 }
 void Pitaya::Render::RenderPipeline::ComputeCSMCascades(const Pitaya::Core::CameraSnapshot& cameraSnap, float nearClip, float farClip, glm::vec3 lightDir, uint32_t matrixOffset)
 {

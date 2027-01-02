@@ -18,6 +18,9 @@
     <ClInclude Include="Import.h">
       <Filter>头文件</Filter>
     </ClInclude>
+    <ClInclude Include="Common\ShaderDescriptor.h">
+      <Filter>头文件</Filter>
+    </ClInclude>
     <ClInclude Include="Common\ImportResult.h">
       <Filter>头文件</Filter>
     </ClInclude>

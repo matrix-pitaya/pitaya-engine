@@ -4,13 +4,10 @@
 #include<Core/Utils/Type.h>
 #include<eastl/functional.h>
 #include<array>
+#include<bit>
 #include<cstddef>
-#include<cstdio>
 #include<cstdint>
-#include<cstring>
 #include<functional>
-#include<stdexcept>
-#include<string>
 
 #if defined(PITAYA_PLATFORM_WINDOWS)
 #include<objbase.h>
@@ -21,46 +18,10 @@ namespace Pitaya::Core
 	struct GUID
 	{
 		constexpr GUID() = default;
-		constexpr GUID(const StringSource auto& text)
-		{
-			const auto strview = ToStringView(text);
-			constexpr auto HexToByte = [](char c) constexpr -> std::byte
-				{
-					if (c >= '0' && c <= '9') { return static_cast<std::byte>(c - '0'); }
-					if (c >= 'a' && c <= 'f') { return static_cast<std::byte>(c - 'a' + 10); }
-					if (c >= 'A' && c <= 'F') { return static_cast<std::byte>(c - 'A' + 10); }
-					return static_cast<std::byte>(0);
-				};
-
-			size_t byteIndex = 0;
-			std::byte bytes[16] = {};
-			for (size_t i = 0; i < strview.size() && byteIndex < 16; ++i)
-			{
-				if (strview[i] == '-') { continue; }
-				if (i + 1 >= strview.size()) { break; }
-
-				std::byte high = HexToByte(strview[i]);
-				std::byte low = HexToByte(strview[i + 1]);
-
-				bytes[byteIndex++] = static_cast<std::byte>((high << 4) | low);
-				++i;
-			}
-
-			auto PackToU64 = [](const std::byte* p) constexpr -> uint64_t 
-				{
-					return (static_cast<uint64_t>(p[0]) << 0)
-						| (static_cast<uint64_t>(p[1]) << 8)
-						| (static_cast<uint64_t>(p[2]) << 16)
-						| (static_cast<uint64_t>(p[3]) << 24)
-						| (static_cast<uint64_t>(p[4]) << 32)
-						| (static_cast<uint64_t>(p[5]) << 40)
-						| (static_cast<uint64_t>(p[6]) << 48)
-						| (static_cast<uint64_t>(p[7]) << 56); 
-				};
-
-			value[0] = PackToU64(&bytes[0]);
-			value[1] = PackToU64(&bytes[8]);
-		}
+		constexpr GUID(const StringSource auto& source)
+			: GUID(Parse(ToStringView(source))) {}
+		explicit constexpr GUID(const std::array<uint64_t, 2>& words) noexcept
+			: value(words), text(Format(words)) {}
 
 		constexpr bool operator==(const GUID& other) const noexcept
 		{ 
@@ -79,58 +40,91 @@ namespace Pitaya::Core
 		{
 			return value[1] != 0 || value[0] != 0;
 		}
-		constexpr uint64_t& operator[](size_t index) noexcept
-		{
-			return value[index == 0 ? 0 : 1];
-		}
 		constexpr const uint64_t& operator[](size_t index) const noexcept
 		{
 			return value[index == 0 ? 0 : 1];
 		}
 
-		inline uint64_t at(size_t index) const noexcept
+		constexpr uint64_t at(size_t index) const noexcept
 		{
-			return value[index == 0 ? 0 : 1];
+			return (*this)[index];
 		}
-		template<StringType String = eastl::string>
-		inline String ToString() const noexcept
+		// Persist only the 128-bit value. The text is derived from it.
+		constexpr const std::array<uint64_t, 2>& GetWords() const noexcept
 		{
-			char buffer[37] = {};
-			WriteString(buffer);
-			return buffer;
+			return value;
 		}
 
-	private:
-		inline void WriteString(char (&buffer)[37]) const noexcept
+		// The view borrows this GUID's null-terminated text.
+		template<StringViewType View = eastl::string_view>
+		constexpr View ToString() const & noexcept
 		{
-			uint64_t value[2] = {};
-			value[0] = this->value[0];
-			value[1] = this->value[1];
+			return View(text.data(), text.size() - 1);
+		}
+		template<StringViewType View = eastl::string_view>
+		View ToString() const && = delete;
 
-			const std::byte* p = reinterpret_cast<const std::byte*>(value);
-
-			std::snprintf(buffer, sizeof(buffer),
-				"%02x%02x%02x%02x-%02x%02x-%02x%02x-%02x%02x-%02x%02x%02x%02x%02x%02x",
-				p[0], p[1], p[2], p[3], p[4], p[5], p[6], p[7], p[8], p[9], p[10], p[11], p[12], p[13], p[14], p[15]);
+		template<StringType String>
+		inline String ToString() const
+		{
+			return String(text.data(), text.size() - 1);
 		}
 
 	public:
 		inline static GUID New()
 		{
-			Pitaya::Core::GUID result;
 #if defined(PITAYA_PLATFORM_WINDOWS)
 			::_GUID winGuid;
 			if (::CoCreateGuid(&winGuid) == S_OK)
-			{
-				static_assert(sizeof(result.value) == sizeof(winGuid));
-				std::memcpy(result.value.data(), &winGuid, sizeof(winGuid));
-			}
+				return GUID(std::bit_cast<std::array<uint64_t, 2>>(winGuid));
 #endif
+			return {};
+		}
+
+	private:
+		static constexpr uint64_t HexDigit(char c) noexcept
+		{
+			if (c >= '0' && c <= '9') { return c - '0'; }
+			if (c >= 'a' && c <= 'f') { return c - 'a' + 10; }
+			if (c >= 'A' && c <= 'F') { return c - 'A' + 10; }
+			return 0;
+		}
+		static constexpr std::array<uint64_t, 2> Parse(eastl::string_view source) noexcept
+		{
+			size_t index = 0;
+			std::array<uint64_t, 2> words = {};
+			for (size_t i = 0; i + 1 < source.size() && index < 16; ++i)
+			{
+				if (source[i] == '-')
+					continue;
+
+				const auto byte = (HexDigit(source[i]) << 4) | HexDigit(source[i + 1]);
+				words[index / 8] |= byte << ((index % 8) * 8);
+				++index;
+				++i;
+			}
+			return words;
+		}
+		static constexpr std::array<char, 37> Format(const std::array<uint64_t, 2>& words) noexcept
+		{
+			constexpr char digits[] = "0123456789abcdef";
+			std::array<char, 37> result = {};
+			size_t offset = 0;
+			for (size_t i = 0; i < 16; ++i)
+			{
+				if (i == 4 || i == 6 || i == 8 || i == 10)
+					result[offset++] = '-';
+
+				const auto byte = static_cast<uint8_t>(words[i / 8] >> ((i % 8) * 8));
+				result[offset++] = digits[byte >> 4];
+				result[offset++] = digits[byte & 0x0f];
+			}
 			return result;
 		}
 
 	private:
 		std::array<uint64_t, 2> value = {};
+		std::array<char, 37> text = std::to_array("00000000-0000-0000-0000-000000000000");
 	};
 }
 

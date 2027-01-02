@@ -3,6 +3,7 @@
 #include<Editor/GUI/Panel/Panel.h>
 #include<Editor/GUI/IconFontCppHeaders/IconsFontAwesome6.h>
 #include<Core/Identifier/GUID.h>
+#include<Asset/Common/Material.h>
 
 #include<eastl/string.h>
 #include<eastl/string_view.h>
@@ -32,6 +33,22 @@ namespace Pitaya::Editor
             eastl::vector<AssetLabel> Materials;
         };
 
+    private:
+        struct MaterialEditor
+        {
+            Pitaya::Asset::AssetRef<Pitaya::Asset::Material> Source;
+            Pitaya::Asset::AssetRef<Pitaya::Asset::Shader> Shader;
+            Pitaya::Asset::MaterialData Data;
+            Pitaya::Core::SlotMap<Pitaya::Graphic::Shader>::Handle LayoutHandle;
+            eastl::vector<Pitaya::Asset::AssetRef<Pitaya::Asset::Texture>> Textures;
+            eastl::vector<AssetLabel> TextureLabels;
+            AssetLabel ShaderLabel;
+            std::filesystem::file_time_type Modified = {};
+            std::string Name;
+            uint32_t SortId = 0;
+            bool Dirty = false;
+        };
+
     public:
         InspectorPanel(const InspectorPanel&) = delete;
         InspectorPanel& operator=(const InspectorPanel&) = delete;
@@ -44,10 +61,13 @@ namespace Pitaya::Editor
     private:
         void DrawEntity();
         void DrawFile();
+        void DrawMaterialProperties();
+        void SaveMaterial();
 
     private:
         eastl::string entityName;
         ImGuiTextBuffer scriptLabel;
         AssetLabels assetLabels;
+        MaterialEditor materialEditor;
     };
 }

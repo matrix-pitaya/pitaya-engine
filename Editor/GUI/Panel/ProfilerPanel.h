@@ -22,5 +22,8 @@ namespace Pitaya::Editor
 
     public:
         void OnImGuiRender() override;
+
+    private:
+        void DrawMemory();
     };
 }

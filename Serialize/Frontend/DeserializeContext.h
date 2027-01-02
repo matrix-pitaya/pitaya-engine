@@ -31,7 +31,9 @@ namespace Pitaya::Serialize
         virtual bool HasSubContext(const std::string& key) const = 0;
         virtual bool HasSubContext(const eastl::string& key) const = 0;
         virtual bool HasSubContext(const char* key) const = 0;
-        virtual eastl::vector<eastl::string> GetAllSubKeys() const = 0;
+        virtual bool IsNull() const = 0;
+        // Strict mode requires an object with unique string keys in declaration order.
+        virtual eastl::vector<eastl::string> GetAllSubKeys(bool strict = false) const = 0;
 
     public:
         virtual bool Read(const std::string& key, std::string& out) const = 0;

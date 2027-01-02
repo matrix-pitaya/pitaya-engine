@@ -110,7 +110,8 @@ namespace Pitaya::Serialize
         bool HasSubContext(const std::string& key) const override;
         bool HasSubContext(const eastl::string& key) const override;
         bool HasSubContext(const char* key) const override;
-        eastl::vector<eastl::string> GetAllSubKeys() const override;
+        bool IsNull() const override;
+        eastl::vector<eastl::string> GetAllSubKeys(bool strict = false) const override;
 
     public:
         bool Read(const std::string& key, std::string& out) const override;

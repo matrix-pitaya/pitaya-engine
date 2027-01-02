@@ -160,6 +160,7 @@ bool Pitaya::Editor::GUI::Initialize_Render(Pitaya::Core::SlotMap<Pitaya::Graphi
 }
 void Pitaya::Editor::GUI::Release_Main()
 {
+	panels.inspectorPanel.materialEditor = {};
 	if (!imGuiContext)
 		return;
 

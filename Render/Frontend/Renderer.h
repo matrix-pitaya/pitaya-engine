@@ -61,6 +61,8 @@
 #include<eastl/fixed_vector.h>
 #include<eastl/unordered_map.h>
 #include<eastl/vector.h>
+#include<eastl/vector_map.h>
+#include<span>
 #include<memory>
 #include<array>
 #include<chrono>
@@ -77,6 +79,7 @@
 #include<functional>
 #include<optional>
 #include<cstddef>
+#include<cstdint>
 #include<future>
 #include<filesystem>
 #include<fstream>
@@ -166,6 +169,18 @@ namespace Pitaya::Render
             static void OnShutdownFailed(Renderer*) noexcept
             {
 
+            }
+        };
+
+    private:
+        struct Fence
+        {
+            uint64_t Handle = 0;
+            uint64_t Value = 0;    // Timeline target. Binary fences use zero.
+
+            explicit constexpr operator bool() const noexcept
+            {
+                return Handle != 0;
             }
         };
 
@@ -458,7 +473,7 @@ namespace Pitaya::Render
             };
 
         private:
-            struct CommandHeader
+            struct alignas(16) CommandHeader
             {
                 RenderCommandType type = RenderCommandType::Invalid;
                 uint32_t size = 0;
@@ -535,6 +550,7 @@ namespace Pitaya::Render
                 static_assert(std::is_trivially_copyable<T>::value,
                     "Command must be trivially copyable (POD-like) for raw memory copy!");
 
+                static_assert(alignof(T) <= alignof(CommandHeader));
                 constexpr const size_t alignRequirement = alignof(CommandHeader);
                 constexpr const size_t dataSize = sizeof(CommandHeader) + sizeof(T);
 
@@ -641,31 +657,9 @@ namespace Pitaya::Render
                                 matByteOffset = renderer->resourceDispatcher.GetMaterialPool().Acquire(cmd.MaterialPtr);
                             }
 
-                            // Append the instance transforms, shadow flag and material offset.
-                            buffers[writeIndex].InstanceInfo.push_back({ cmd.ModelMatrix, glm::transpose(glm::inverse(cmd.ModelMatrix)), {cmd.ReceiveShadow, matByteOffset, 0, 0} });
-
-                            // Pad each skinned instance to a fixed number of bone matrices.
-                            if (cmd.BoneInverseMatrices && !cmd.BoneInverseMatrices->empty())
-                            {
-                                constexpr const size_t MaxBonesPerInstance = 100;
-                                size_t bonesToCopy = std::min(cmd.BoneInverseMatrices->size(), MaxBonesPerInstance);
-                                size_t paddingBones = MaxBonesPerInstance - bonesToCopy;
-                                if (bonesToCopy > 0)
-                                {
-                                    const auto* boneMatrices = cmd.BoneInverseMatrices->data();
-                                    buffers[writeIndex].BoneMatrices.insert(
-                                        buffers[writeIndex].BoneMatrices.end(),
-                                        boneMatrices,
-                                        boneMatrices + bonesToCopy);
-                                }
-                                if (paddingBones > 0)
-                                {
-                                    buffers[writeIndex].BoneMatrices.insert(
-                                        buffers[writeIndex].BoneMatrices.end(),
-                                        paddingBones,
-                                        glm::mat4(1.0f));
-                                }
-                            }
+                            const auto bones = AppendBones(cmd.BoneInverseMatrices);
+                            buffers[writeIndex].InstanceInfo.push_back({ cmd.ModelMatrix, glm::transpose(glm::inverse(cmd.ModelMatrix)),
+                                { cmd.ReceiveShadow, matByteOffset, bones.x, bones.y } });
                             currentBatch.InstanceCount++;
                         }
 
@@ -675,14 +669,17 @@ namespace Pitaya::Render
                     };
 
                 // Submit all skinned batches before any static batches.
-                uint32_t afterBath = 0;
-                afterBath += ProcessQueue(skinnedPass);	 // Skinned meshes first.
-                afterBath += ProcessQueue(staticPass);	 // Static meshes follow.
+                [[maybe_unused]] uint32_t afterBatch = 0;
+                afterBatch += ProcessQueue(skinnedPass);	 // Skinned meshes first.
+                afterBatch += ProcessQueue(staticPass);	 // Static meshes follow.
 
-                Pitaya::Core::Print(Pitaya::Core::Color::Red, "[Batch] Before:%d to After:%d", beforeBatch, afterBath);
+#if defined(PITAYA_RENDER_TRACE)
+                Pitaya::Core::Print(Pitaya::Core::Color::Red, "[Batch] Before:%u to After:%u", beforeBatch, afterBatch);
+#endif
             }
             inline void SwapBuffer()
             {
+                boneOffsets.clear();
                 writeIndex = 1 - writeIndex;
                 INVOKE_POSTRENDERPACKETSWAPBUFFER_HOOK
             }
@@ -695,6 +692,7 @@ namespace Pitaya::Render
             }
             inline void Clear()
             {
+                boneOffsets.clear();
                 buffers[0].Clear();
                 buffers[1].Clear();
                 skinnedPass.clear();
@@ -720,10 +718,30 @@ namespace Pitaya::Render
             }
 
         private:
+            inline glm::uvec2 AppendBones(const eastl::vector<glm::mat4>* palette)
+            {
+                if (!palette || palette->empty())
+                    return { 0, 0 };
+
+                // Share one snapshot across all submeshes and shadow passes using this palette.
+                auto& matrices = buffers[writeIndex].BoneMatrices;
+                auto [it, inserted] = boneOffsets.emplace(palette, static_cast<uint32_t>(matrices.size()));
+                if (inserted)
+                {
+                    if (palette->size() > UINT32_MAX - matrices.size())
+                        throw std::length_error("Bone matrix offset overflow.");
+
+                    matrices.insert(matrices.end(), palette->begin(), palette->end());
+                }
+                return { it->second, static_cast<uint32_t>(palette->size()) };
+            }
+
+        private:
             uint32_t writeIndex = 0;
             std::array<Buffer, 2> buffers;	// [writeIndex] = main thread write, [1-writeIndex] = render thread read
             eastl::vector<DrawCommand> skinnedPass;
             eastl::vector<DrawCommand> staticPass;
+            eastl::vector_map<const eastl::vector<glm::mat4>*, uint32_t, std::less<>> boneOffsets;
         };
         class ResourceDispatcher
         {
@@ -737,8 +755,38 @@ namespace Pitaya::Render
             public:
                 struct Update
                 {
-                    uint32_t Offset = 0;
+                    uint32_t Offset;
+                    uint32_t Size;
+                    size_t DataOffset;
+                    size_t TextureStart;
+                    uint32_t TextureCount;
+                };
+                struct UploadBuffer
+                {
+                    eastl::vector<Update> Updates;
+                    eastl::vector<std::byte> Data;
+                    eastl::vector<uint32_t> TextureOffsets;
+
+                    inline void Reserve()
+                    {
+                        Updates.reserve(64);
+                        Data.reserve(64 * SlotSize);
+                        TextureOffsets.reserve(64 * 6);
+                    }
+                    inline void Clear() noexcept
+                    {
+                        Updates.clear();
+                        Data.clear();
+                        TextureOffsets.clear();
+                    }
+                };
+
+            private:
+                // Each live material keeps its own comparison block. Overflow storage is reused.
+                struct Block
+                {
                     bool HasTexture = false;
+                    uint32_t Offset = 0;
                     eastl::fixed_vector<std::byte, SlotSize> Data;
                     eastl::fixed_vector<uint32_t, 6> TextureOffsets;
                 };
@@ -746,10 +794,10 @@ namespace Pitaya::Render
             private:
                 struct Entry
                 {
-                    Update Params;
-                    Pitaya::Core::SlotMap<Pitaya::Graphic::Shader>::Handle Shader;
+                    Block Params;
                     uint64_t Frame = 0;
                     uint32_t DrawOffset = 0;
+                    Pitaya::Core::SlotMap<Pitaya::Graphic::Shader>::Handle Shader;
                 };
                 struct Range
                 {
@@ -761,25 +809,26 @@ namespace Pitaya::Render
                 inline void Reserve()
                 {
                     entries.reserve(128);
-                    staged.reserve(64);
-                    updates.reserve(64);
+                    for (auto& buffer : buffers)
+                        buffer.Reserve();
 
                     // Slot zero always contains a valid PBR block using the render kit's fallback texture.
                     Pitaya::Asset::Material fallback;
-                    fallback.Apply(Pitaya::Asset::MaterialData());
                     const auto layout = Pitaya::Asset::MaterialData::CreateLayout();
                     PITAYA_CHECK(layout.TotalBytes == SlotSize)
-                    auto& block = staged.emplace_back();
+                    Block block;
                     InitializeBlock(block, layout);
                     Capture(block, &fallback, layout);
+                    Stage(block);
                 }
                 inline void Clear()
                 {
                     entries.clear();
                     freeRanges.clear();
                     retired.clear();
-                    staged.clear();
-                    updates.clear();
+                    for (auto& buffer : buffers)
+                        buffer.Clear();
+                    writeIndex = 0;
                     nextOffset = SlotSize;
                     frame = 1;
                 }
@@ -816,7 +865,7 @@ namespace Pitaya::Render
 
                     // Compare once per visible material, including texture generations and public parameter edits.
                     const bool changed = Capture(block, material, layout);
-                    if (layout.TotalBytes == SlotSize && layout.TextureCount == 6 && !block.HasTexture)
+                    if (layout.IsStandard && !block.HasTexture)
                     {
                         entry.DrawOffset = 0;
                         return 0;
@@ -826,7 +875,7 @@ namespace Pitaya::Render
                         block.Offset = Allocate(RangeSize(layout.TotalBytes));
 
                     if (reset || changed || !entry.DrawOffset)
-                        staged.push_back(block);
+                        Stage(block);
 
                     entry.DrawOffset = block.Offset;
                     return entry.DrawOffset;
@@ -842,11 +891,11 @@ namespace Pitaya::Render
                 }
 
             public:
-                // EndRenderFrame waits for the previous frame's fence before handing off these updates.
+                // The render thread has consumed the previous snapshot before this buffer is reused.
                 inline void Commit()
                 {
-                    updates.swap(staged);
-                    staged.clear();
+                    writeIndex = 1 - writeIndex;
+                    buffers[writeIndex].Clear();
 
                     for (const auto& range : retired)
                         freeRanges.push_back(range);
@@ -854,12 +903,20 @@ namespace Pitaya::Render
                     retired.clear();
                     ++frame;
                 }
-                inline auto& GetUpdates() noexcept
+                inline UploadBuffer& GetUpdates() noexcept
                 {
-                    return updates;
+                    return buffers[1 - writeIndex];
                 }
 
             private:
+                inline void Stage(const Block& block)
+                {
+                    auto& buffer = buffers[writeIndex];
+                    buffer.Updates.push_back({ block.Offset, static_cast<uint32_t>(block.Data.size()),
+                        buffer.Data.size(), buffer.TextureOffsets.size(), static_cast<uint32_t>(block.TextureOffsets.size()) });
+                    buffer.Data.insert(buffer.Data.end(), block.Data.begin(), block.Data.end());
+                    buffer.TextureOffsets.insert(buffer.TextureOffsets.end(), block.TextureOffsets.begin(), block.TextureOffsets.end());
+                }
                 inline uint32_t Allocate(uint32_t size)
                 {
                     for (size_t i = freeRanges.size(); i > 0; --i)
@@ -881,11 +938,13 @@ namespace Pitaya::Render
                     nextOffset += size;
                     return offset;
                 }
-                inline void RetireBlock(const Update& block)
+                inline void RetireBlock(const Block& block)
                 {
                     if (block.Offset)
                         retired.push_back({ block.Offset, RangeSize(block.Data.size()) });
                 }
+
+            private:
                 static inline uint32_t RangeSize(size_t bytes)
                 {
                     const size_t size = (bytes + SlotSize - 1) / SlotSize * SlotSize;
@@ -894,7 +953,7 @@ namespace Pitaya::Render
 
                     return static_cast<uint32_t>(size);
                 }
-                static inline void InitializeBlock(Update& block, const Pitaya::Asset::MaterialParamLayout& layout)
+                static inline void InitializeBlock(Block& block, const Pitaya::Asset::MaterialParamLayout& layout)
                 {
                     block.Data.assign(layout.TotalBytes, std::byte{});
                     block.TextureOffsets.clear();
@@ -905,7 +964,7 @@ namespace Pitaya::Render
                             block.TextureOffsets.push_back(slot.Offset);
                     }
                 }
-                static inline bool Capture(Update& block, const Pitaya::Asset::Material* material, const Pitaya::Asset::MaterialParamLayout& layout)
+                static inline bool Capture(Block& block, const Pitaya::Asset::Material* material, const Pitaya::Asset::MaterialParamLayout& layout)
                 {
                     bool changed = false;
                     block.HasTexture = false;
@@ -925,15 +984,15 @@ namespace Pitaya::Render
                         switch (slot.Type)
                         {
                             case Pitaya::Asset::ParamType::Vector:
-                                write(slot, slot.Index < material->VectorParams.size() ? material->VectorParams[slot.Index] : glm::vec4(0.0f));
+                                write(slot, slot.Index < material->VectorParams.size() ? material->VectorParams[slot.Index] : slot.DefaultValue);
                                 break;
 
                             case Pitaya::Asset::ParamType::Float:
-                                write(slot, slot.Index < material->FloatParams.size() ? material->FloatParams[slot.Index] : 0.0f);
+                                write(slot, slot.Index < material->FloatParams.size() ? material->FloatParams[slot.Index] : slot.DefaultValue.x);
                                 break;
 
                             case Pitaya::Asset::ParamType::Texture:
-                                write(slot, ResolveTexture(block, material, slot.Index));
+                                write(slot, ResolveTexture(block, material, slot));
                                 break;
 
                             default:
@@ -942,10 +1001,10 @@ namespace Pitaya::Render
                     }
                     return changed;
                 }
-                static inline Pitaya::Core::SlotMap<Pitaya::Graphic::Texture2D>::Handle ResolveTexture(Update& block, const Pitaya::Asset::Material* material, uint32_t index)
+                static inline Pitaya::Core::SlotMap<Pitaya::Graphic::Texture2D>::Handle ResolveTexture(Block& block, const Pitaya::Asset::Material* material, const Pitaya::Asset::ParamSlot& slot)
                 {
                     Pitaya::Core::SlotMap<Pitaya::Graphic::Texture2D>::Handle handle;
-                    if (const auto* texture = material->ResolveTexture(index))
+                    if (const auto* texture = material->ResolveTexture(slot))
                         handle = texture->Texture2DHandle;
 
                     if (handle)
@@ -956,13 +1015,52 @@ namespace Pitaya::Render
 
             private:
                 uint64_t frame = 1;
+                uint32_t writeIndex = 0;
                 uint32_t nextOffset = SlotSize;
-                eastl::unordered_map<uint32_t, Entry> entries;
+                std::array<UploadBuffer, 2> buffers;
                 eastl::vector<Range> freeRanges;
                 eastl::vector<Range> retired;
-                eastl::vector<Update> staged;
-                eastl::vector<Update> updates;
+                eastl::unordered_map<uint32_t, Entry> entries;
             };
+
+        private:
+            struct Submission
+            {
+                Fence CompletionFence;
+                eastl::vector<ResourceHandles> Retired;
+                eastl::fixed_vector<Pitaya::Core::SlotMap<Pitaya::Graphic::Texture2DArray>::Handle, 3> Atlases;
+                Pitaya::Core::SlotMap<Pitaya::Graphic::ShaderStorageBuffer>::Handle MaterialBuffer;
+            };
+
+        public:
+            inline void BeginSubmission(Renderer* renderer)
+            {
+                // Only block when the GPU is still using the slot we are about to recycle.
+                Collect(renderer, submissions[current], true);
+            }
+            inline void EndSubmission(Renderer* renderer)
+            {
+                submissions[current].CompletionFence = renderer->InsertFence();
+                current = (current + 1) % submissions.size();
+            }
+            inline bool CollectSubmissions(Renderer* renderer, bool drain)
+            {
+                bool pending = false;
+                for (auto& submission : submissions)
+                {
+                    Collect(renderer, submission, drain);
+                    pending |= static_cast<bool>(submission.CompletionFence);
+                }
+                return pending;
+            }
+            inline void RetireAtlas(Pitaya::Core::SlotMap<Pitaya::Graphic::Texture2DArray>::Handle handle)
+            {
+                submissions[current].Atlases.push_back(handle);
+            }
+            inline void RetireMaterialBuffer(Pitaya::Core::SlotMap<Pitaya::Graphic::ShaderStorageBuffer>::Handle handle)
+            {
+                submissions[current].MaterialBuffer = handle;
+            }
 
         public:
             // Submit, HasPendingCommands and AcquireCommands share the renderer's submission lock.
@@ -1039,6 +1137,8 @@ namespace Pitaya::Render
             inline void Reserve()
             {
                 materialPool.Reserve();
+                for (auto& submission : submissions)
+                    submission.Retired.reserve(32);
                 pendingCommands.reserve(64);
                 activeCommands.reserve(64);
             }
@@ -1052,7 +1152,7 @@ namespace Pitaya::Render
             {
                 if (const auto* resources = std::get_if<ResourceHandles>(&command.Data))
                 {
-                    DestroyResources(*resources);
+                    submissions[current].Retired.push_back(*resources);
                     return;
                 }
 
@@ -1075,13 +1175,34 @@ namespace Pitaya::Render
 
                 if (!result.Success)
                 {
-                    DestroyResources(result.Handles);
+                    submissions[current].Retired.push_back(result.Handles);
                     result.Handles = {};
                 }
                 results.Push(std::move(result));
             }
 
         private:
+            static inline void Collect(Renderer* renderer, Submission& submission, bool wait)
+            {
+                if (!submission.CompletionFence || !renderer->WaitFence(submission.CompletionFence, wait))
+                    return;
+
+                submission.CompletionFence = {};
+                for (const auto& handles : submission.Retired)
+                    DestroyResources(handles);
+                submission.Retired.clear();
+
+                for (const auto handle : submission.Atlases)
+                {
+                    PITAYA_CHECK(Pitaya::Graphic::DestroyTexture2DArray(handle))
+                }
+                submission.Atlases.clear();
+                if (submission.MaterialBuffer)
+                {
+                    PITAYA_CHECK(Pitaya::Graphic::DestroyShaderStorageBuffer(submission.MaterialBuffer))
+                    submission.MaterialBuffer = {};
+                }
+            }
             static inline void DestroyResources(const ResourceHandles& handles)
             {
                 if (handles.VertexArrayHandle) { Pitaya::Graphic::DestroyVertexArray(handles.VertexArrayHandle); }
@@ -1224,13 +1345,19 @@ namespace Pitaya::Render
                     renderer->Bake({ handles.EquirectHandle, handles.EnvCubemapHandle, handles.IrradianceHandle, handles.PrefilteredHandle });
             }
 
-        private:
-            inline static constexpr size_t MaxCommandsPerSlice = 5;
-            inline static constexpr std::chrono::milliseconds UploadBudget{2};
+        public:
+            // The render thread owns these slots. A submission includes both drawing and uploads.
             inline static constexpr std::chrono::milliseconds IdleInterval{16};
 
         private:
+            inline static constexpr uint32_t MaxSubmissions = 4;
+            inline static constexpr size_t MaxCommandsPerSlice = 5;
+            inline static constexpr std::chrono::milliseconds UploadBudget{2};
+
+        private:
+            size_t current = 0;
             size_t commandCursor = 0;
+            std::array<Submission, MaxSubmissions> submissions;
             std::chrono::steady_clock::time_point nextUploadTime;
             eastl::vector<ResourceCommand> pendingCommands;
             eastl::vector<ResourceCommand> activeCommands;
@@ -1323,9 +1450,16 @@ namespace Pitaya::Render
         }
         inline void ReleaseRenderResources() noexcept
         {
+            // Finish the last upload slice, including any work submitted without a draw packet.
+            resourceDispatcher.CollectSubmissions(this, true);
+
             // The editor may have created resources even if its initialization failed.
             INVOKE_PRERENDERCONTEXTRELEASE_HOOK
+
+			// Destroy all GPU resources before releasing the render context.
             Pitaya::Graphic::DestroyAllGPUResource();
+
+			// Release the render kit and its fallback resources before releasing the context.
             ReleaseRenderContext();
         }
 
@@ -1339,13 +1473,24 @@ namespace Pitaya::Render
             // render thread loop
             while (true)
             {
+                // Poll outside the submission lock, even when rendering is paused or minimized.
+                const bool inFlight = resourceDispatcher.CollectSubmissions(this, false);
+
                 // Keep a local copy of the frame and shutdown flags for use outside the lock.
                 bool drawFrame = false;
                 bool stopping = false;
-
                 {
                     std::unique_lock lock(mutex);
-                    cond.wait(lock, [&] { return framePending || !isRunning || resourceDispatcher.HasPendingCommands(); });
+                    const auto hasWork = [this] { return framePending || !isRunning || resourceDispatcher.HasPendingCommands(); };
+                    if (inFlight)
+                    {
+                        if (!cond.wait_for(lock, ResourceDispatcher::IdleInterval, hasWork))
+                            continue;
+                    }
+                    else
+                    {
+                        cond.wait(lock, hasWork);
+                    }
 
                     // A sleeping or minimized player still advances uploads, at most one slice per idle interval.
                     const auto nextIdleSlice = resourceDispatcher.GetNextUploadTime();
@@ -1362,14 +1507,15 @@ namespace Pitaya::Render
                     resourceDispatcher.AcquireCommands();
                 }
 
+                resourceDispatcher.BeginSubmission(this);
                 // A release in this batch may target handles used by the last submitted frame.
                 if (drawFrame)
                 {
                     NewRenderFrame();
                     renderPacket.ParseCommand(this);
                     SwapBuffer();
-                    WaitFence();
 
+                    // All CPU reads of the packet and editor draw data have finished.
                     {
                         std::scoped_lock lock(mutex);
                         framePending = false;
@@ -1379,6 +1525,7 @@ namespace Pitaya::Render
 
                 // Process one slice outside the lock, or drain the active batch during shutdown.
                 resourceDispatcher.Execute(this, stopping);
+                resourceDispatcher.EndSubmission(this);
             }
 
             // Release GPU resources before the render thread exits.
@@ -1388,7 +1535,10 @@ namespace Pitaya::Render
     private:
         void NewRenderFrame();
         void SwapBuffer() const;
-        void WaitFence() const;
+
+    private:
+        Fence InsertFence() const;
+        bool WaitFence(const Fence& fence, bool wait) const;
 
     private:
         void ExecuteCommand(const Pitaya::Render::BeginPassCommand*) const;
@@ -1698,7 +1848,7 @@ namespace Pitaya::Render
         {
             renderPacket.CompilePass(this, true);
         }
-        inline void SubmitPostProcess(Pitaya::Core::PassKey<RenderPipeline>, const RenderPass& pass)
+        inline void SubmitPostProcess(Pitaya::Core::PassKey<RenderPipeline>, const RenderPass& pass, std::span<const PostProcessStep> steps)
         {
             bool firstPass = true;
             uint32_t pingpongIndex = 0;
@@ -1712,9 +1862,9 @@ namespace Pitaya::Render
             auto currentReadFBOHandle = sceneFboHandle;
 
             // Alternate the intermediate framebuffers between post-processing passes.
-            for (uint32_t i = 0; i < pass.PostProcessSetting.StepCount; i++)
+            for (uint32_t i = 0; i < steps.size(); i++)
             {
-                auto& currentStep = pass.PostProcessSetting.Steps[i];
+                const auto& currentStep = steps[i];
                 auto targetPingPongFboHandle = pass.RenderTarget ? pass.RenderTarget->PingPongFrameBufferHandles[pingpongIndex] : renderKit.MainDisplayRenderTarget.PingPongFrameBufferHandles[pingpongIndex];
 
                 PostProcessCommand cmd;
@@ -1748,7 +1898,7 @@ namespace Pitaya::Render
                 }
 
                 cmd.ReadFrameBufferHandle = currentReadFBOHandle;
-                cmd.WriteFrameBufferHandle = (i == pass.PostProcessSetting.StepCount - 1) ? finalFboHandle : targetPingPongFboHandle;
+                cmd.WriteFrameBufferHandle = (i == steps.size() - 1) ? finalFboHandle : targetPingPongFboHandle;
                 renderPacket.PushCommand(cmd);
 
                 // Read this pass's output in the next pass and switch the write target.
@@ -1756,7 +1906,9 @@ namespace Pitaya::Render
                 pingpongIndex = 1 - pingpongIndex;
                 firstPass = false;
 
+#if defined(PITAYA_RENDER_TRACE)
                 Pitaya::Core::Print(Pitaya::Core::Color::Purple, "Post Process Submitted: %s", Pitaya::Render::GetPostProcessTypeName(currentStep.Type));
+#endif
             }
 
             // Blit directly to the final framebuffer when no post-processing pass ran.
@@ -1775,7 +1927,9 @@ namespace Pitaya::Render
                 }
 
                 renderPacket.PushCommand(cmd);
+#if defined(PITAYA_RENDER_TRACE)
                 Pitaya::Core::Print(Pitaya::Core::Color::Purple, "Post Process: Bypass - Direct Blit to Final (Resolve: %s)", isMultisample ? "True" : "False");
+#endif
             }
         }
         inline void SubmitLight(Pitaya::Core::PassKey<RenderPipeline>, const LightInfo& light)
@@ -1828,16 +1982,3 @@ namespace Pitaya::Render
         Pitaya::Render::Renderer::ResourceDispatcher resourceDispatcher;
     };
 }
-
-
-/*
-                Method 1
-                float CalculateSortDepth_Planar(glm::vec3 camPos, glm::vec3 camForward,
-                                        glm::vec3 objPos, float farClipPlane)
-                {
-                    glm::vec3 toObject = objPos - camPos;
-                    float viewDepth = glm::dot(toObject, camForward);
-                    float normalizedDepth = viewDepth / farClipPlane;
-                    return std::clamp(normalizedDepth, 0.0f, 1.0f);
-                }
-                */

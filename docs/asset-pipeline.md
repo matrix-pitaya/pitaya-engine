@@ -12,6 +12,8 @@
 | --- | --- |
 | 把模型拖到 Scene | 创建带 MeshRenderer 的实体，默认放在原点 |
 | 把模型拖到 Inspector 的 Mesh 字段 | 更换选中实体的模型 |
+| 在 Project 右键选择 Create Material | 在所选资源目录创建并选中新的 `.mat`，同名时自动编号 |
+| 在 Project 单击 `.mat` | 在 Inspector 中编辑材质，可将 `.shader` 拖入 Shader 字段，将二维纹理拖到纹理属性 |
 | 把 `.mat` 拖到 Material Override 的槽位或添加区域 | 覆盖对应材质，空槽沿用模型材质 |
 | 把 `.rt` 拖到 Camera 的 Target | 使用该渲染目标 |
 | 把 `.hdr` 拖到 Scene | 更新天空盒。可在 Scene 的 View 菜单恢复默认天空盒 |
@@ -40,7 +42,7 @@ if (Pitaya::Asset::GetAssetGUIDByPath("project:/Models/Chair.obj", id))
 - 用 `LoadAsset<T>` 获取共享引用。需要通知时使用 `RequestAsset<T>`。即使命中缓存，回调也由主线程在同步阶段派发。回调中追加的请求会留给下一轮。
 - `AssetRequest::Cancel()` 取消当前订阅，其他订阅仍然有效。正常派发时回调可收到 `Cancelled`。引擎退出会丢弃尚未交付的回调。需要在回调里操作实体时，先校验场景版本和实体有效性。
 - 长期持有 `AssetRef<T>`。在主线程按需调用 `Get()`，不要跨帧保留返回的裸指针。重载时 `GetState()` 表示最新尝试，`IsReady()` 表示当前是否还有可用版本。失败后可能同时看到 `Failed` 和 `IsReady() == true`。
-- `ReloadAsset(id)` 刷新已加载条目及已知源文件依赖。首次加载仍用 `LoadAsset<T>`。编辑器的 Reimport 会处理首次加载。刷新由用户显式触发。
+- `ReloadAsset(id)` 刷新已加载条目及已知源文件依赖。首次加载仍用 `LoadAsset<T>`。编辑器的 Reimport 会处理首次加载。开启文件监听时，受影响的资产也会自动重载。
 - 释放所有引用后，非内建资产进入回收候选。每帧最多检查 64 项，观察到零引用后至少等待 120 帧。对象仍被组件、依赖或请求持有时会保留。
 
 ## 线程和依赖
@@ -51,8 +53,8 @@ if (Pitaya::Asset::GetAssetGUIDByPath("project:/Models/Chair.obj", id))
 2. TaskScheduler 执行文件读取、解码、依赖解析和缓存读写。计算源文件指纹和读写缓存产物的代码封装在 `AssetHub.cpp` 的 `AssetLoader` 内。工作线程只投递 CPU 结果。
 3. Engine 在 BeginFrame 收取渲染回执并调用 AssetHub 的 Synchronize。此阶段独立于 Play 和暂停。CPU 结果按约 2 ms 的软预算接入，单项任务不能中途打断。
 4. Engine 在 EndFrame 提交资源命令。AssetHub 的提交缓冲区和 ResourceDispatcher 的待处理、执行缓冲区各预留 64 条命令。待处理区为空时直接交换存储，有积压时按顺序移动追加，容量不足时自动扩容。渲染线程只在上一批执行完后接收下一批。
-5. Renderer 在锁内交接缓冲区，释放锁并等待相关帧的栅栏后，ResourceDispatcher 通过 GraphicsDevice 创建或销毁资源。GraphicsRegistry 管理底层句柄。每次最多处理 5 条命令，软预算为 2 ms。每条命令执行后立即释放其导入数据，跨帧保留读取位置，整批完成后清空并复用容量。
-6. 主线程校验版本后发布新数据，过期回执只触发回收。旧 GPU 资源的销毁经过渲染队列和帧栅栏。
+5. Renderer 在锁内交接缓冲区，随后在锁外执行绘制和上传。CPU 读完命令与编辑器绘制数据并交换显示缓冲区后，就可以接收下一帧。ResourceDispatcher 通过 GraphicsDevice 创建资源，把待销毁的句柄留在当前提交中。GraphicsRegistry 管理底层句柄。每次最多处理 5 条命令，软预算为 2 ms。每条命令执行后立即释放其导入数据，跨帧保留读取位置，整批完成后清空并复用容量。
+6. 主线程校验版本后发布新数据，过期回执只触发回收。最多允许两批绘制或上传在 GPU 上执行。渲染线程轮询栅栏，完成后才回收对应资源。需要复用仍在使用的提交槽或关闭引擎时，才阻塞等待栅栏。
 
 启动时，Engine 先完成所有模块的 `Initialize()`。文件监听和线程池启动后，`AssetHub::Startup()` 再扫描资产、开放请求并加载内置资源。
 
@@ -81,21 +83,81 @@ Texture:
 
 只有当缓存二进制布局不兼容，或导入逻辑改变导致相同输入的旧结果失效时，才需要由引擎开发者提升 `ArtifactCodec::Version`。修改源文件、贴图设置、渲染逻辑或普通业务代码都不需要改这个数字。它与 `.meta` 文件头的格式版本和运行时重载的 `Revision` 各自独立。
 
+## 自定义 Shader 属性
+
+将 `Tint.shader`、`Tint.vert`、`Tint.frag` 放在同一资源目录。顶点阶段可以直接复制仓库中的 `built-in/PBR/Static/Shader.vert`。下面的示例适用于静态模型，片元阶段只采样底色，不计算光照。
+
+```yaml
+Shader:
+  Name: Tint
+  Vertex: Tint.vert
+  Fragment: Tint.frag
+Properties:
+  Tint: { Type: Color, Default: [1, 1, 1, 1] }
+  Gain: { Type: Float, Default: 1, Range: [0, 2] }
+  BaseMap: { Type: Texture2D, Default: White }
+```
+
+```glsl
+#version 460 core
+#extension GL_ARB_bindless_texture : require
+#include <Pitaya/Material.glsl>
+
+in V2F {
+    vec2 texCoord;
+    vec3 fragPos;
+    vec3 normal;
+    vec4 tangent;
+    flat uint receiveShadow;
+    flat uint materialByteOffset;
+} v2f;
+
+out vec4 FragColor;
+void main()
+{
+    uint offset = v2f.materialByteOffset;
+    vec4 base = texture(sampler2D(Pitaya_BaseMap(offset)), v2f.texCoord);
+    FragColor = base * Pitaya_Tint(offset);
+    FragColor.rgb *= Pitaya_Gain(offset);
+}
+```
+
+每个需要访问属性的阶段各写一次上述 `#include`，单独占一行。导入器生成 SSBO 绑定 4 的声明和读取函数，参数为材质的**字节偏移**。属性名使用字母、数字和下划线，首字符不能为数字。
+
+| 类型 | GLSL 返回值 | 声明选项 |
+| --- | --- | --- |
+| Float | float | 可选的两个数值限定编辑范围 |
+| Color、Vector、Vector4 | vec4 | 按顺序提供四个分量 |
+| Texture2D | uvec2 | 默认纹理为 White、Black 或 FlatNormal，采样时转换为 sampler2D |
+
+没有声明属性的旧 Shader 继续使用标准 PBR 布局。高度图可由自定义 Shader 声明为 Texture2D，采样方法由该 Shader 决定，数据贴图在其 `.meta` 中设置 Linear。
+
+材质编辑器用 **Save** 写入 `.mat` 并请求重载，用 **Revert** 放弃草稿并读取磁盘版本。要查看实际效果，把保存后的材质拖到实体的 Material Override。Shader 重新加载时，同名同类型的覆盖值保留，未覆盖的属性采用新默认值。即使手动设置的值恰好等于旧默认值，它也仍然是覆盖值。使用属性旁的重置按钮恢复继承。
+
+上例可以使用如下材质文件，将 Shader 的 GUID 替换为 `Tint.shader.meta` 里的实际值。没有填写的 BaseMap 和 Tint 会沿用声明中的默认值。
+
+```yaml
+Shader:
+  GUID: 1787a48a-24fd-4b8f-b586-eafeea8910af
+Properties:
+  Gain: { Type: Float, Value: 1.5 }
+```
+
 ## 常驻材质池
 
 `ResourceDispatcher` 持有私有成员 `materialPool`，渲染前端和后端通过 `GetMaterialPool()` 获取同一个池的引用。主线程在材质首次参与绘制时分配 SSBO 空间。同一个材质的多个实例或多个渲染通道共用一个字节偏移。标准 PBR 材质占 96 字节，更大的布局连续占用多个槽位。槽位 0 保存默认材质，六个纹理槽连回退贴图都不可用时会暂时使用默认颜色和粗糙度。
 
 每帧只对每个可见材质检查一次参数和纹理句柄。首次使用、参数变化、贴图就绪或重载时才提交更新。渲染线程把快照中的纹理句柄转换成采样器 ID，再写入对应的 SSBO 区间。扩容时在 GPU 上复制旧数据，未变化的材质无需重新上传。
 
-材质卸载或成功重载后，旧槽位在上一帧的 GPU 栅栏完成并交接下一帧后才可复用。重载失败时沿用原材质和原槽位。池按需扩容，空闲槽位可供相同大小的材质复用，运行时不会自动缩小缓冲区。
+材质更新使用两组复用缓冲，分别存放更新记录、参数字节和纹理偏移。材质卸载或成功重载后，旧槽位在 CPU 命令交接后可供后续帧分配。OpenGL 在同一上下文中按顺序执行旧绘制和新写入，纹理等对象的销毁另由 GPU 栅栏保护。重载失败时沿用原材质和原槽位。池按需扩容，空闲槽位可供相同大小的材质复用，运行时不会自动缩小缓冲区。
 
 ## 验证
 
-先用 Visual Studio 构建 `Pitaya.sln` 的 Release x64，再从项目根目录执行以下命令。第二条命令会启动需要 OpenGL 4.6 的测试窗口，使用独立工作区，结束后自动关闭。
+1. 构建 `Pitaya.sln` 的 Release x64 配置，在测试工作区中创建以上 Shader 和材质，拖到静态模型的 Material Override。
+2. 在 Inspector 修改 Gain 并保存。重新打开材质，确认数值和画面与保存时相同。
+3. 在 `.shader` 中交换 Tint 和 Gain 的声明顺序，修改未覆盖的 Tint 默认值并保存。确认 Gain 保留原值，Tint 使用新默认值。
+4. 把 Gain 的范围暂时改成 `[2, 0]`。加载失败后应保留上一版画面，恢复有效范围后可继续更新。
+5. 展开 Profiler 的 Memory 栏，反复加载和卸载场景。对照进程工作集、私有提交量和 mimalloc 的已提交、已保留内存，查看各自的当前值和峰值。曲线记录最近 120 次 mimalloc 已提交内存的采样。下方显示 Mono 的已用堆内存、堆总量和累计完整 GC 次数。进程、mimalloc 和 Mono 数据每 500 毫秒刷新一次，折叠该栏后停止采样。
+6. 在 Profiler 的 Memory 栏查看 ImGui 存活内存块的容量、峰值和数量。Last frame 显示上一个帧间隔内的分配与释放次数，包括编辑器复制绘制列表时的扩容。Renderer 栏单独显示上一帧 ImGui 窗口和几何数据。
 
-```powershell
-powershell -NoProfile -ExecutionPolicy Bypass -File tests/RunAssetTests.ps1 All
-powershell -NoProfile -ExecutionPolicy Bypass -File tests/integration/RunAssetSmoke.ps1
-```
-
-测试工作区位于 `intermediate/AssetTests`。RequestTests 会故意触发一次回调异常，RegistryTests 会构造无效及重复元数据，用于验证后续工作仍能继续。
+ImGui 的容量按 mimalloc 返回的可用块大小统计，包含分配器向上取整的空间，已经计入 mimalloc。进程、mimalloc 和 Mono 的统计范围有重叠，不能相加。Reserved 包含预留的虚拟地址空间，Committed 也包含分配器缓存的空闲页。卸载场景后提交量没有立即下降，单凭这一点无法判断是否泄漏。

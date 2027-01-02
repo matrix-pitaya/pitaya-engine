@@ -3,6 +3,8 @@
 #include<Core/Utils/Path.h>
 
 #include<IO/Common/FuncTable.h>
+#include<eastl/string_view.h>
+#include<eastl/unordered_set.h>
 #include<string>
 #include<filesystem>
 
@@ -205,20 +207,38 @@ bool Pitaya::Serialize::YAMLDeserializeContext::HasSubContext(const char* key) c
 {
     return HasSubContext(std::string(key));
 }
-eastl::vector<eastl::string> Pitaya::Serialize::YAMLDeserializeContext::GetAllSubKeys() const
+bool Pitaya::Serialize::YAMLDeserializeContext::IsNull() const
+{
+    return root.IsNull();
+}
+eastl::vector<eastl::string> Pitaya::Serialize::YAMLDeserializeContext::GetAllSubKeys(bool strict) const
 {
     eastl::vector<eastl::string> keys;
-    if (root.IsMap()) 
+    if (!root.IsMap())
     {
-        keys.reserve(root.size());
-        for (const auto& pair : root)
+        if (strict)
+            throw std::runtime_error("Expected an object.");
+
+        return keys;
+    }
+
+    eastl::unordered_set<eastl::string_view> seen;
+    keys.reserve(root.size());
+    for (const auto& pair : root)
+    {
+        if (!pair.first.IsScalar())
         {
-            if (pair.first.IsScalar()) 
-            { 
-                const auto& key = pair.first.Scalar();
-                keys.emplace_back(key.data(), key.size());
-            }
+            if (strict)
+                throw std::runtime_error("Expected a scalar object key.");
+
+            continue;
         }
+
+        const auto& key = pair.first.Scalar();
+        if (strict && !seen.emplace(key.data(), key.size()).second)
+            throw std::runtime_error("Duplicate object key " + key);
+
+        keys.emplace_back(key.data(), key.size());
     }
     return keys;
 }

@@ -90,7 +90,8 @@
     <ClCompile>
       <WarningLevel>EnableAllWarnings</WarningLevel>
       <SDLCheck>true</SDLCheck>
-      <PreprocessorDefinitions>PITAYA_VERSION=100;PITAYA_CONSOLE;PITAYA_EDITOR;GLM_ENABLE_EXPERIMENTAL</PreprocessorDefinitions>
+      <PreprocessorDefinitions>PITAYA_PROJECT_EDITOR;PITAYA_EDITOR;GLM_ENABLE_EXPERIMENTAL</PreprocessorDefinitions>
+      <ForcedIncludeFiles>$(SolutionDir)Engine\Build-Options.h;%(ForcedIncludeFiles)</ForcedIncludeFiles>
       <ConformanceMode>true</ConformanceMode>
       <LanguageStandard>stdcpp20</LanguageStandard>
       <LanguageStandard_C>stdc17</LanguageStandard_C>
@@ -109,7 +110,7 @@
       <FunctionLevelLinking>true</FunctionLevelLinking>
       <IntrinsicFunctions>true</IntrinsicFunctions>
       <SDLCheck>true</SDLCheck>
-      <PreprocessorDefinitions>PITAYA_VERSION=100;PITAYA_CONSOLE;PITAYA_PLATFORM_WINDOWS;PITAYA_GRAPHICS_OPENGL;PITAYA_WINDOW_GLFW;PITAYA_PHYSICS_BULLET;PITAYA_DLL_BUILD;EDITOR_EXPORT;GLM_ENABLE_EXPERIMENTAL</PreprocessorDefinitions>
+      <PreprocessorDefinitions>PITAYA_VERSION=100;PITAYA_PLATFORM_WINDOWS;PITAYA_GRAPHICS_OPENGL;PITAYA_WINDOW_GLFW;PITAYA_PHYSICS_BULLET;PITAYA_DLL_BUILD;EDITOR_EXPORT;GLM_ENABLE_EXPERIMENTAL</PreprocessorDefinitions>
       <ConformanceMode>true</ConformanceMode>
       <LanguageStandard>stdcpp20</LanguageStandard>
       <LanguageStandard_C>stdc17</LanguageStandard_C>
@@ -132,7 +133,8 @@
     <ClCompile>
       <WarningLevel>EnableAllWarnings</WarningLevel>
       <SDLCheck>true</SDLCheck>
-      <PreprocessorDefinitions>PITAYA_VERSION=100;PITAYA_CONSOLE;PITAYA_EDITOR;GLM_ENABLE_EXPERIMENTAL</PreprocessorDefinitions>
+      <PreprocessorDefinitions>PITAYA_PROJECT_EDITOR;PITAYA_EDITOR;GLM_ENABLE_EXPERIMENTAL</PreprocessorDefinitions>
+      <ForcedIncludeFiles>$(SolutionDir)Engine\Build-Options.h;%(ForcedIncludeFiles)</ForcedIncludeFiles>
       <ConformanceMode>true</ConformanceMode>
       <LanguageStandard>stdcpp20</LanguageStandard>
       <LanguageStandard_C>stdc17</LanguageStandard_C>
@@ -204,6 +206,7 @@
     <ClInclude Include="GUI\Utils\ScriptDragDrop.h" />
     <ClInclude Include="Profiler\Profiler.h" />
     <ClInclude Include="Profiler\FrameState.h" />
+    <ClInclude Include="Profiler\MemoryState.h" />
     <ClInclude Include="Profiler\RenderState.h" />
     <ClInclude Include="Profiler\TimeState.h" />
     <ClInclude Include="StateMachine\StateMachine.h" />
@@ -237,19 +240,6 @@
     <None Include="Script\ScriptTool.exe.config" />
   </ItemGroup>
   <Import Project="$(VCTargetsPath)\Microsoft.Cpp.targets" />
-  <Target Name="SeedDefaultScriptSamples" AfterTargets="Build"
-          Condition="'$(Platform)' == 'x64' And '$(Configuration)' == 'Release' And !Exists('$(OutDir)workspace\.pitaya-script-samples')">
-    <PropertyGroup>
-      <SampleFolder>$(OutDir)workspace\Asset\Script\</SampleFolder>
-    </PropertyGroup>
-    <ItemGroup>
-      <ScriptSample Include="$(ProjectDir)..\Samples\Scripts\*.cs" />
-    </ItemGroup>
-    <MakeDir Directories="$(SampleFolder)" />
-    <Copy SourceFiles="%(ScriptSample.FullPath)" DestinationFolder="$(SampleFolder)"
-          Condition="!Exists('$(SampleFolder)%(ScriptSample.Filename)%(ScriptSample.Extension)')" />
-    <Touch Files="$(OutDir)workspace\.pitaya-script-samples" AlwaysCreate="true" />
-  </Target>
   <Target Name="BuildScriptTool" AfterTargets="Build" Condition="'$(Platform)' == 'x64' And Exists('$(OutDir)mono\bin\mono.exe')"
           Inputs="Script\ScriptTool.cs;$(MSBuildProjectFullPath)" Outputs="$(OutDir)Pitaya.ScriptTool.exe">
     <PropertyGroup>

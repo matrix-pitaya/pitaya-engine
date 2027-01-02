@@ -26,6 +26,9 @@
     <ClInclude Include="Common\FuncTable.h">
       <Filter>头文件</Filter>
     </ClInclude>
+    <ClInclude Include="Common\ManagedMemoryStats.h">
+      <Filter>头文件</Filter>
+    </ClInclude>
     <ClInclude Include="Component\Animation.h">
       <Filter>头文件</Filter>
     </ClInclude>
